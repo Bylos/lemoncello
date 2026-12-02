@@ -1,0 +1,16 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Environment / secrets
+.env
+
+# Frontend
+node_modules/
+dist/
+
+# Data
+/data/

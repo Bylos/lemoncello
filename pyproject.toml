@@ -1,0 +1,47 @@
+[project]
+name = "lemoncello"
+version = "0.1.0"
+description = "Self-hosted score library and playback server"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+authors = [
+    {name = "Bylos", email = "bylos@jolibergo.fr"},
+]
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "celery>=5.7.0",
+    "fastapi>=0.165.0",
+    "psycopg[binary]>=3.3.9",
+    "pydantic-settings>=2.16.3",
+    "redis>=8.2.0",
+    "sqlalchemy>=2.1.9",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[project.optional-dependencies]
+dev = []
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["backend/lemoncello"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["backend"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
