@@ -231,6 +231,12 @@ Development and production share the same stack; production adds systemd units a
 | Frontend can't reach API | Dev proxy misconfigured; check Vite proxy target and API port |
 | Fonts look wrong in exported PDFs | AppImage update or font issue; re-run `fc-cache -f`, check the AppImage is intact |
 
+## Contributing
+
+This project is primarily vibe-coded with Mistral Large 4.
+
+Issues are not enabled on this repository and pull requests will not be processed. Forks are welcome, though: anyone is encouraged to fork the project, take ownership of it, and contribute improvements to it, in compliance with the terms of the license.
+
 ## 10. License
 
 Copyright (C) 2026 Bylos <bylos@jolibergo.fr>
