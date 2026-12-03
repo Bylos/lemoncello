@@ -42,12 +42,13 @@ Vite dev proxy forwards `/auth`, `/libraries`, `/scores` to `http://localhost:80
 
 ### Tests and CI
 
-- 64 pytest tests in `backend/tests/` (auth, parametrized role × endpoint matrix, upload /
+- 65 pytest tests in `backend/tests/` (auth, parametrized role × endpoint matrix, upload /
   dedup / MIME / size limit, pagination / sorting / filters, deletion without orphans) run
   against the dedicated `lemoncello_test` database selected via the `DATABASE_URL` env var,
   with `DATA_DIR` redirected to a temp directory.
 - CI (`.github/workflows/ci.yml`) now starts a PostgreSQL 16 service (`lemoncello_test`),
-  installs `libmagic1` for python-magic, and sets `DATABASE_URL`/`DATA_DIR` for the test step.
+  installs `libmagic1t64` for python-magic, pins `UV_PYTHON=3.12`, and sets
+  `DATABASE_URL`/`DATA_DIR` for the test step.
 
 ## Environment prerequisites (dev machine)
 
@@ -56,7 +57,7 @@ Vite dev proxy forwards `/auth`, `/libraries`, `/scores` to `http://localhost:80
   `lemoncello` (dev) and `lemoncello_test` (tests, `CREATE EXTENSION citext` is done by the
   tests/migration)
 - Redis on localhost:6379 (not needed for M1 tests, needed from M2)
-- `libmagic1` system package (python-magic)
+- `libmagic1t64` system package on Ubuntu 24.04+ (`libmagic1` on older releases) for python-magic
 
 ## Verification commands (run from the repository root)
 
@@ -64,7 +65,7 @@ Vite dev proxy forwards `/auth`, `/libraries`, `/scores` to `http://localhost:80
 
    ```bash
    uv sync && uv run ruff check && uv run ruff format --check && uv run pytest
-   # expect: All checks passed! / already formatted / 64 passed
+   # expect: All checks passed! / already formatted / 65 passed
    ```
 
 2. Migration on the existing M0 database (migration, not recreation):

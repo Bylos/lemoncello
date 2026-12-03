@@ -21,8 +21,8 @@ and date, and a fresh empty `[Unreleased]` section is opened.
   - paginated listing `GET /scores` and `GET /libraries/{id}/scores` with `view`, `sort`, `order`, `page`/`page_size`, filters (`library_id`, `tag`, `instrument`, `q`, `status`)
   - permission dependencies by role (manager+ upload/edit/delete, owner manages members, admin bypass)
   - frontend: login/register page, libraries grid, score grid/list with sort/search/tag filter/pagination and upload button; Vite dev proxy to the API; react-router-dom + TanStack Query
-  - 64 pytest tests on the dedicated `lemoncello_test` database via `DATABASE_URL` (auth, role × endpoint matrix, upload/dedup/MIME, pagination, deletion)
-  - CI: PostgreSQL 16 service + `libmagic1` for the test job
+  - 65 pytest tests on the dedicated `lemoncello_test` database via `DATABASE_URL` (auth, role × endpoint matrix, upload/dedup/MIME, pagination, deletion)
+  - CI: PostgreSQL 16 service + `libmagic1t64` for the test job, `UV_PYTHON=3.12` pinned
   - `docs/m1-verification.md`
 - M0 project foundation:
   - repository layout (`backend/`, `frontend/`, `docs/`, `scripts/`) with a uv-managed Python project (`pyproject.toml`, `uv.lock`, package `backend/lemoncello`)
@@ -36,3 +36,9 @@ and date, and a fresh empty `[Unreleased]` section is opened.
   - `docs/m0-verification.md`: what M0 delivers and how to verify it
   - `CHANGELOG.md` (Keep a Changelog format) and a restructured project `README.md` (About / Installation & deployment / Development / Contributing / License)
   - `LICENSE`: GPL-3.0-or-later, (C) 2026 Bylos <bylos@jolibergo.fr>
+
+### Fixed
+
+- Upload: ZIP-based formats (`.mscz`, `.gpx`) are now detected via the ZIP container
+  itself (`zipfile.is_zipfile` fallback) when libmagic reports the archive as
+  `application/octet-stream` — fixes a 415 on CI runners with a different magic database
