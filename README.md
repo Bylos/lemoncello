@@ -1,12 +1,71 @@
-# LEMONCELLO — Development & Build Environment Setup
+# Lemoncello
 
-> Draft for the future `README.md` (or `docs/setup.md`). Targets any modern Linux distribution (Debian 12+, Ubuntu 22.04+/24.04, or equivalent). The same steps apply inside WSL2, a local VM, or an LXC container. Written for LEMONCELLO, a self-hosted score library and playback server (FastAPI + PostgreSQL + Celery/Redis, MuseScore 4 headless conversion, React/Vite frontend).
+*Self-hosted score library and playback server.*
 
-## 1. Prerequisites
+[![CI](https://github.com/Bylos/lemoncello/actions/workflows/ci.yml/badge.svg)](https://github.com/Bylos/lemoncello/actions)
+[![License](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/Bylos/lemoncello)](https://github.com/Bylos/lemoncello/releases)
+[![Python](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](pyproject.toml)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-blue.svg)](docs/architecture.md)
+[![React](https://img.shields.io/badge/React-18-blue.svg)](frontend/package.json)
+[![Docker](https://img.shields.io/badge/Docker-not%20used-blue.svg)](docs/architecture.md)
+
+> [!WARNING]
+> Issues are not enabled on this repository and pull requests will not be processed. Forks are welcome, though: anyone is encouraged to fork the project, take ownership of it, and contribute improvements to it, in compliance with the terms of the license.
+
+## About
+
+Lemoncello is a self-hosted score library and playback server: upload your sheet music once,
+browse it from any browser, and play it back with synchronized audio.
+
+- Shared libraries with per-user roles (guest / manager / owner), media-server style
+- Score formats: MuseScore (`.mscz`), Guitar Pro (`.gp` / `.gpx` / `.gp5`), PDF, MIDI, plus MP3/OGG audio tracks
+- Automatic conversion of notation files to an internal compressed MusicXML (`.mxl`) via MuseScore 4 headless, run as an isolated subprocess (GPL containment); derived files (MusicXML, PDF export, thumbnail) are a regenerable cache of the originals
+- Notation player: alphaTab rendering with alphaSynth audio synthesized in the browser (per-track mute/solo/volume, playback cursor)
+- PDF player: PDF.js with manual page turning and optional associated audio tracks
+- Authentication: local accounts (argon2id) plus optional SSO through any external OIDC provider (no embedded IdP)
+- Deployment: native LXC container, no Docker; plain HTTP on a local port behind your own reverse proxy
+
+**Stack**: FastAPI + PostgreSQL 16 + Celery/Redis backend, React 18 + TypeScript + Vite frontend.
+
+**Status**: early development. M0 (project foundation) is complete and the CI is green.
+See [docs/roadmap.md](docs/roadmap.md) for the milestone plan,
+[docs/architecture.md](docs/architecture.md) for the technical reference, and
+[docs/m0-verification.md](docs/m0-verification.md) for how to verify the current state.
+
+## Installation & deployment
+
+Lemoncello is designed to run directly in an LXC container (Debian 12+ / Ubuntu LTS), **without Docker**:
+each service is a standard systemd unit and the score storage lives on a dedicated `/data` mount.
+
+Summary of requirements:
+
+- 2 vCPU, 2 GB RAM (4 GB recommended), disk for the system + score storage
+- PostgreSQL 16 and Redis as system services
+- MuseScore 4 headless (official AppImage) for the conversion pipeline
+- `lemoncello-api.service` and `lemoncello-worker.service` systemd units, secrets in `/etc/lemoncello.env`
+
+The application itself serves **plain HTTP on a local port**. TLS, HTTPS, domain name and reverse
+proxy are **out of the application's scope** and left to you (Caddy, Nginx, Traefik, or an existing
+central reverse proxy). Edge requirements: proxy to the local port, upload limit ≥ 100 MB, HTTPS
+recommended (effectively required for OIDC), and `BASE_URL` set to the public URL used for OIDC
+redirects and generated links.
+
+The full deployment procedure (container creation, systemd units, example Caddyfile/nginx
+configurations) will be documented in `docs/install-lxc.md` (planned). The development environment
+setup is described under [Development](#development) below; the complete setup guide will live in
+`docs/setup.md`.
+
+## Development
+
+Targets any modern Linux distribution (Debian 12+, Ubuntu 22.04+/24.04, or equivalent). The same
+steps apply inside WSL2, a local VM, or an LXC container.
+
+### Prerequisites
 
 | Requirement | Minimum | Notes |
 |---|---|---|
-| Linux distribution | Debian 12+ / Ubuntu 22.04+ | Exact package names given for apt; equivalents exist elsewhere (see section 2) |
+| Linux distribution | Debian 12+ / Ubuntu 22.04+ | Exact package names given for apt; equivalents exist elsewhere (see System packages) |
 | CPU | 2 vCPU | MuseScore conversion is CPU-bound |
 | RAM | 2 GB (4 GB recommended) | Frontend build + workers |
 | Disk | 10 GB free + score storage | Keep `/data` on a separate mount if possible |
@@ -14,9 +73,9 @@
 
 WSL2 note: run everything inside the WSL2 distribution, not from the Windows side. Port forwarding to the Windows host browser is automatic (`localhost`).
 
-## 2. System packages
+### System packages
 
-### Debian / Ubuntu (apt)
+#### Debian / Ubuntu (apt)
 
 ```bash
 sudo apt update
@@ -31,7 +90,7 @@ sudo apt install -y \
 
 Notes on package names:
 
-- **Python**: keep the system Python as a bootstrap only; the project Python (3.12) is managed by `uv` (section 3), which sidesteps distro version differences (Debian 12 ships 3.11, Ubuntu 24.04 ships 3.12).
+- **Python**: keep the system Python as a bootstrap only; the project Python (3.12) is managed by `uv` (see Python toolchain), which sidesteps distro version differences (Debian 12 ships 3.11, Ubuntu 24.04 ships 3.12).
 - **ALSA**: MuseScore 4 requires `libasound` even in headless mode (the AppImage aborts with `error while loading shared libraries: libasound.so.2` otherwise). On Ubuntu 24.04+/Debian 13 the package is `libasound2t64`; on Debian 12/Ubuntu 22.04 it is `libasound2`:
   ```bash
   sudo apt install -y libasound2t64 || sudo apt install -y libasound2
@@ -40,11 +99,11 @@ Notes on package names:
 - `xvfb` — MuseScore 4 headless runs without a graphical session (`xvfb-run -a`).
 - PostgreSQL 16 and Redis are used by the API and Celery workers respectively.
 
-### Other distributions
+#### Other distributions
 
-Install the equivalent packages with your package manager: a C toolchain, Python 3.11+ (bootstrap only), libmagic, PostgreSQL 16+, Redis, Xvfb, GL, fontconfig, ALSA and OpenGL libraries. Section 6 explains how to verify each dependency.
+Install the equivalent packages with your package manager: a C toolchain, Python 3.11+ (bootstrap only), libmagic, PostgreSQL 16+, Redis, Xvfb, GL, fontconfig, ALSA and OpenGL libraries. See Verification checklist below to verify each dependency.
 
-## 3. Python toolchain
+### Python toolchain
 
 We recommend [uv](https://docs.astral.sh/uv/) for fast, reproducible environments. A plain `venv + pip` also works.
 
@@ -65,7 +124,7 @@ source .venv/bin/activate
 pip install -e ".[dev]"
 ```
 
-**These commands assume the repository exists.** `uv sync` is a checkout step, run after cloning the project; it fails with `No pyproject.toml found` if no repository is present. `alembic` likewise only exists inside the project's `.venv` (section 7).
+**These commands assume the repository exists.** `uv sync` is a checkout step, run after cloning the project; it fails with `No pyproject.toml found` if no repository is present. `alembic` likewise only exists inside the project's `.venv` (see Local services).
 
 Alembic and SQLAlchemy are regular project dependencies, declared in `pyproject.toml` and installed by `uv sync` (never via the system package manager: they live in the project's virtual environment, pinned by the lockfile). After cloning the repository:
 
@@ -73,11 +132,11 @@ Alembic and SQLAlchemy are regular project dependencies, declared in `pyproject.
 uv sync    # creates .venv and installs dependencies from the lockfile
 ```
 
-`alembic upgrade head` (applying migrations) comes later, in section 7, once the development database exists.
+`alembic upgrade head` (applying migrations) comes later, in Local services, once the development database exists.
 
 > Project scaffolding commands (`uv add ...`, `alembic init migrations`) are run once when the repository is created; they do not belong to an environment setup guide.
 
-## 4. Node.js toolchain (frontend)
+### Node.js toolchain (frontend)
 
 The frontend is React 18 + TypeScript built with Vite.
 
@@ -114,7 +173,7 @@ pnpm dev        # dev server with hot reload
 pnpm build      # production bundle
 ```
 
-## 5. MuseScore 4 headless (conversion pipeline)
+### MuseScore 4 headless (conversion pipeline)
 
 MuseScore 4 converts `.mscz` / `.gp` / `.gpx` sources to internal compressed MusicXML (`.mxl`). It runs as an isolated subprocess, never as a linked library (GPL containment).
 
@@ -152,9 +211,9 @@ file /tmp/test.mxl    # expected: "Zip archive data" (.mxl is a ZIP containing M
 
 If `file` reports a Zip archive, the conversion pipeline is ready. Store the AppImage version in the worker configuration: it feeds the `generator_version` field used to invalidate derived-file caches after upgrades.
 
-## 6. Verification checklist
+### Verification checklist
 
-Run these commands **after completing sections 2 to 5**; each should succeed before you start development. Items marked *(repo)* require the repository to be cloned and `uv sync` to have been run; everything else validates the environment alone:
+Run these commands **after completing the sections above**; each should succeed before you start development. Items marked *(repo)* require the repository to be cloned and `uv sync` to have been run; everything else validates the environment alone:
 
 ```bash
 python3 --version          # 3.11+ as bootstrap; project Python is uv-managed 3.12
@@ -167,7 +226,7 @@ file --version             # libmagic available for MIME checks
 alembic --version          # (repo) migrations tool available in the .venv
 ```
 
-## 7. Local services (development)
+### Local services
 
 For development, run PostgreSQL and Redis as plain system services (no Docker):
 
@@ -202,7 +261,7 @@ uv run celery -A lemoncello.worker worker --loglevel=info --concurrency=2
 
 The OpenAPI/Swagger UI is served at `http://localhost:8000/docs`.
 
-## 8. Production notes (LXC, no Docker)
+### Production notes (LXC, no Docker)
 
 Development and production share the same stack; production adds systemd units and a dedicated `/data` bind mount for score storage. The application itself serves **plain HTTP on a local port**: TLS, HTTPS, domain name and reverse proxy are **out of the application's scope** and left to the user's responsibility (Caddy, Nginx, Traefik, or an existing central reverse proxy). See `docs/install-lxc.md` (planned) for the full deployment procedure, including:
 
@@ -212,7 +271,7 @@ Development and production share the same stack; production adds systemd units a
 - Secrets via `EnvironmentFile=/etc/lemoncello.env`
 - Cache invalidation of derived files through `generator_version` after MuseScore upgrades
 
-## 9. Troubleshooting
+### Troubleshooting
 
 | Symptom | Likely cause / fix |
 |---|---|
@@ -237,8 +296,8 @@ This project is primarily vibe-coded with Mistral Large 4.
 
 Issues are not enabled on this repository and pull requests will not be processed. Forks are welcome, though: anyone is encouraged to fork the project, take ownership of it, and contribute improvements to it, in compliance with the terms of the license.
 
-## 10. License
+## License
 
 Copyright (C) 2026 Bylos <bylos@jolibergo.fr>
 
-LEMONCELLO is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License (SPDX: GPL-3.0-or-later) as published by the Free Software Foundation: either version 3 of the License, or (at your option) any later version. See [LICENSE](LICENSE) for the full text.
+Lemoncello is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License (SPDX: GPL-3.0-or-later) as published by the Free Software Foundation: either version 3 of the License, or (at your option) any later version. See [LICENSE](LICENSE) for the full text.

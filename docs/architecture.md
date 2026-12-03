@@ -1,4 +1,4 @@
-# LEMONCELLO: technical report (source of truth)
+# Lemoncello: technical report (source of truth)
 
 **Validated scope**: sheet music libraries, authentication, PDF/MuseScore/Guitar Pro reader, synchronized audio playback. Score editing is out of scope.
 
@@ -225,7 +225,7 @@ Python is the right choice here: the backend is orchestration; all audio/notatio
 
 ### 3.3. Authentication: local accounts + external OIDC compatibility (client only)
 
-**Validated decision**: LEMONCELLO ships and installs **no IdP**. The application is an **OIDC client** (relying party): it accepts credentials from an **external** centralized authentication system of the user's choice (Authentik, Keycloak, Authelia, Kanidm, Pocket-ID...), in the same way as Jellyfin's SSO plugin or Kavita's/Romm's OIDC support. IdP deployment is out of the application's scope.
+**Validated decision**: Lemoncello ships and installs **no IdP**. The application is an **OIDC client** (relying party): it accepts credentials from an **external** centralized authentication system of the user's choice (Authentik, Keycloak, Authelia, Kanidm, Pocket-ID...), in the same way as Jellyfin's SSO plugin or Kavita's/Romm's OIDC support. IdP deployment is out of the application's scope.
 
 | Need | Choice |
 |---|---|

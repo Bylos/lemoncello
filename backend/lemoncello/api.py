@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 
 app = FastAPI(
-    title="LEMONCELLO",
+    title="Lemoncello",
     description="Self-hosted score library and playback server",
     version="0.1.0",
 )
@@ -9,7 +9,7 @@ app = FastAPI(
 
 @app.get("/")
 def root() -> dict[str, str]:
-    return {"name": "LEMONCELLO", "version": "0.1.0", "docs": "/docs"}
+    return {"name": "Lemoncello", "version": "0.1.0", "docs": "/docs"}
 
 
 @app.get("/health")

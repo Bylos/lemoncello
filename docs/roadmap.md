@@ -1,4 +1,4 @@
-# LEMONCELLO — Development Roadmap
+# Lemoncello — Development Roadmap
 
 > Milestone-based implementation plan, derived from the technical report (§5, development phases). Each milestone is a **vertical slice**: it delivers a feature testable end to end (upload → storage → API → UI), never an isolated brick. The validation criteria are authoritative for considering a milestone complete.
 
