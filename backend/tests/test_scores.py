@@ -1,0 +1,223 @@
+"""Scores: upload (checksum dedup, MIME validation), listing, CRUD, deletion."""
+
+import pathlib
+
+import pytest
+from conftest import PDF_BYTES, mscz_bytes
+
+
+def _upload(client, headers, library_id, filename, content, title=None):
+    data = {"title": title} if title else None
+    return client.post(
+        f"/libraries/{library_id}/scores/upload",
+        files={"file": (filename, content, "application/octet-stream")},
+        data=data,
+        headers=headers,
+    )
+
+
+@pytest.fixture
+def uploaded_pdf(client, admin, library):
+    r = _upload(client, admin["headers"], library["id"], "etude.pdf", PDF_BYTES)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_upload_pdf_creates_score_pending_with_file_on_disk(
+    client, admin, library, data_dir, uploaded_pdf
+):
+    score = uploaded_pdf
+    assert score["status"] == "pending"
+    assert score["title"] == "etude"
+    assert len(score["source_files"]) == 1
+    sf = score["source_files"][0]
+    assert sf["format"] == "pdf"
+    assert sf["filename_original"] == "etude.pdf"
+    assert len(sf["checksum_sha256"]) == 64
+    expected = (
+        pathlib.Path(data_dir)
+        / "libraries"
+        / library["id"]
+        / "scores"
+        / score["id"]
+        / "original.pdf"
+    )
+    assert expected.is_file()
+    assert expected.read_bytes() == PDF_BYTES
+
+
+def test_upload_mscz_detected_as_zip_container(client, admin, library):
+    r = _upload(client, admin["headers"], library["id"], "song.mscz", mscz_bytes())
+    assert r.status_code == 201, r.text
+    assert r.json()["source_files"][0]["format"] == "mscz"
+    assert r.json()["status"] == "pending"
+
+
+def test_duplicate_upload_detected_via_checksum(client, admin, library, uploaded_pdf):
+    r = _upload(client, admin["headers"], library["id"], "etude-copy.pdf", PDF_BYTES)
+    assert r.status_code == 409
+    assert uploaded_pdf["id"] in r.json()["detail"]
+
+
+def test_fake_extension_rejected_by_magic(client, admin, library):
+    r = _upload(client, admin["headers"], library["id"], "fake.pdf", b"plain text, not a pdf")
+    assert r.status_code == 415
+
+
+def test_upload_too_large_rejected(client, admin, library, monkeypatch):
+    from lemoncello.config import settings
+
+    monkeypatch.setattr(settings, "max_upload_bytes", 10)
+    r = _upload(client, admin["headers"], library["id"], "big.pdf", PDF_BYTES)
+    assert r.status_code == 413
+
+
+def test_upload_title_override(client, admin, library):
+    r = _upload(client, admin["headers"], library["id"], "file.pdf", PDF_BYTES, title="My Title")
+    assert r.status_code == 201
+    assert r.json()["title"] == "My Title"
+
+
+def test_get_and_update_score(client, admin, library, uploaded_pdf):
+    score_id = uploaded_pdf["id"]
+    r = client.get(f"/scores/{score_id}", headers=admin["headers"])
+    assert r.status_code == 200
+    r = client.patch(
+        f"/scores/{score_id}",
+        json={"composer": "J. S. Bach", "tags": ["baroque"], "difficulty": 3},
+        headers=admin["headers"],
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["composer"] == "J. S. Bach"
+    assert body["tags"] == ["baroque"]
+    assert body["difficulty"] == 3
+
+
+def test_listing_pagination_sorting_filters(client, admin, library):
+    for i, name in enumerate(["Charlie", "Alpha", "Bravo"]):
+        r = _upload(
+            client, admin["headers"], library["id"], f"{name}.pdf", PDF_BYTES + str(i).encode()
+        )
+        assert r.status_code == 201
+    first_score_id = client.get(
+        f"/libraries/{library['id']}/scores", headers=admin["headers"]
+    ).json()["items"][0]["id"]
+    client.patch(
+        f"/scores/{first_score_id}",
+        json={"tags": ["etude"]},
+        headers=admin["headers"],
+    )
+
+    r = client.get(
+        f"/libraries/{library['id']}/scores",
+        headers=admin["headers"],
+        params={"sort": "title", "order": "asc"},
+    )
+    titles = [i["title"] for i in r.json()["items"]]
+    assert titles == sorted(titles)
+    assert r.json()["total"] == 3
+
+    r = client.get(
+        f"/libraries/{library['id']}/scores",
+        headers=admin["headers"],
+        params={"sort": "title", "order": "desc"},
+    )
+    assert [i["title"] for i in r.json()["items"]] == sorted(titles, reverse=True)
+
+    r = client.get(
+        f"/libraries/{library['id']}/scores",
+        headers=admin["headers"],
+        params={"page": 1, "page_size": 2},
+    )
+    assert len(r.json()["items"]) == 2 and r.json()["total"] == 3
+    r = client.get(
+        f"/libraries/{library['id']}/scores",
+        headers=admin["headers"],
+        params={"page": 2, "page_size": 2},
+    )
+    assert len(r.json()["items"]) == 1
+
+    r = client.get(
+        f"/libraries/{library['id']}/scores", headers=admin["headers"], params={"tag": "etude"}
+    )
+    assert r.json()["total"] == 1
+    r = client.get(
+        f"/libraries/{library['id']}/scores", headers=admin["headers"], params={"tag": "nope"}
+    )
+    assert r.json()["total"] == 0
+
+    r = client.get(
+        f"/libraries/{library['id']}/scores", headers=admin["headers"], params={"q": "alpha"}
+    )
+    assert r.json()["total"] == 1
+    assert r.json()["items"][0]["title"] == "Alpha"
+
+
+def test_global_scores_listing_scoped_to_visible_libraries(client, admin, make_user, library):
+    other = make_user("other@example.com")
+    other_lib = client.post(
+        "/libraries", json={"name": "Other lib"}, headers=other["headers"]
+    ).json()
+    _upload(client, admin["headers"], library["id"], "a.pdf", PDF_BYTES)
+    _upload(client, other["headers"], other_lib["id"], "b.pdf", PDF_BYTES + b"x")
+
+    r = client.get("/scores", headers=other["headers"])
+    assert r.json()["total"] == 1
+    assert r.json()["items"][0]["title"] == "b"
+
+    r = client.get("/scores", headers=admin["headers"])
+    assert r.json()["total"] == 2
+
+    # other cannot list scores of a library they have no role in
+    r = client.get("/scores", headers=other["headers"], params={"library_id": library["id"]})
+    assert r.status_code == 403
+
+
+def test_download_source_file(client, admin, make_user, library, uploaded_pdf):
+    member = make_user("member@example.com")
+    client.put(
+        f"/libraries/{library['id']}/members/{member['id']}",
+        json={"role": "guest"},
+        headers=admin["headers"],
+    )
+    file_id = uploaded_pdf["source_files"][0]["id"]
+    r = client.get(
+        f"/scores/{uploaded_pdf['id']}/files/{file_id}/download", headers=member["headers"]
+    )
+    assert r.status_code == 200
+    assert r.content == PDF_BYTES
+
+
+def test_delete_score_removes_folder_and_rows(client, admin, library, data_dir, uploaded_pdf):
+    from lemoncello.db import SessionLocal
+    from lemoncello.models import Score, SourceFile
+
+    score_id = uploaded_pdf["id"]
+    score_dir = pathlib.Path(data_dir) / "libraries" / library["id"] / "scores" / score_id
+    assert score_dir.is_dir()
+
+    r = client.delete(f"/scores/{score_id}", headers=admin["headers"])
+    assert r.status_code == 204
+    assert not score_dir.exists()
+    assert client.get(f"/scores/{score_id}", headers=admin["headers"]).status_code == 404
+
+    db = SessionLocal()
+    try:
+        assert db.get(Score, score_id) is None
+        assert (
+            db.execute(
+                __import__("sqlalchemy").select(SourceFile).where(SourceFile.score_id == score_id)
+            ).scalar_one_or_none()
+            is None
+        )
+    finally:
+        db.close()
+
+
+def test_delete_library_removes_folder(client, admin, library, data_dir, uploaded_pdf):
+    lib_dir = pathlib.Path(data_dir) / "libraries" / library["id"]
+    assert lib_dir.is_dir()
+    r = client.delete(f"/libraries/{library['id']}", headers=admin["headers"])
+    assert r.status_code == 204
+    assert not lib_dir.exists()
