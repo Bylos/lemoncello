@@ -28,7 +28,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - name: Install libmagic (python-magic)
-        run: sudo apt-get update && sudo apt-get install -y libmagic1
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libmagic1t64 || sudo apt-get install -y libmagic1
       - name: Install dependencies
         run: uv sync
       - name: Lint
