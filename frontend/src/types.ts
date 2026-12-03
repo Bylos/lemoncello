@@ -1,0 +1,51 @@
+export interface User {
+  id: string;
+  email: string;
+  display_name: string;
+  is_admin: boolean;
+  preferences: Record<string, unknown>;
+}
+
+export interface Library {
+  id: string;
+  name: string;
+  description: string | null;
+  created_at: string;
+  updated_at: string;
+  role: string | null;
+  score_count: number;
+}
+
+export interface SourceFile {
+  id: string;
+  format: string;
+  filename_original: string;
+  size_bytes: number;
+  checksum_sha256: string;
+  uploaded_at: string;
+}
+
+export interface Score {
+  id: string;
+  library_id: string;
+  title: string;
+  composer: string | null;
+  arranger: string | null;
+  genre: string | null;
+  instruments: string[];
+  tags: string[];
+  duration_seconds: number | null;
+  difficulty: number | null;
+  status: string;
+  metadata: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+  source_files: SourceFile[];
+}
+
+export interface PaginatedScores {
+  items: Score[];
+  total: number;
+  page: number;
+  page_size: number;
+}
