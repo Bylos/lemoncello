@@ -7,9 +7,28 @@ on:
 jobs:
   lint-test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lemoncello
+          POSTGRES_PASSWORD: lemoncello
+          POSTGRES_DB: lemoncello_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql+psycopg://lemoncello:lemoncello@localhost:5432/lemoncello_test
+      DATA_DIR: /tmp/lemoncello-ci-data
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+      - name: Install libmagic (python-magic)
+        run: sudo apt-get update && sudo apt-get install -y libmagic1
       - name: Install dependencies
         run: uv sync
       - name: Lint
