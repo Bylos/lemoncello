@@ -1,0 +1,442 @@
+"""Scores: upload of source files, metadata CRUD, paginated listing, download."""
+
+import hashlib
+import shutil
+import uuid
+import zipfile
+from pathlib import Path
+from typing import Literal
+
+import magic
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, UploadFile, status
+from fastapi.responses import FileResponse
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session
+
+from lemoncello import storage
+from lemoncello.config import settings
+from lemoncello.deps import (
+    get_current_user,
+    get_db,
+    require_library_access,
+)
+from lemoncello.models import (
+    Library,
+    LibraryMembership,
+    LibraryRole,
+    Score,
+    ScoreStatus,
+    SourceFile,
+    SourceFormat,
+    User,
+)
+from lemoncello.schemas import PaginatedScores, ScoreOut, ScoreUpdate
+
+router = APIRouter(tags=["scores"])
+
+_CHUNK_SIZE = 1024 * 1024
+
+# Real MIME types (python-magic) accepted per format.
+_MIME_FORMATS: dict[str, SourceFormat] = {
+    "application/pdf": SourceFormat.pdf,
+    "audio/mpeg": SourceFormat.mp3,
+    "audio/ogg": SourceFormat.ogg,
+    "application/ogg": SourceFormat.ogg,
+    "audio/midi": SourceFormat.midi,
+    "audio/x-midi": SourceFormat.midi,
+    "application/x-midi": SourceFormat.midi,
+    "audio/mid": SourceFormat.midi,
+}
+
+# Formats whose container is a ZIP, distinguished by their content.
+_ZIP_FORMATS = {SourceFormat.mscz, SourceFormat.gpx}
+# Formats python-magic cannot identify: accepted only with a matching extension.
+_OPAQUE_FORMATS = {SourceFormat.gp: "gp", SourceFormat.gp5: "gp5"}
+
+
+def detect_format(head: bytes, filename: str) -> SourceFormat | None:
+    """Map real file content (python-magic) to a SourceFormat, None if not recognized."""
+    mime = magic.from_buffer(head, mime=True)
+    if mime in _MIME_FORMATS:
+        return _MIME_FORMATS[mime]
+    if mime in ("application/zip", "application/x-zip-compressed"):
+        return _detect_zip_format(head)
+    if mime == "application/octet-stream":
+        ext = Path(filename).suffix.lower().lstrip(".")
+        for fmt, fmt_ext in _OPAQUE_FORMATS.items():
+            if ext == fmt_ext:
+                return fmt
+    return None
+
+
+def _detect_zip_format(head: bytes) -> SourceFormat | None:
+    import io
+
+    try:
+        with zipfile.ZipFile(io.BytesIO(head)) as zf:
+            names = set(zf.namelist())
+    except zipfile.BadZipFile:
+        return None
+    # Only the header was read: if it is not a complete archive, fall back to the
+    # filename extension for zip-based formats.
+    if any(n == "META-INF/container.xml" or n.endswith(".mscx") for n in names):
+        return SourceFormat.mscz
+    if any(n.endswith("score.gpif") or n.startswith("Content/") for n in names):
+        return SourceFormat.gpx
+    return None
+
+
+def _save_upload(file: UploadFile, dest: Path) -> tuple[str, int]:
+    """Stream the upload to dest, returning (sha256 hex, size in bytes)."""
+    digest = hashlib.sha256()
+    size = 0
+    with dest.open("wb") as out:
+        while True:
+            chunk = file.file.read(_CHUNK_SIZE)
+            if not chunk:
+                break
+            size += len(chunk)
+            if size > settings.max_upload_bytes:
+                out.close()
+                dest.unlink(missing_ok=True)
+                raise HTTPException(
+                    status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                    detail=f"File exceeds the {settings.max_upload_bytes} bytes limit",
+                )
+            digest.update(chunk)
+            out.write(chunk)
+    return digest.hexdigest(), size
+
+
+def _check_duplicate(db: Session, library_id: uuid.UUID, checksum: str) -> Score | None:
+    return db.execute(
+        select(Score)
+        .join(SourceFile, SourceFile.score_id == Score.id)
+        .where(Score.library_id == library_id, SourceFile.checksum_sha256 == checksum)
+    ).scalar_one_or_none()
+
+
+def _score_out(score: Score) -> ScoreOut:
+    return ScoreOut.model_validate(score)
+
+
+@router.post(
+    "/libraries/{library_id}/scores/upload",
+    response_model=ScoreOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_score(
+    library_id: uuid.UUID,
+    file: UploadFile,
+    title: str | None = Form(default=None),
+    ctx: tuple[User, Session, Library] = Depends(
+        require_library_access(min_role=LibraryRole.manager)
+    ),
+) -> ScoreOut:
+    user, db, library = ctx
+    if not file.filename:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Missing filename"
+        )
+
+    # Peek at the first bytes for real MIME-type detection.
+    head = await file.read(_CHUNK_SIZE)
+    fmt = detect_format(head, file.filename)
+    if fmt is None:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="Unsupported or mismatched file type",
+        )
+    await file.seek(0)
+
+    score = Score(
+        library_id=library.id,
+        title=title or Path(file.filename).stem,
+        status=ScoreStatus.pending,
+    )
+    db.add(score)
+    db.flush()
+
+    score_path = storage.score_dir(library.id, score.id)
+    score_path.mkdir(parents=True, exist_ok=True)
+    dest = score_path / f"original.{fmt.value}"
+    part = score_path / f"original.{fmt.value}.part"
+    try:
+        checksum, size = _save_upload(file, part)
+        existing = _check_duplicate(db, library.id, checksum)
+        if existing is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Duplicate of score {existing.id} (SHA-256 match)",
+            )
+        part.rename(dest)
+    except HTTPException:
+        shutil.rmtree(score_path, ignore_errors=True)
+        db.rollback()
+        raise
+    except Exception:
+        shutil.rmtree(score_path, ignore_errors=True)
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Upload failed"
+        ) from None
+
+    source_file = SourceFile(
+        score_id=score.id,
+        format=fmt,
+        storage_path=str(dest),
+        checksum_sha256=checksum,
+        filename_original=file.filename,
+        size_bytes=size,
+        uploaded_by=user.id,
+    )
+    db.add(source_file)
+    db.commit()
+    db.refresh(score)
+    return _score_out(score)
+
+
+@router.post(
+    "/scores/{score_id}/source_files", response_model=ScoreOut, status_code=status.HTTP_201_CREATED
+)
+async def add_source_file(
+    score_id: uuid.UUID,
+    file: UploadFile,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ScoreOut:
+    score = db.get(Score, score_id)
+    if score is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Score not found")
+    # Reuse the library access check with the score's library.
+    dep = require_library_access(min_role=LibraryRole.manager)
+    _, db, _library = dep(score.library_id, user, db)
+
+    if not file.filename:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Missing filename"
+        )
+    head = await file.read(_CHUNK_SIZE)
+    fmt = detect_format(head, file.filename)
+    if fmt is None:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="Unsupported or mismatched file type",
+        )
+    await file.seek(0)
+
+    score_path = storage.score_dir(score.library_id, score.id)
+    score_path.mkdir(parents=True, exist_ok=True)
+    dest = score_path / f"original.{fmt.value}"
+    if dest.exists():
+        dest = score_path / f"{uuid.uuid4().hex}.{fmt.value}"
+    part = Path(f"{dest}.part")
+    checksum, size = _save_upload(file, part)
+    existing = _check_duplicate(db, score.library_id, checksum)
+    if existing is not None:
+        part.unlink(missing_ok=True)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Duplicate of score {existing.id} (SHA-256 match)",
+        )
+    part.rename(dest)
+    db.add(
+        SourceFile(
+            score_id=score.id,
+            format=fmt,
+            storage_path=str(dest),
+            checksum_sha256=checksum,
+            filename_original=file.filename,
+            size_bytes=size,
+            uploaded_by=user.id,
+        )
+    )
+    db.commit()
+    db.refresh(score)
+    return _score_out(score)
+
+
+def _visible_library_ids(db: Session, user: User) -> list[uuid.UUID] | None:
+    """None means 'all libraries' (server admin)."""
+    if user.is_admin:
+        return None
+    rows = (
+        db.execute(select(LibraryMembership.library_id).where(LibraryMembership.user_id == user.id))
+        .scalars()
+        .all()
+    )
+    return list(rows)
+
+
+_SORT_FIELDS = {
+    "title": Score.title,
+    "composer": Score.composer,
+    "created_at": Score.created_at,
+    "updated_at": Score.updated_at,
+    "duration_seconds": Score.duration_seconds,
+    "status": Score.status,
+}
+
+
+def _list_scores(
+    db: Session,
+    user: User,
+    library_id: uuid.UUID | None,
+    tag: str | None,
+    instrument: str | None,
+    q: str | None,
+    score_status: ScoreStatus | None,
+    sort: str,
+    order: str,
+    page: int,
+    page_size: int,
+) -> PaginatedScores:
+    visible = _visible_library_ids(db, user)
+    if visible is not None and not visible:
+        return PaginatedScores(items=[], total=0, page=page, page_size=page_size)
+    stmt = select(Score)
+    if visible is not None:
+        stmt = stmt.where(Score.library_id.in_(visible))
+    if library_id is not None:
+        if visible is not None and library_id not in visible:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, detail="No access to this library"
+            )
+        stmt = stmt.where(Score.library_id == library_id)
+    if tag is not None:
+        stmt = stmt.where(Score.tags.contains([tag]))
+    if instrument is not None:
+        stmt = stmt.where(Score.instruments.contains([instrument]))
+    if score_status is not None:
+        stmt = stmt.where(Score.status == score_status)
+    if q:
+        stmt = stmt.where(or_(Score.title.ilike(f"%{q}%"), Score.composer.ilike(f"%{q}%")))
+
+    total = db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
+
+    sort_col = _SORT_FIELDS.get(sort, Score.title)
+    stmt = stmt.order_by(sort_col.desc() if order == "desc" else sort_col.asc())
+    stmt = stmt.offset((page - 1) * page_size).limit(page_size)
+    items = db.execute(stmt).scalars().all()
+    return PaginatedScores(
+        items=[_score_out(s) for s in items], total=total, page=page, page_size=page_size
+    )
+
+
+@router.get("/scores", response_model=PaginatedScores)
+def list_scores(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    view: Literal["list", "grid"] = Query(default="grid"),
+    library_id: uuid.UUID | None = None,
+    tag: str | None = None,
+    instrument: str | None = None,
+    q: str | None = None,
+    status: ScoreStatus | None = None,
+    sort: Literal[
+        "title", "composer", "created_at", "updated_at", "duration_seconds", "status"
+    ] = "title",
+    order: Literal["asc", "desc"] = "asc",
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+) -> PaginatedScores:
+    return _list_scores(
+        db, user, library_id, tag, instrument, q, status, sort, order, page, page_size
+    )
+
+
+@router.get("/libraries/{library_id}/scores", response_model=PaginatedScores)
+def list_library_scores(
+    library_id: uuid.UUID,
+    ctx: tuple[User, Session, Library] = Depends(require_library_access()),
+    view: Literal["list", "grid"] = Query(default="grid"),
+    tag: str | None = None,
+    instrument: str | None = None,
+    q: str | None = None,
+    status: ScoreStatus | None = None,
+    sort: Literal[
+        "title", "composer", "created_at", "updated_at", "duration_seconds", "status"
+    ] = "title",
+    order: Literal["asc", "desc"] = "asc",
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+) -> PaginatedScores:
+    user, db, _library = ctx
+    return _list_scores(
+        db, user, library_id, tag, instrument, q, status, sort, order, page, page_size
+    )
+
+
+@router.get("/scores/{score_id}", response_model=ScoreOut)
+def get_score(
+    score_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ScoreOut:
+    score = db.get(Score, score_id)
+    if score is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Score not found")
+    dep = require_library_access()
+    dep(score.library_id, user, db)
+    return _score_out(score)
+
+
+@router.patch("/scores/{score_id}", response_model=ScoreOut)
+def update_score(
+    score_id: uuid.UUID,
+    payload: ScoreUpdate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ScoreOut:
+    score = db.get(Score, score_id)
+    if score is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Score not found")
+    dep = require_library_access(min_role=LibraryRole.manager)
+    dep(score.library_id, user, db)
+    data = payload.model_dump(exclude_unset=True)
+    for field, value in data.items():
+        if field == "metadata":
+            score.metadata_json = value
+        else:
+            setattr(score, field, value)
+    db.commit()
+    db.refresh(score)
+    return _score_out(score)
+
+
+@router.delete("/scores/{score_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_score(
+    score_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    score = db.get(Score, score_id)
+    if score is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Score not found")
+    dep = require_library_access(min_role=LibraryRole.manager)
+    dep(score.library_id, user, db)
+    library_id = score.library_id
+    db.delete(score)
+    db.commit()
+    shutil.rmtree(storage.score_dir(library_id, score_id), ignore_errors=True)
+
+
+@router.get("/scores/{score_id}/files/{file_id}/download")
+def download_source_file(
+    score_id: uuid.UUID,
+    file_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> FileResponse:
+    score = db.get(Score, score_id)
+    if score is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Score not found")
+    dep = require_library_access()
+    dep(score.library_id, user, db)
+    source_file = db.get(SourceFile, file_id)
+    if source_file is None or source_file.score_id != score_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
+    path = Path(source_file.storage_path)
+    if not path.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File missing on disk")
+    return FileResponse(path, filename=source_file.filename_original)
