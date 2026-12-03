@@ -5,6 +5,7 @@ from sqlalchemy import engine_from_config, pool
 
 from lemoncello.config import settings
 from lemoncello.db import Base
+from lemoncello import models  # noqa: F401  (register all tables on Base.metadata)
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
