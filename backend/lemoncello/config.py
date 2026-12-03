@@ -13,6 +13,11 @@ class Settings(BaseSettings):
     data_dir: str = "/data"
     base_url: str = "http://localhost:8000"
 
+    jwt_secret: str = "change-me-in-production-32bytes!!"
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 60 * 24
+    max_upload_bytes: int = 100 * 1024 * 1024
+
     oidc_issuer: str | None = None
     oidc_client_id: str | None = None
     oidc_client_secret: str | None = None

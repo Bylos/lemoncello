@@ -10,10 +10,15 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
     "celery>=5.7.0",
+    "email-validator>=2.4.0",
     "fastapi>=0.165.0",
     "psycopg[binary]<3.3",
     "pydantic-settings>=2.16.3",
+    "pyjwt>=2.15.1",
+    "python-magic>=0.4.27",
+    "python-multipart>=0.0.34",
     "redis>=8.2.0",
     "sqlalchemy>=2.1.9",
     "uvicorn[standard]>=0.55.0",
@@ -31,6 +36,7 @@ packages = ["backend/lemoncello"]
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
@@ -39,9 +45,12 @@ dev = [
 target-version = "py312"
 line-length = 100
 src = ["backend"]
+extend-exclude = ["migrations"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+# B008: FastAPI idiom, Depends() in argument defaults is the documented pattern.
+ignore = ["B008"]
 
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]
