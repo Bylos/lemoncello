@@ -13,6 +13,17 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ### Added
 
+- M1 application core (auth, libraries, scores):
+  - v1 schema + Alembic migration `bdc7337ccc0c`: `users` (CITEXT email, `is_admin`, `oidc_subject`, `preferences` JSONB), `libraries`, `library_roles` (guest/manager/owner), `scores` (status enum, `metadata` JSONB), `source_files` (SHA-256), `derived_files`, `audio_tracks`, with indexes and FK cascades
+  - local auth: `POST /auth/register`, `POST /auth/login`, `GET /auth/me`; argon2id hashing (argon2-cffi), JWT Bearer sessions (`JWT_SECRET`, `JWT_EXPIRE_MINUTES`); first registered account becomes admin
+  - libraries CRUD + member role management (last-owner guard), visibility restricted to libraries with a role (admins see all)
+  - scores: upload endpoint with streamed SHA-256 duplicate detection (409), python-magic MIME validation (415), upload size limit (413), files stored under `{DATA_DIR}/libraries/{library_id}/scores/{score_id}/`; metadata CRUD; download; delete removes the score folder with no orphan rows; scores created `pending`
+  - paginated listing `GET /scores` and `GET /libraries/{id}/scores` with `view`, `sort`, `order`, `page`/`page_size`, filters (`library_id`, `tag`, `instrument`, `q`, `status`)
+  - permission dependencies by role (manager+ upload/edit/delete, owner manages members, admin bypass)
+  - frontend: login/register page, libraries grid, score grid/list with sort/search/tag filter/pagination and upload button; Vite dev proxy to the API; react-router-dom + TanStack Query
+  - 64 pytest tests on the dedicated `lemoncello_test` database via `DATABASE_URL` (auth, role × endpoint matrix, upload/dedup/MIME, pagination, deletion)
+  - CI: PostgreSQL 16 service + `libmagic1` for the test job
+  - `docs/m1-verification.md`
 - M0 project foundation:
   - repository layout (`backend/`, `frontend/`, `docs/`, `scripts/`) with a uv-managed Python project (`pyproject.toml`, `uv.lock`, package `backend/lemoncello`)
   - backend dependencies: FastAPI, Uvicorn, SQLAlchemy, Alembic, pydantic-settings, psycopg, Redis, Celery

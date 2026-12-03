@@ -28,10 +28,12 @@ browse it from any browser, and play it back with synchronized audio.
 
 **Stack**: FastAPI + PostgreSQL 16 + Celery/Redis backend, React 18 + TypeScript + Vite frontend.
 
-**Status**: early development. M0 (project foundation) is complete and the CI is green.
+**Status**: early development. M0 (project foundation) and M1 (application core: local auth,
+libraries with roles, score upload and listing) are complete and the CI is green.
 See [docs/roadmap.md](docs/roadmap.md) for the milestone plan,
-[docs/architecture.md](docs/architecture.md) for the technical reference, and
-[docs/m0-verification.md](docs/m0-verification.md) for how to verify the current state.
+[docs/architecture.md](docs/architecture.md) for the technical reference,
+[docs/m0-verification.md](docs/m0-verification.md) and
+[docs/m1-verification.md](docs/m1-verification.md) for how to verify the current state.
 
 ## Installation & deployment
 
