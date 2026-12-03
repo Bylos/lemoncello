@@ -1,6 +1,8 @@
 """Scores: upload (checksum dedup, MIME validation), listing, CRUD, deletion."""
 
+import io
 import pathlib
+import zipfile
 
 import pytest
 from conftest import PDF_BYTES, mscz_bytes
@@ -51,6 +53,24 @@ def test_upload_mscz_detected_as_zip_container(client, admin, library):
     assert r.status_code == 201, r.text
     assert r.json()["source_files"][0]["format"] == "mscz"
     assert r.json()["status"] == "pending"
+
+
+def test_upload_mscz_detected_even_if_magic_says_octet_stream(client, admin, library, monkeypatch):
+    """Regression: some libmagic versions report a ZIP as application/octet-stream.
+    Detection must then fall back to inspecting the ZIP container itself."""
+    import magic
+
+    real_from_buffer = magic.from_buffer
+
+    def fake_from_buffer(buf, mime=False):
+        if zipfile.is_zipfile(io.BytesIO(buf)):
+            return "application/octet-stream"
+        return real_from_buffer(buf, mime=mime)
+
+    monkeypatch.setattr(magic, "from_buffer", fake_from_buffer)
+    r = _upload(client, admin["headers"], library["id"], "song.mscz", mscz_bytes())
+    assert r.status_code == 201, r.text
+    assert r.json()["source_files"][0]["format"] == "mscz"
 
 
 def test_duplicate_upload_detected_via_checksum(client, admin, library, uploaded_pdf):

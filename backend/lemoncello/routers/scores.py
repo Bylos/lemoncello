@@ -1,6 +1,7 @@
 """Scores: upload of source files, metadata CRUD, paginated listing, download."""
 
 import hashlib
+import io
 import shutil
 import uuid
 import zipfile
@@ -59,7 +60,9 @@ def detect_format(head: bytes, filename: str) -> SourceFormat | None:
     mime = magic.from_buffer(head, mime=True)
     if mime in _MIME_FORMATS:
         return _MIME_FORMATS[mime]
-    if mime in ("application/zip", "application/x-zip-compressed"):
+    # ZIP-based formats (mscz, gpx): trust the container, not the exact MIME string,
+    # which varies across libmagic versions (application/zip, x-zip-compressed, octet-stream…).
+    if "zip" in mime or zipfile.is_zipfile(io.BytesIO(head)):
         return _detect_zip_format(head)
     if mime == "application/octet-stream":
         ext = Path(filename).suffix.lower().lstrip(".")
@@ -70,8 +73,6 @@ def detect_format(head: bytes, filename: str) -> SourceFormat | None:
 
 
 def _detect_zip_format(head: bytes) -> SourceFormat | None:
-    import io
-
     try:
         with zipfile.ZipFile(io.BytesIO(head)) as zf:
             names = set(zf.namelist())
