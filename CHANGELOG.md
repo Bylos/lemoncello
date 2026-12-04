@@ -11,6 +11,10 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Changed
+
+- `docs/roadmap.md`: user-editable thumbnails (online image URL or PNG/JPEG upload) added to the M2 scope; online metadata scraping (IMSLP first, then MusicBrainz) added to V2
+
 ### Added
 
 - M1 application core (auth, libraries, scores):

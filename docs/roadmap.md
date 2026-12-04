@@ -68,6 +68,7 @@ Rationale for the order:
 **Scope**
 - Celery + Redis configured, background worker, states `pending → processing → ready/failed` with manual retry.
 - Conversion task: `xvfb-run -a /usr/local/bin/mscore4.AppImage -o score.mxl original.mscz` subprocess, metadata extraction (title, composer, duration), PNG/webp first-page thumbnail, derived PDF export (universal fallback).
+- Thumbnail: the generated first-page thumbnail (`scores.thumbnail_file_id`) can be replaced by the user with a custom one — online image URL or PNG/JPEG file upload (manager+).
 - `generator_version` recorded on every derived file; library-wide regeneration command/script ("rescan").
 
 **Validation criteria**
@@ -124,6 +125,7 @@ Rationale for the order:
 
 - `page_syncs` + automatic page turning during PDF audio playback.
 - Playlists, favourites, transposition, export.
+- Metadata scraping from online databases to pre-fill score metadata: **IMSLP first** (score-level metadata: composer, work title, opus…), then MusicBrainz (recording-level metadata).
 
 ---
 
