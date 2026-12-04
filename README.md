@@ -240,6 +240,9 @@ sudo -u postgres psql <<'SQL'
 CREATE USER lemoncello WITH PASSWORD 'lemoncello';
 CREATE DATABASE lemoncello OWNER lemoncello;
 SQL
+
+# Create the score storage directory, owned by your user (or point DATA_DIR elsewhere in .env)
+sudo mkdir -p /data && sudo chown "$USER" /data
 ```
 
 Copy the example environment file and adjust (provided by the repository):

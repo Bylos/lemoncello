@@ -42,3 +42,7 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 - Upload: ZIP-based formats (`.mscz`, `.gpx`) are now detected via the ZIP container
   itself (`zipfile.is_zipfile` fallback) when libmagic reports the archive as
   `application/octet-stream` — fixes a 415 on CI runners with a different magic database
+- Upload: if `DATA_DIR` is missing or not writable, the API now returns a readable 500
+  ("Cannot write to storage directory …") instead of a bare "Internal Server Error",
+  logs a warning at startup, and rolls back the pending score row; dev docs now include
+  `sudo mkdir -p /data && sudo chown "$USER" /data`
