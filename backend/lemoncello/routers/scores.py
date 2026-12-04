@@ -121,6 +121,18 @@ def _score_out(score: Score) -> ScoreOut:
     return ScoreOut.model_validate(score)
 
 
+def _ensure_score_dir(score_path: Path) -> None:
+    """Create the score folder, raising a readable 500 if storage is not writable."""
+    try:
+        score_path.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Cannot write to storage directory '{score_path}': {e}. "
+            "Check that DATA_DIR exists and is writable by the app user.",
+        ) from None
+
+
 @router.post(
     "/libraries/{library_id}/scores/upload",
     response_model=ScoreOut,
@@ -159,7 +171,11 @@ async def upload_score(
     db.flush()
 
     score_path = storage.score_dir(library.id, score.id)
-    score_path.mkdir(parents=True, exist_ok=True)
+    try:
+        _ensure_score_dir(score_path)
+    except HTTPException:
+        db.rollback()
+        raise
     dest = score_path / f"original.{fmt.value}"
     part = score_path / f"original.{fmt.value}.part"
     try:
@@ -227,7 +243,7 @@ async def add_source_file(
     await file.seek(0)
 
     score_path = storage.score_dir(score.library_id, score.id)
-    score_path.mkdir(parents=True, exist_ok=True)
+    _ensure_score_dir(score_path)
     dest = score_path / f"original.{fmt.value}"
     if dest.exists():
         dest = score_path / f"{uuid.uuid4().hex}.{fmt.value}"

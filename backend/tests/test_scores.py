@@ -92,6 +92,21 @@ def test_upload_too_large_rejected(client, admin, library, monkeypatch):
     assert r.status_code == 413
 
 
+def test_upload_returns_readable_error_when_storage_unwritable(
+    client, admin, library, tmp_path, monkeypatch
+):
+    """Regression: DATA_DIR not writable must give a readable 500, not a bare
+    'Internal Server Error' (manual-test bug: /data missing → PermissionError)."""
+    from lemoncello.config import settings
+
+    blocker = tmp_path / "blocker"
+    blocker.write_text("i am a file, not a directory")
+    monkeypatch.setattr(settings, "data_dir", str(blocker))
+    r = _upload(client, admin["headers"], library["id"], "x.pdf", PDF_BYTES)
+    assert r.status_code == 500
+    assert "Cannot write to storage directory" in r.json()["detail"]
+
+
 def test_upload_title_override(client, admin, library):
     r = _upload(client, admin["headers"], library["id"], "file.pdf", PDF_BYTES, title="My Title")
     assert r.status_code == 201
