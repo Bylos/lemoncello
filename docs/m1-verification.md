@@ -96,7 +96,7 @@ psql postgresql://lemoncello:lemoncello@localhost:5432/lemoncello -c '\dt'
 # Long-running API server on port 8000. Objective: serve the REST API that Swagger UI
 # (http://localhost:8000/docs) and the Vite proxy (terminal 2) will talk to.
 # Keep this terminal open; watch it for tracebacks if a request returns 500.
-uv run uvicorn lemoncello.api:app --host 0.0.0.0 --port 8000
+uv run uvicorn lemoncello.api:app --reload --host 0.0.0.0 --port 8000
 ```
 
 Guided manual scenario in **Swagger UI** (Windows browser, http://localhost:8000/docs — use

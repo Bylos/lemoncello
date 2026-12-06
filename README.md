@@ -28,12 +28,15 @@ browse it from any browser, and play it back with synchronized audio.
 
 **Stack**: FastAPI + PostgreSQL 16 + Celery/Redis backend, React 18 + TypeScript + Vite frontend.
 
-**Status**: early development. M0 (project foundation) and M1 (application core: local auth,
-libraries with roles, score upload and listing) are complete and the CI is green.
+**Status**: early development. M0 (project foundation), M1 (application core: local auth,
+libraries with roles, score upload and listing) and M2 (conversion pipeline: Celery worker,
+MuseScore 4 headless conversion to `.mxl` + PDF export + thumbnail, metadata extraction,
+retry/rescan, custom thumbnails) are complete and the CI is green.
 See [docs/roadmap.md](docs/roadmap.md) for the milestone plan,
 [docs/architecture.md](docs/architecture.md) for the technical reference,
-[docs/m0-verification.md](docs/m0-verification.md) and
-[docs/m1-verification.md](docs/m1-verification.md) for how to verify the current state.
+[docs/m0-verification.md](docs/m0-verification.md),
+[docs/m1-verification.md](docs/m1-verification.md) and
+[docs/m2-verification.md](docs/m2-verification.md) for how to verify the current state.
 
 ## Installation & deployment
 
@@ -87,7 +90,8 @@ sudo apt install -y \
   libmagic1 \
   postgresql redis-server \
   xvfb libgl1 libfontconfig1 fontconfig \
-  libopengl0 libnss3 libatomic1
+  libopengl0 libnss3 libatomic1 \
+  poppler-utils
 ```
 
 Notes on package names:
@@ -99,6 +103,7 @@ Notes on package names:
   ```
 - `libmagic1` — real MIME-type detection at upload time (python-magic).
 - `xvfb` — MuseScore 4 headless runs without a graphical session (`xvfb-run -a`).
+- `poppler-utils` — `pdftoppm` renders the first page of the exported PDF into the score thumbnail.
 - PostgreSQL 16 and Redis are used by the API and Celery workers respectively.
 
 #### Other distributions
@@ -224,6 +229,7 @@ redis-cli ping             # PONG
 node --version             # v20+ (via nvm)
 pnpm --version
 xvfb-run -a /usr/local/bin/mscore4.AppImage --version   # prints MuseScore version, exit 0
+pdftoppm -v                # poppler-utils available for thumbnails
 file --version             # libmagic available for MIME checks
 alembic --version          # (repo) migrations tool available in the .venv
 ```
