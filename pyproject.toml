@@ -54,3 +54,8 @@ ignore = ["B008"]
 
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]
+# Slow tests (real MuseScore conversion) run only when explicitly selected.
+addopts = "-m 'not slow'"
+markers = [
+    "slow: real-conversion integration tests, run explicitly with `pytest -m slow`",
+]
