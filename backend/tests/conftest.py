@@ -72,6 +72,19 @@ def client():
     return TestClient(app)
 
 
+@pytest.fixture(autouse=True)
+def enqueued_conversions(monkeypatch):
+    """Tests never touch a real Celery broker: record enqueue calls instead.
+
+    Tests that need to assert on queuing read this list (score ids as strings).
+    """
+    from lemoncello import worker
+
+    calls: list[str] = []
+    monkeypatch.setattr(worker, "enqueue_conversion", lambda score_id: calls.append(str(score_id)))
+    return calls
+
+
 @pytest.fixture
 def make_user(client):
     def _make(email: str | None = None) -> dict:

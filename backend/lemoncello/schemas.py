@@ -137,11 +137,18 @@ class ScoreOut(BaseModel):
     tags: list[str]
     duration_seconds: int | None
     difficulty: int | None
+    thumbnail_file_id: uuid.UUID | None
     status: ScoreStatus
     metadata: dict = Field(default_factory=dict, validation_alias="metadata_json")
     created_at: datetime
     updated_at: datetime
     source_files: list[SourceFileOut] = []
+    derived_files: list[DerivedFileOut] = []
+
+
+class RescanOut(BaseModel):
+    scores: int
+    enqueued: int
 
 
 class PaginatedScores(BaseModel):

@@ -1,27 +1,35 @@
-"""Scores: upload of source files, metadata CRUD, paginated listing, download."""
+"""Scores: upload of source files, metadata CRUD, paginated listing, conversion control."""
 
 import hashlib
 import io
 import shutil
+import urllib.request
 import uuid
 import zipfile
 from pathlib import Path
 from typing import Literal
 
 import magic
-from fastapi import APIRouter, Depends, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from lemoncello import storage
+from lemoncello import storage, worker
 from lemoncello.config import settings
+from lemoncello.conversion import (
+    CONVERTIBLE_FORMATS,
+    CUSTOM_THUMBNAIL_PREFIX,
+    extract_embedded_metadata,
+)
 from lemoncello.deps import (
     get_current_user,
     get_db,
     require_library_access,
 )
 from lemoncello.models import (
+    DerivedFile,
+    DerivedKind,
     Library,
     LibraryMembership,
     LibraryRole,
@@ -31,7 +39,7 @@ from lemoncello.models import (
     SourceFormat,
     User,
 )
-from lemoncello.schemas import PaginatedScores, ScoreOut, ScoreUpdate
+from lemoncello.schemas import PaginatedScores, RescanOut, ScoreOut, ScoreUpdate
 
 router = APIRouter(tags=["scores"])
 
@@ -133,6 +141,12 @@ def _ensure_score_dir(score_path: Path) -> None:
         ) from None
 
 
+def _split_csv(value: str | None) -> list[str]:
+    if not value:
+        return []
+    return [x.strip() for x in value.split(",") if x.strip()]
+
+
 @router.post(
     "/libraries/{library_id}/scores/upload",
     response_model=ScoreOut,
@@ -142,6 +156,12 @@ async def upload_score(
     library_id: uuid.UUID,
     file: UploadFile,
     title: str | None = Form(default=None),
+    composer: str | None = Form(default=None),
+    arranger: str | None = Form(default=None),
+    genre: str | None = Form(default=None),
+    instruments: str | None = Form(default=None),
+    tags: str | None = Form(default=None),
+    difficulty: int | None = Form(default=None),
     ctx: tuple[User, Session, Library] = Depends(
         require_library_access(min_role=LibraryRole.manager)
     ),
@@ -149,7 +169,7 @@ async def upload_score(
     user, db, library = ctx
     if not file.filename:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Missing filename"
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Missing filename"
         )
 
     # Peek at the first bytes for real MIME-type detection.
@@ -162,10 +182,31 @@ async def upload_score(
         )
     await file.seek(0)
 
+    user_fields = [
+        name
+        for name, value in (
+            ("title", title),
+            ("composer", composer),
+            ("arranger", arranger),
+            ("genre", genre),
+            ("instruments", instruments),
+            ("tags", tags),
+            ("difficulty", difficulty),
+        )
+        if value not in (None, "", [], 0)
+    ]
     score = Score(
         library_id=library.id,
         title=title or Path(file.filename).stem,
-        status=ScoreStatus.pending,
+        composer=composer or None,
+        arranger=arranger or None,
+        genre=genre or None,
+        instruments=_split_csv(instruments),
+        tags=_split_csv(tags),
+        difficulty=difficulty,
+        metadata_json={"user_fields": user_fields},
+        # Notation formats go through the conversion worker; the others are ready as-is.
+        status=(ScoreStatus.pending if fmt in CONVERTIBLE_FORMATS else ScoreStatus.ready),
     )
     db.add(score)
     db.flush()
@@ -187,6 +228,13 @@ async def upload_score(
                 detail=f"Duplicate of score {existing.id} (SHA-256 match)",
             )
         part.rename(dest)
+        # Pre-fill from the file itself what the user left empty; the conversion
+        # worker fills the rest later without ever overwriting user-provided fields.
+        embedded = extract_embedded_metadata(dest, fmt)
+        if "title" not in user_fields and embedded.get("title"):
+            score.title = embedded["title"]
+        if "composer" not in user_fields and embedded.get("composer") and not score.composer:
+            score.composer = embedded["composer"]
     except HTTPException:
         shutil.rmtree(score_path, ignore_errors=True)
         db.rollback()
@@ -210,6 +258,8 @@ async def upload_score(
     db.add(source_file)
     db.commit()
     db.refresh(score)
+    if fmt in CONVERTIBLE_FORMATS:
+        worker.enqueue_conversion(score.id)
     return _score_out(score)
 
 
@@ -231,7 +281,7 @@ async def add_source_file(
 
     if not file.filename:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Missing filename"
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Missing filename"
         )
     head = await file.read(_CHUNK_SIZE)
     fmt = detect_format(head, file.filename)
@@ -268,8 +318,12 @@ async def add_source_file(
             uploaded_by=user.id,
         )
     )
+    if score.status in (ScoreStatus.pending, ScoreStatus.failed):
+        score.status = ScoreStatus.pending if fmt in CONVERTIBLE_FORMATS else ScoreStatus.ready
     db.commit()
     db.refresh(score)
+    if fmt in CONVERTIBLE_FORMATS:
+        worker.enqueue_conversion(score.id)
     return _score_out(score)
 
 
@@ -411,11 +465,14 @@ def update_score(
     dep = require_library_access(min_role=LibraryRole.manager)
     dep(score.library_id, user, db)
     data = payload.model_dump(exclude_unset=True)
+    user_fields = set(score.metadata_json.get("user_fields") or [])
     for field, value in data.items():
         if field == "metadata":
-            score.metadata_json = value
+            score.metadata_json = {**(value or {}), "user_fields": sorted(user_fields)}
         else:
             setattr(score, field, value)
+            user_fields.add(field)
+    score.metadata_json = {**score.metadata_json, "user_fields": sorted(user_fields)}
     db.commit()
     db.refresh(score)
     return _score_out(score)
@@ -438,6 +495,210 @@ def delete_score(
     shutil.rmtree(storage.score_dir(library_id, score_id), ignore_errors=True)
 
 
+def _get_score_with_access(
+    score_id: uuid.UUID, min_role: LibraryRole | None, user: User, db: Session
+) -> Score:
+    score = db.get(Score, score_id)
+    if score is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Score not found")
+    dep = require_library_access(min_role=min_role)
+    dep(score.library_id, user, db)
+    return score
+
+
+def _has_convertible_source(score: Score) -> bool:
+    return any(SourceFormat(f.format) in CONVERTIBLE_FORMATS for f in score.source_files)
+
+
+@router.post("/scores/{score_id}/retry", response_model=ScoreOut)
+def retry_score(
+    score_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ScoreOut:
+    """Manual retry of a failed (or interrupted) conversion. Manager+ only."""
+    score = _get_score_with_access(score_id, LibraryRole.manager, user, db)
+    if score.status == ScoreStatus.ready:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Score is already ready")
+    score.status = ScoreStatus.pending
+    metadata = dict(score.metadata_json)
+    metadata.pop("error", None)
+    score.metadata_json = metadata
+    db.commit()
+    db.refresh(score)
+    if _has_convertible_source(score):
+        worker.enqueue_conversion(score.id)
+    return _score_out(score)
+
+
+@router.post("/libraries/{library_id}/rescan", response_model=RescanOut)
+def rescan_library(
+    library_id: uuid.UUID,
+    ctx: tuple[User, Session, Library] = Depends(
+        require_library_access(min_role=LibraryRole.manager)
+    ),
+) -> RescanOut:
+    """Library-wide regeneration: derived files are a cache, delete and rebuild them.
+
+    Custom (user-uploaded) thumbnails are preserved. Playlists/tags/metadata are
+    untouched: only the derived files are regenerated.
+    """
+    _user, db, _library = ctx
+    scores = db.execute(select(Score).where(Score.library_id == library_id)).scalars().all()
+    enqueued = 0
+    for score in scores:
+        for derived in list(score.derived_files):
+            if derived.kind == DerivedKind.thumbnail and (
+                derived.generator_version or ""
+            ).startswith(CUSTOM_THUMBNAIL_PREFIX):
+                continue
+            Path(derived.storage_path).unlink(missing_ok=True)
+            db.delete(derived)
+        if _has_convertible_source(score):
+            score.status = ScoreStatus.pending
+            enqueued += 1
+        else:
+            score.status = ScoreStatus.ready
+    db.commit()
+    for score in scores:
+        if _has_convertible_source(score):
+            worker.enqueue_conversion(score.id)
+    return RescanOut(scores=len(scores), enqueued=enqueued)
+
+
+_IMAGE_MIME_EXT = {
+    "image/png": "png",
+    "image/jpeg": "jpg",
+    "image/webp": "webp",
+    "image/gif": "gif",
+}
+
+
+def _set_custom_thumbnail(db: Session, score: Score, path: Path, label: str) -> None:
+    """Point scores.thumbnail_file_id at a user-provided image (stored in the score folder)."""
+    for old in list(score.derived_files):
+        if old.kind == DerivedKind.thumbnail:
+            old_path = Path(old.storage_path)
+            # Same-extension replacements share the filename: never delete the new file.
+            if old_path != path:
+                old_path.unlink(missing_ok=True)
+            db.delete(old)
+    row = DerivedFile(
+        score_id=score.id,
+        kind=DerivedKind.thumbnail,
+        storage_path=str(path),
+        generator_version=f"{CUSTOM_THUMBNAIL_PREFIX}:{label}",
+    )
+    db.add(row)
+    db.flush()
+    score.thumbnail_file_id = row.id
+    db.commit()
+    db.refresh(score)
+
+
+def _save_thumbnail_bytes(data: bytes, mime: str, dest: Path) -> Path:
+    ext = _IMAGE_MIME_EXT.get(mime)
+    if ext is None:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="Thumbnail must be a PNG, JPEG, WebP or GIF image",
+        )
+    dest = dest.with_suffix(f".{ext}")
+    if len(data) > settings.max_thumbnail_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=f"Thumbnail exceeds the {settings.max_thumbnail_bytes} bytes limit",
+        )
+    dest.write_bytes(data)
+    return dest
+
+
+@router.put("/scores/{score_id}/thumbnail", response_model=ScoreOut)
+async def set_thumbnail(
+    score_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    # File() (not Form()) so the OpenAPI schema is multipart/form-data and Swagger UI
+    # renders a proper -F file upload instead of a urlencoded -d body.
+    file: UploadFile | None = File(default=None),
+    url: str | None = Form(default=None),
+) -> ScoreOut:
+    """Replace the generated first-page thumbnail with a custom one (manager+).
+
+    Multipart form: either an image `file` (PNG/JPEG/WebP/GIF) or an online image `url`
+    fetched and validated server-side.
+    """
+    score = _get_score_with_access(score_id, LibraryRole.manager, user, db)
+    # Swagger "send empty value" submits url="": treat blank strings as absent.
+    url = url.strip() if url else None
+    has_file = file is not None and bool(file.filename)
+    if has_file == bool(url):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Provide exactly one of 'file' (image upload, multipart/form-data) "
+            "or 'url' (online image URL)",
+        )
+    score_path = storage.score_dir(score.library_id, score.id)
+    _ensure_score_dir(score_path)
+    base = score_path / "thumbnail_custom"
+
+    if has_file:
+        assert file is not None
+        if not file.filename:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Missing filename"
+            )
+        data = await file.read(settings.max_thumbnail_bytes + 1)
+        mime = magic.from_buffer(data[:_CHUNK_SIZE], mime=True)
+        dest = _save_thumbnail_bytes(data, mime, base)
+        _set_custom_thumbnail(db, score, dest, f"upload:{file.filename}")
+    else:
+        assert url is not None
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "lemoncello/0.1"})
+            with urllib.request.urlopen(req, timeout=settings.thumbnail_url_timeout_seconds) as r:
+                data = r.read(settings.max_thumbnail_bytes + 1)
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"Cannot fetch thumbnail URL: {e}",
+            ) from None
+        mime = magic.from_buffer(data[:_CHUNK_SIZE], mime=True)
+        dest = _save_thumbnail_bytes(data, mime, base)
+        _set_custom_thumbnail(db, score, dest, f"url:{url}")
+    return _score_out(score)
+
+
+@router.get("/scores/{score_id}/thumbnail")
+def get_thumbnail(
+    score_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> FileResponse:
+    score = _get_score_with_access(score_id, None, user, db)
+    derived = None
+    if score.thumbnail_file_id is not None:
+        derived = db.get(DerivedFile, score.thumbnail_file_id)
+    if derived is None or derived.kind != DerivedKind.thumbnail:
+        derived = (
+            db.execute(
+                select(DerivedFile)
+                .where(DerivedFile.score_id == score_id, DerivedFile.kind == DerivedKind.thumbnail)
+                .order_by(DerivedFile.generated_at.desc())
+            )
+            .scalars()
+            .first()
+        )
+    if derived is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No thumbnail")
+    path = Path(derived.storage_path)
+    if not path.is_file():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Thumbnail missing on disk"
+        )
+    return FileResponse(path)
+
+
 @router.get("/scores/{score_id}/files/{file_id}/download")
 def download_source_file(
     score_id: uuid.UUID,
@@ -451,9 +712,16 @@ def download_source_file(
     dep = require_library_access()
     dep(score.library_id, user, db)
     source_file = db.get(SourceFile, file_id)
-    if source_file is None or source_file.score_id != score_id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
-    path = Path(source_file.storage_path)
+    if source_file is not None and source_file.score_id == score_id:
+        path = Path(source_file.storage_path)
+        filename = source_file.filename_original
+    else:
+        # Derived files (musicxml, pdf_export, thumbnail) are downloadable too.
+        derived = db.get(DerivedFile, file_id)
+        if derived is None or derived.score_id != score_id:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
+        path = Path(derived.storage_path)
+        filename = path.name
     if not path.is_file():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File missing on disk")
-    return FileResponse(path, filename=source_file.filename_original)
+    return FileResponse(path, filename=filename)

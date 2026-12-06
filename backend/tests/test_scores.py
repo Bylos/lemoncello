@@ -25,11 +25,12 @@ def uploaded_pdf(client, admin, library):
     return r.json()
 
 
-def test_upload_pdf_creates_score_pending_with_file_on_disk(
+def test_upload_pdf_creates_score_ready_with_file_on_disk(
     client, admin, library, data_dir, uploaded_pdf
 ):
     score = uploaded_pdf
-    assert score["status"] == "pending"
+    # M2: PDFs are natively readable, no conversion needed -> ready immediately.
+    assert score["status"] == "ready"
     assert score["title"] == "etude"
     assert len(score["source_files"]) == 1
     sf = score["source_files"][0]
