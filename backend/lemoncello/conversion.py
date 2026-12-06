@@ -1,0 +1,342 @@
+"""Conversion pipeline: MuseScore 4 headless subprocess -> .mxl, PDF export, thumbnail.
+
+MuseScore always runs as a subprocess (GPL containment), never linked as a library.
+The MuseScore 4 CLI fails silently on unreadable input (no output file, sometimes
+exit code 0): always check the output file exists instead of trusting the exit code.
+"""
+
+import contextlib
+import logging
+import re
+import shutil
+import subprocess
+import uuid
+import xml.etree.ElementTree as ET
+import zipfile
+from pathlib import Path
+
+from sqlalchemy import select
+
+from lemoncello import storage
+from lemoncello.config import settings
+from lemoncello.db import SessionLocal
+from lemoncello.models import (
+    DerivedFile,
+    DerivedKind,
+    Score,
+    ScoreStatus,
+    SourceFile,
+    SourceFormat,
+)
+
+logger = logging.getLogger("lemoncello.conversion")
+
+# Formats converted through MuseScore. The others (pdf, midi, mp3, ogg) are natively
+# readable by the players and go straight to `ready` at upload time.
+CONVERTIBLE_FORMATS = frozenset(
+    {SourceFormat.mscz, SourceFormat.gpx, SourceFormat.gp, SourceFormat.gp5}
+)
+
+CUSTOM_THUMBNAIL_PREFIX = "custom"
+
+_VERSION_CACHE: dict[str, str | None] = {}
+
+
+class ConversionError(Exception):
+    """Readable failure message, stored on the score (status `failed`)."""
+
+
+def generator_version() -> str | None:
+    """MuseScore version string, cached per binary path (feeds generator_version)."""
+    if settings.mscore_path not in _VERSION_CACHE:
+        version = None
+        try:
+            proc = subprocess.run(
+                ["xvfb-run", "-a", settings.mscore_path, "--version"],
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            lines = (proc.stdout + proc.stderr).strip().splitlines()
+            version = lines[-1].strip() if lines else None
+        except Exception:
+            logger.warning("could not determine MuseScore version", exc_info=True)
+        _VERSION_CACHE[settings.mscore_path] = version
+    return _VERSION_CACHE[settings.mscore_path]
+
+
+def _local(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1]
+
+
+def _find_text(root: ET.Element, *path: str) -> str | None:
+    node: ET.Element | None = root
+    for part in path:
+        node = next((c for c in node if _local(c.tag) == part), None) if node is not None else None
+        if node is None:
+            return None
+    text = (node.text or "").strip() if node is not None else ""
+    return text or None
+
+
+def _extract_metadata(mxl: Path) -> dict:
+    """Title, composer and duration from the compressed MusicXML."""
+    with zipfile.ZipFile(mxl) as zf:
+        names = zf.namelist()
+        # A .mxl is a ZIP: the MusicXML document is score.xml / *.musicxml, never
+        # META-INF/container.xml (which also ends with .xml).
+        candidates = [n for n in names if n.endswith(".musicxml")] or [
+            n for n in names if n.endswith(".xml") and "META-INF" not in n
+        ]
+        if not candidates:
+            raise ConversionError("no MusicXML document found inside the .mxl")
+        root = ET.fromstring(zf.read(candidates[0]))
+
+    title = _find_text(root, "work", "work-title") or _find_text(root, "movement-title")
+    composer = None
+    for el in root.iter():
+        if _local(el.tag) == "creator" and el.get("type") == "composer":
+            composer = (el.text or "").strip() or None
+            break
+    return {
+        "title": title,
+        "composer": composer,
+        "duration_seconds": _duration_seconds(root),
+    }
+
+
+def _to_float(text: str | None) -> float | None:
+    with contextlib.suppress(ValueError):
+        return float((text or "").strip())
+    return None
+
+
+def _duration_seconds(root: ET.Element) -> int | None:
+    """Approximate duration of the first part: sum(note durations)/divisions * 60/bpm."""
+    part = next((c for c in root if _local(c.tag) == "part"), None)
+    if part is None:
+        return None
+    divisions = None
+    tempo = 120.0
+    total = 0.0
+    for el in part.iter():
+        name = _local(el.tag)
+        if name == "divisions" and divisions is None:
+            divisions = _to_float(el.text)
+        elif name == "sound" and el.get("tempo"):
+            tempo = _to_float(el.get("tempo")) or tempo
+        elif name == "note":
+            # Chord notes repeat the duration of the previous note: skip them.
+            if any(_local(c.tag) == "chord" for c in el):
+                continue
+            dur = next((c for c in el if _local(c.tag) == "duration"), None)
+            value = _to_float(dur.text) if dur is not None else None
+            if value is not None:
+                total += value
+    if not divisions or divisions <= 0 or total <= 0:
+        return None
+    return round(total / divisions * 60.0 / tempo)
+
+
+def _run_mscore(src: Path, out: Path) -> None:
+    out.unlink(missing_ok=True)
+    cmd = ["xvfb-run", "-a", settings.mscore_path, "-o", str(out), str(src)]
+    try:
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=settings.conversion_timeout_seconds,
+        )
+    except subprocess.TimeoutExpired:
+        raise ConversionError(
+            f"MuseScore timed out after {settings.conversion_timeout_seconds}s"
+        ) from None
+    except OSError as e:
+        raise ConversionError(f"cannot run MuseScore at '{settings.mscore_path}': {e}") from None
+    if not out.is_file() or out.stat().st_size == 0:
+        # MuseScore 4 CLI fails silently on unreadable input: check the output file,
+        # not the exit code.
+        tail = (proc.stderr or proc.stdout or "").strip().splitlines()
+        detail = f": {tail[-1]}" if tail else ""
+        raise ConversionError(f"MuseScore produced no output (corrupt or unreadable file){detail}")
+
+
+def _render_thumbnail(pdf: Path, out: Path) -> None:
+    pdftoppm = shutil.which(settings.pdftoppm_path) or settings.pdftoppm_path
+    out.unlink(missing_ok=True)
+    try:
+        proc = subprocess.run(
+            [
+                pdftoppm,
+                "-png",
+                "-singlefile",
+                "-f",
+                "1",
+                "-l",
+                "1",
+                "-r",
+                "96",
+                str(pdf),
+                str(out.with_suffix("")),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+    except (subprocess.TimeoutExpired, OSError) as e:
+        raise ConversionError(f"thumbnail rendering failed: {e}") from None
+    if proc.returncode != 0 or not out.is_file():
+        tail = (proc.stderr or "").strip().splitlines()
+        detail = f": {tail[-1]}" if tail else ""
+        raise ConversionError(f"thumbnail rendering failed{detail}")
+
+
+def _replace_derived(
+    db, score: Score, kind: DerivedKind, path: Path, version: str, protect_custom: bool = False
+) -> DerivedFile:
+    """Replace the derived file of `kind`: remove old rows/files, insert the new one."""
+    for old in list(score.derived_files):
+        if old.kind != kind:
+            continue
+        if protect_custom and (old.generator_version or "").startswith(CUSTOM_THUMBNAIL_PREFIX):
+            return old
+        Path(old.storage_path).unlink(missing_ok=True)
+        db.delete(old)
+    row = DerivedFile(
+        score_id=score.id, kind=kind, storage_path=str(path), generator_version=version
+    )
+    db.add(row)
+    db.flush()
+    return row
+
+
+def _primary_source_file(db, score: Score) -> SourceFile | None:
+    return (
+        db.execute(
+            select(SourceFile)
+            .where(SourceFile.score_id == score.id)
+            .order_by(SourceFile.uploaded_at)
+        )
+        .scalars()
+        .first()
+    )
+
+
+def _meta_tag(xml: str, name: str) -> str | None:
+    m = re.search(rf'<metaTag\s+name="{name}"\s*>(.*?)</metaTag>', xml, re.S)
+    if not m:
+        return None
+    return m.group(1).strip() or None
+
+
+def _pdf_info_string(data: bytes, key: str) -> str | None:
+    m = re.search(rf"/{key}\s*\((.*?)\)".encode(), data, re.S)
+    if not m:
+        return None
+    return m.group(1).decode("latin-1").strip() or None
+
+
+def extract_embedded_metadata(path: Path, fmt: SourceFormat) -> dict:
+    """Best-effort metadata read directly from the source file (no MuseScore needed):
+    .mscz metaTags, .gpx score.gpif, PDF /Info dictionary."""
+    meta: dict = {}
+    try:
+        if fmt == SourceFormat.mscz:
+            with zipfile.ZipFile(path) as zf:
+                names = [n for n in zf.namelist() if n.endswith(".mscx")]
+                if names:
+                    xml = zf.read(names[0]).decode("utf-8", "replace")
+                    meta["title"] = _meta_tag(xml, "workTitle")
+                    meta["composer"] = _meta_tag(xml, "composer")
+        elif fmt == SourceFormat.gpx:
+            with zipfile.ZipFile(path) as zf:
+                if "score.gpif" in zf.namelist():
+                    root = ET.fromstring(zf.read("score.gpif"))
+                    meta["title"] = _find_text(root, "Score", "WorkTitle")
+                    meta["composer"] = _find_text(root, "Artist") or _find_text(
+                        root, "Score", "Composer"
+                    )
+        elif fmt == SourceFormat.pdf:
+            data = path.read_bytes()[:65536]
+            meta["title"] = _pdf_info_string(data, "Title")
+            meta["composer"] = _pdf_info_string(data, "Author")
+    except Exception:
+        logger.debug("embedded metadata peek failed for %s", path, exc_info=True)
+    return {k: v for k, v in meta.items() if v}
+
+
+def _run_conversion(db, score: Score, source: SourceFile) -> None:
+    src = Path(source.storage_path)
+    if not src.is_file():
+        raise ConversionError(f"source file missing on disk: {src}")
+    out_dir = storage.score_dir(score.library_id, score.id)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    version = generator_version() or "unknown"
+
+    mxl = out_dir / "score.mxl"
+    pdf = out_dir / "score.pdf"
+    thumb = out_dir / "thumb.png"
+    _run_mscore(src, mxl)
+    _run_mscore(src, pdf)
+    _render_thumbnail(pdf, thumb)
+
+    meta = _extract_metadata(mxl)
+    _replace_derived(db, score, DerivedKind.musicxml, mxl, version)
+    _replace_derived(db, score, DerivedKind.pdf_export, pdf, version)
+    thumb_row = _replace_derived(
+        db, score, DerivedKind.thumbnail, thumb, version, protect_custom=True
+    )
+
+    # Never overwrite fields the user explicitly provided (at upload or via PATCH).
+    user_fields = set(score.metadata_json.get("user_fields") or [])
+    if meta["title"] and "title" not in user_fields:
+        score.title = meta["title"]
+    if meta["composer"] and "composer" not in user_fields:
+        score.composer = meta["composer"]
+    if meta["duration_seconds"] is not None:
+        score.duration_seconds = meta["duration_seconds"]
+    extracted = dict(score.metadata_json.get("extracted") or {})
+    extracted.update({k: v for k, v in meta.items() if v is not None})
+    metadata = dict(score.metadata_json)
+    metadata["extracted"] = extracted
+    metadata.pop("error", None)
+    score.metadata_json = metadata
+    score.thumbnail_file_id = thumb_row.id
+    score.status = ScoreStatus.ready
+    db.commit()
+
+
+def convert_score(score_id: uuid.UUID) -> None:
+    """Convert one score to its derived files. Runs in the Celery worker (own session)."""
+    db = SessionLocal()
+    try:
+        score = db.get(Score, score_id)
+        if score is None:
+            logger.error("convert_score: score %s not found", score_id)
+            return
+        source = _primary_source_file(db, score)
+        if source is None or SourceFormat(source.format) not in CONVERTIBLE_FORMATS:
+            score.status = ScoreStatus.ready
+            db.commit()
+            return
+        score.status = ScoreStatus.processing
+        db.commit()
+        try:
+            _run_conversion(db, score, source)
+        except ConversionError as e:
+            score.status = ScoreStatus.failed
+            metadata = dict(score.metadata_json)
+            metadata["error"] = str(e)
+            score.metadata_json = metadata
+            db.commit()
+            logger.warning("conversion of score %s failed: %s", score_id, e)
+        except Exception as e:
+            score.status = ScoreStatus.failed
+            metadata = dict(score.metadata_json)
+            metadata["error"] = f"internal conversion error: {e}"
+            score.metadata_json = metadata
+            db.commit()
+            logger.exception("conversion of score %s crashed", score_id)
+    finally:
+        db.close()

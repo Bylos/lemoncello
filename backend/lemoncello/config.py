@@ -23,5 +23,12 @@ class Settings(BaseSettings):
     oidc_client_secret: str | None = None
     oidc_redirect_uri: str | None = None
 
+    # Conversion pipeline (M2)
+    mscore_path: str = "/usr/local/bin/mscore4.AppImage"
+    pdftoppm_path: str = "pdftoppm"
+    conversion_timeout_seconds: int = 600
+    max_thumbnail_bytes: int = 10 * 1024 * 1024
+    thumbnail_url_timeout_seconds: int = 15
+
 
 settings = Settings()
