@@ -13,7 +13,7 @@ function RequireAuth({ children }: { children: ReactElement }) {
 }
 
 export default function App() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   return (
     <div className="app">
       {user && (
@@ -21,6 +21,9 @@ export default function App() {
           <span className="brand">Lemoncello</span>
           <span className="spacer" />
           <span className="user">{user.display_name}</span>
+          <button className="ghost" onClick={logout}>
+            Sign out
+          </button>
         </header>
       )}
       <Routes>

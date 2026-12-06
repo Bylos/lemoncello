@@ -25,6 +25,14 @@ export interface SourceFile {
   uploaded_at: string;
 }
 
+export interface DerivedFile {
+  id: string;
+  kind: string;
+  storage_path: string;
+  generated_at: string;
+  generator_version: string | null;
+}
+
 export interface Score {
   id: string;
   library_id: string;
@@ -36,11 +44,13 @@ export interface Score {
   tags: string[];
   duration_seconds: number | null;
   difficulty: number | null;
+  thumbnail_file_id: string | null;
   status: string;
   metadata: Record<string, unknown>;
   created_at: string;
   updated_at: string;
   source_files: SourceFile[];
+  derived_files: DerivedFile[];
 }
 
 export interface PaginatedScores {

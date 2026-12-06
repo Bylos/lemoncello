@@ -228,3 +228,173 @@ button.tab.active {
   justify-content: center;
   margin-top: 1rem;
 }
+
+.score-thumb {
+  width: 100%;
+  aspect-ratio: 1 / 1.414;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 4px;
+  margin-bottom: 0.4rem;
+}
+
+.badge {
+  display: inline-block;
+  border-radius: 10px;
+  font-size: 0.72rem;
+  padding: 0.05rem 0.5rem;
+  text-transform: uppercase;
+}
+
+.badge-pending {
+  background: #555;
+  color: #fff;
+}
+
+.badge-processing {
+  background: #1d4ed8;
+  color: #fff;
+}
+
+.badge-ready {
+  background: #15803d;
+  color: #fff;
+}
+
+.badge-failed {
+  background: #b91c1c;
+  color: #fff;
+}
+
+.card-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.menu-anchor {
+  position: relative;
+  display: inline-block;
+}
+
+.menu-btn {
+  font-size: 1.25rem;
+  font-weight: 900;
+  line-height: 1;
+  padding: 0.1rem 0.55rem;
+  letter-spacing: 0.05em;
+}
+
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+}
+
+.menu {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.25rem 0;
+}
+
+.menu button {
+  background: none;
+  border: none;
+  color: var(--text);
+  cursor: pointer;
+  padding: 0.4rem 0.8rem;
+  text-align: left;
+  font-size: 0.85rem;
+}
+
+.menu button:hover {
+  background: var(--border);
+}
+
+.menu .danger {
+  color: #f87171;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1rem 1.2rem;
+  width: 440px;
+  max-width: 95vw;
+  max-height: 90vh;
+  overflow: auto;
+}
+
+.modal h3 {
+  margin-top: 0;
+}
+
+.modal label {
+  display: block;
+  font-size: 0.85rem;
+  margin-bottom: 0.5rem;
+}
+
+.modal label input {
+  display: block;
+  width: 100%;
+  margin-top: 0.2rem;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  margin-top: 0.8rem;
+}
+
+.card-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.card-title-row h4 {
+  margin: 0.2rem 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-head-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-left: auto;
+}
+
+.add-btn {
+  font-size: 1.25rem;
+  font-weight: 900;
+  line-height: 1;
+  padding: 0.1rem 0.6rem;
+}
+
+.topbar .user {
+  margin-right: 0.5rem;
+}
