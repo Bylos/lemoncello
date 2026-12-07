@@ -60,3 +60,31 @@ export interface PaginatedScores {
   page: number;
   page_size: number;
 }
+
+export interface TrackPlaybackSettings {
+  mute: boolean;
+  solo: boolean;
+  volume: number;
+}
+
+export interface PlaybackSettings {
+  tracks: Record<string, TrackPlaybackSettings>;
+  tempo: number;
+  zoom: number;
+}
+
+export interface ScorePlayerOut {
+  score_id: string;
+  title: string;
+  status: string;
+  source_format: string | null;
+  playable: boolean;
+  musicxml_file_id: string | null;
+  duration_seconds: number | null;
+}
+
+export interface SoundfontInfo {
+  name: string;
+  size_bytes: number;
+  is_default: boolean;
+}

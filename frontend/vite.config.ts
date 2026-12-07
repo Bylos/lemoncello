@@ -18,12 +18,21 @@ const apiProxy = {
 
 export default defineConfig({
   plugins: [react()],
+  // alphaTab is already ESM and references its alphaSynth WASM worker via
+  // new Worker(new URL("./alphaTab.worker.mjs", import.meta.url)): the dep
+  // optimizer must NOT pre-bundle it, or the worker file 404s in dev mode
+  // ("The file does not exist at .../deps/alphaTab.worker.mjs?worker_file...").
+  optimizeDeps: {
+    exclude: ["@coderline/alphatab"],
+  },
   server: {
     port: 5173,
     proxy: {
       "/auth": apiProxy,
       "/libraries": apiProxy,
       "/scores": apiProxy,
+      "/soundfont": apiProxy,
+      "/soundfonts": apiProxy,
     },
   },
 });

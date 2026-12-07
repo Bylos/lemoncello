@@ -1,11 +1,16 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError, getToken } from "../api";
 import type { Library, PaginatedScores, Score } from "../types";
 
 const SORTS = ["title", "composer", "created_at", "duration_seconds", "status"] as const;
 type Sort = (typeof SORTS)[number];
+
+/** Only ready scores with a derived .mxl open in the notation player (M3). */
+function isPlayable(s: Score): boolean {
+  return s.status === "ready" && s.derived_files.some((f) => f.kind === "musicxml");
+}
 
 /** Thumbnail fetched with the Bearer token (an <img src> cannot send it → 401).
  * `thumbId` in the deps: a custom thumbnail upload changes thumbnail_file_id,
@@ -275,6 +280,7 @@ function EditScoreDialog({
 
 export default function LibraryDetail() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [uploadOpen, setUploadOpen] = useState(false);
   const [view, setView] = useState<"grid" | "list">("grid");
@@ -406,7 +412,11 @@ export default function LibraryDetail() {
       {view === "grid" ? (
         <div className="grid">
           {(scores?.items ?? []).map((s) => (
-            <div key={s.id} className="card score-card">
+            <div
+              key={s.id}
+              className={isPlayable(s) ? "card score-card card-link" : "card score-card"}
+              onClick={isPlayable(s) ? () => navigate(`/scores/${s.id}/play`) : undefined}
+            >
               <ScoreThumb scoreId={s.id} thumbId={s.thumbnail_file_id} />
               <div className="card-title-row">
                 <h4>{s.title}</h4>
@@ -415,12 +425,15 @@ export default function LibraryDetail() {
                     <button
                       className="ghost menu-btn"
                       title="Actions"
-                      onClick={() => setMenuFor(menuFor === s.id ? null : s.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setMenuFor(menuFor === s.id ? null : s.id);
+                      }}
                     >
                       ⋮
                     </button>
                     {menuFor === s.id && (
-                      <span className="menu">
+                      <span className="menu" onClick={(e) => e.stopPropagation()}>
                         <button
                           onClick={() => {
                             setMenuFor(null);
@@ -484,7 +497,15 @@ export default function LibraryDetail() {
           <tbody>
             {(scores?.items ?? []).map((s) => (
               <tr key={s.id}>
-                <td>{s.title}</td>
+                <td>
+                  {isPlayable(s) ? (
+                    <Link className="title-link" to={`/scores/${s.id}/play`}>
+                      {s.title}
+                    </Link>
+                  ) : (
+                    s.title
+                  )}
+                </td>
                 <td>{s.composer ?? "—"}</td>
                 <td>
                   <span className={`badge badge-${s.status}`}>{s.status}</span>

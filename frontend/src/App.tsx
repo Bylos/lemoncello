@@ -4,6 +4,7 @@ import { useAuth } from "./auth";
 import Login from "./pages/Login";
 import Libraries from "./pages/Libraries";
 import LibraryDetail from "./pages/LibraryDetail";
+import Player from "./pages/Player";
 
 function RequireAuth({ children }: { children: ReactElement }) {
   const { user, loading } = useAuth();
@@ -44,6 +45,14 @@ export default function App() {
           element={
             <RequireAuth>
               <LibraryDetail />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/scores/:id/play"
+          element={
+            <RequireAuth>
+              <Player />
             </RequireAuth>
           }
         />
