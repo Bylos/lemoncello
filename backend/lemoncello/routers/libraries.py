@@ -1,19 +1,23 @@
-"""Libraries CRUD and role management."""
+"""Libraries CRUD, role management and cover images."""
 
 import shutil
 import uuid
+from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from lemoncello import storage
+from lemoncello.config import settings
 from lemoncello.deps import (
     get_current_user,
     get_db,
     get_membership,
     require_library_access,
 )
+from lemoncello.images import save_image_bytes, sniff_image_mime
 from lemoncello.models import Library, LibraryMembership, LibraryRole, Score, User
 from lemoncello.schemas import (
     LibraryCreate,
@@ -24,6 +28,16 @@ from lemoncello.schemas import (
 )
 
 router = APIRouter(prefix="/libraries", tags=["libraries"])
+
+
+def _cover_path(library_id: uuid.UUID) -> Path | None:
+    """The library cover lives in the library folder as cover.<ext> (disk is the source
+    of truth; deleting the library folder removes the cover with it)."""
+    lib_dir = storage.library_dir(library_id)
+    if not lib_dir.is_dir():
+        return None
+    matches = sorted(lib_dir.glob("cover.*"))
+    return matches[0] if matches else None
 
 
 def _owner_count(db: Session, library_id: uuid.UUID) -> int:
@@ -50,6 +64,7 @@ def _to_out(db: Session, library: Library, user: User) -> LibraryOut:
         updated_at=library.updated_at,
         role=membership.role if membership is not None else None,
         score_count=score_count,
+        has_cover=_cover_path(library.id) is not None,
     )
 
 
@@ -134,6 +149,45 @@ def delete_library(
     db.commit()
     # Remove the on-disk folder (scores cascade in the DB; files go with the folder).
     shutil.rmtree(storage.library_dir(library.id), ignore_errors=True)
+
+
+@router.put("/{library_id}/cover", response_model=LibraryOut)
+async def set_cover(
+    library_id: uuid.UUID,
+    # File() (not Form()) so the OpenAPI schema is multipart/form-data and Swagger UI
+    # renders a proper -F file upload instead of a urlencoded -d body.
+    file: UploadFile = File(...),
+    ctx: tuple[User, Session, Library] = Depends(
+        require_library_access(min_role=LibraryRole.owner)
+    ),
+) -> LibraryOut:
+    """Upload a cover image for the library (owner+, PNG/JPEG/WebP/GIF, multipart)."""
+    user, db, library = ctx
+    if not file.filename:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Missing filename"
+        )
+    data = await file.read(settings.max_thumbnail_bytes + 1)
+    mime = sniff_image_mime(data)
+    lib_dir = storage.library_dir(library.id)
+    lib_dir.mkdir(parents=True, exist_ok=True)
+    dest = save_image_bytes(data, mime, lib_dir / "cover", label="Cover")
+    # Replace any previous cover (old extension may differ).
+    for old in lib_dir.glob("cover.*"):
+        if old != dest:
+            old.unlink(missing_ok=True)
+    return _to_out(db, library, user)
+
+
+@router.get("/{library_id}/cover")
+def get_cover(
+    ctx: tuple[User, Session, Library] = Depends(require_library_access()),
+) -> FileResponse:
+    _, _, library = ctx
+    path = _cover_path(library.id)
+    if path is None or not path.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No cover")
+    return FileResponse(path)
 
 
 @router.get("/{library_id}/members", response_model=list[MemberOut])

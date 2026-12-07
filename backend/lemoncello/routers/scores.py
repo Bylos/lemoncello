@@ -27,6 +27,7 @@ from lemoncello.deps import (
     get_db,
     require_library_access,
 )
+from lemoncello.images import save_image_bytes, sniff_image_mime
 from lemoncello.models import (
     DerivedFile,
     DerivedKind,
@@ -566,14 +567,6 @@ def rescan_library(
     return RescanOut(scores=len(scores), enqueued=enqueued)
 
 
-_IMAGE_MIME_EXT = {
-    "image/png": "png",
-    "image/jpeg": "jpg",
-    "image/webp": "webp",
-    "image/gif": "gif",
-}
-
-
 def _set_custom_thumbnail(db: Session, score: Score, path: Path, label: str) -> None:
     """Point scores.thumbnail_file_id at a user-provided image (stored in the score folder)."""
     for old in list(score.derived_files):
@@ -594,23 +587,6 @@ def _set_custom_thumbnail(db: Session, score: Score, path: Path, label: str) -> 
     score.thumbnail_file_id = row.id
     db.commit()
     db.refresh(score)
-
-
-def _save_thumbnail_bytes(data: bytes, mime: str, dest: Path) -> Path:
-    ext = _IMAGE_MIME_EXT.get(mime)
-    if ext is None:
-        raise HTTPException(
-            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-            detail="Thumbnail must be a PNG, JPEG, WebP or GIF image",
-        )
-    dest = dest.with_suffix(f".{ext}")
-    if len(data) > settings.max_thumbnail_bytes:
-        raise HTTPException(
-            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-            detail=f"Thumbnail exceeds the {settings.max_thumbnail_bytes} bytes limit",
-        )
-    dest.write_bytes(data)
-    return dest
 
 
 @router.put("/scores/{score_id}/thumbnail", response_model=ScoreOut)
@@ -649,8 +625,8 @@ async def set_thumbnail(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Missing filename"
             )
         data = await file.read(settings.max_thumbnail_bytes + 1)
-        mime = magic.from_buffer(data[:_CHUNK_SIZE], mime=True)
-        dest = _save_thumbnail_bytes(data, mime, base)
+        mime = sniff_image_mime(data)
+        dest = save_image_bytes(data, mime, base)
         _set_custom_thumbnail(db, score, dest, f"upload:{file.filename}")
     else:
         assert url is not None
@@ -663,8 +639,8 @@ async def set_thumbnail(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=f"Cannot fetch thumbnail URL: {e}",
             ) from None
-        mime = magic.from_buffer(data[:_CHUNK_SIZE], mime=True)
-        dest = _save_thumbnail_bytes(data, mime, base)
+        mime = sniff_image_mime(data)
+        dest = save_image_bytes(data, mime, base)
         _set_custom_thumbnail(db, score, dest, f"url:{url}")
     return _score_out(score)
 

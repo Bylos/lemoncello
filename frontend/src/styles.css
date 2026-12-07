@@ -65,6 +65,12 @@ body {
   margin-bottom: 1rem;
 }
 
+.page-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -88,8 +94,40 @@ a.card:hover {
   border-color: var(--accent);
 }
 
-.lib-card h3 {
-  margin: 0 0 0.25rem;
+.lib-card:hover {
+  border-color: var(--accent);
+}
+
+.lib-title-link {
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.lib-cover-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Fixed-height cover slot between the title and the description;
+   stays as an empty placeholder when the library has no cover. */
+.lib-cover {
+  height: 120px;
+  margin: 0.5rem 0;
+  border: 1px dashed var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lib-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .score-card h4 {
@@ -374,6 +412,7 @@ button.tab.active {
   gap: 0.5rem;
 }
 
+.card-title-row h3,
 .card-title-row h4 {
   margin: 0.2rem 0;
   overflow: hidden;

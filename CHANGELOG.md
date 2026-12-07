@@ -18,6 +18,9 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ### Added
 
+- UI: library covers — `PUT /libraries/{id}/cover` (owner+, multipart; PNG/JPEG/WebP/GIF validated with python-magic, size limit) and `GET /libraries/{id}/cover` (any member); `LibraryOut.has_cover`; image helpers shared in `lemoncello/images.py` (score thumbnails refactored onto it); the cover lives as `cover.<ext>` in the library folder and is removed with it on delete; 4 new tests in `backend/tests/test_libraries.py`
+- UI: Libraries page — fixed-height cover slot between the title and the description (empty placeholder when the library has no cover), per-card ⋮ context menu (owner/admin) with **Edit library** (name/description/cover dialog) and **Delete Library**, cover upload in the create-library dialog
+- UI: the score upload dialog now accepts an optional thumbnail, uploaded right after the score via `PUT /scores/{id}/thumbnail`
 - M2 conversion pipeline:
   - Celery worker `lemoncello/worker.py` (`uv run celery -A lemoncello.worker worker`), broker/result from `REDIS_URL`, one conversion at a time per worker (`worker_prefetch_multiplier=1`), task time limits from `CONVERSION_TIMEOUT_SECONDS`
   - conversion core `lemoncello/conversion.py`: `xvfb-run -a $MSCORE_PATH -o score.mxl original.{mscz,gpx,gp,gp5}` subprocess (GPL containment; output-file existence checked, not the exit code — the MuseScore 4 CLI fails silently), derived PDF export, first-page PNG thumbnail via `pdftoppm` (poppler-utils), metadata extraction from the `.mxl` (title, composer, duration), states `pending → processing → ready/failed` with a readable `metadata.error`
@@ -55,6 +58,7 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ### Fixed
 
+- UI: Vite dev proxy no longer forwards browser navigations (`Accept: text/html`) to the API — refreshing a SPA route such as `/libraries/:id` returned the API's 401 `{"detail": "Not authenticated"}` as a blank page; navigations now fall through to `index.html` while XHR/fetch calls stay proxied
 - Frontend: score thumbnails are now fetched with the Bearer token (blob URL) — a plain
   `<img src>` cannot send the `Authorization` header and got 401, so thumbnails never
   displayed in the UI

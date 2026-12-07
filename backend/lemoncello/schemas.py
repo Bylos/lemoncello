@@ -65,6 +65,7 @@ class LibraryOut(BaseModel):
     updated_at: datetime
     role: LibraryRole | None = None  # caller's role, None for admins
     score_count: int = 0
+    has_cover: bool = False  # a cover image is stored in the library folder
 
 
 class MemberUpdate(BaseModel):

@@ -14,6 +14,7 @@ export interface Library {
   updated_at: string;
   role: string | null;
   score_count: number;
+  has_cover: boolean;
 }
 
 export interface SourceFile {

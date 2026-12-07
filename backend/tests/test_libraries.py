@@ -1,6 +1,8 @@
-"""Libraries CRUD, roles, visibility."""
+"""Libraries CRUD, roles, visibility, cover images."""
 
 import uuid
+
+from test_conversion import PNG_1PX
 
 
 def test_create_library_creator_is_owner(client, admin):
@@ -106,3 +108,109 @@ def test_admin_sees_all_libraries(client, admin, make_user, library):
     # the non-admin user still sees only their own
     r = client.get("/libraries", headers=other["headers"])
     assert len(r.json()) == 1
+
+
+def test_cover_upload_get_and_flag(client, admin, library):
+    lib_id = library["id"]
+    # no cover yet
+    assert client.get(f"/libraries/{lib_id}/cover", headers=admin["headers"]).status_code == 404
+    assert client.get(f"/libraries/{lib_id}", headers=admin["headers"]).json()["has_cover"] is False
+    # upload a PNG cover
+    r = client.put(
+        f"/libraries/{lib_id}/cover",
+        files={"file": ("cover.png", PNG_1PX, "image/png")},
+        headers=admin["headers"],
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["has_cover"] is True
+    # the flag is exposed by the list endpoint too
+    listed = client.get("/libraries", headers=admin["headers"]).json()
+    assert [lib["has_cover"] for lib in listed if lib["id"] == lib_id] == [True]
+    # download returns the exact bytes
+    r = client.get(f"/libraries/{lib_id}/cover", headers=admin["headers"])
+    assert r.status_code == 200
+    assert r.content == PNG_1PX
+    # re-uploading replaces the cover (a single cover.* file remains on disk)
+    from lemoncello import storage
+
+    r = client.put(
+        f"/libraries/{lib_id}/cover",
+        files={"file": ("new-cover.png", PNG_1PX, "image/png")},
+        headers=admin["headers"],
+    )
+    assert r.status_code == 200
+    assert len(list(storage.library_dir(library["id"]).glob("cover.*"))) == 1
+
+
+def test_cover_upload_rejects_non_image(client, admin, library):
+    r = client.put(
+        f"/libraries/{library['id']}/cover",
+        files={"file": ("notes.txt", b"hello world", "text/plain")},
+        headers=admin["headers"],
+    )
+    assert r.status_code == 415
+
+
+def test_cover_permissions(client, admin, make_user, library):
+    lib_id = library["id"]
+    client.put(
+        f"/libraries/{lib_id}/cover",
+        files={"file": ("cover.png", PNG_1PX, "image/png")},
+        headers=admin["headers"],
+    )
+    other = make_user("other@example.com")
+    # non-member: no read, no upload
+    assert client.get(f"/libraries/{lib_id}/cover", headers=other["headers"]).status_code == 403
+    assert (
+        client.put(
+            f"/libraries/{lib_id}/cover",
+            files={"file": ("c.png", PNG_1PX, "image/png")},
+            headers=other["headers"],
+        ).status_code
+        == 403
+    )
+    # guest member can read the cover but not replace it; manager neither
+    client.put(
+        f"/libraries/{lib_id}/members/{other['id']}",
+        json={"role": "guest"},
+        headers=admin["headers"],
+    )
+    assert client.get(f"/libraries/{lib_id}/cover", headers=other["headers"]).status_code == 200
+    assert (
+        client.put(
+            f"/libraries/{lib_id}/cover",
+            files={"file": ("c.png", PNG_1PX, "image/png")},
+            headers=other["headers"],
+        ).status_code
+        == 403
+    )
+    manager = make_user("manager@example.com")
+    client.put(
+        f"/libraries/{lib_id}/members/{manager['id']}",
+        json={"role": "manager"},
+        headers=admin["headers"],
+    )
+    assert (
+        client.put(
+            f"/libraries/{lib_id}/cover",
+            files={"file": ("c.png", PNG_1PX, "image/png")},
+            headers=manager["headers"],
+        ).status_code
+        == 403
+    )
+
+
+def test_delete_library_removes_cover_file(client, admin, library):
+    from lemoncello import storage
+
+    lib_id = library["id"]
+    client.put(
+        f"/libraries/{lib_id}/cover",
+        files={"file": ("cover.png", PNG_1PX, "image/png")},
+        headers=admin["headers"],
+    )
+    cover_files = list(storage.library_dir(library["id"]).glob("cover.*"))
+    assert len(cover_files) == 1
+    r = client.delete(f"/libraries/{lib_id}", headers=admin["headers"])
+    assert r.status_code == 204
+    assert not storage.library_dir(library["id"]).exists()

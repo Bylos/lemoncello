@@ -136,6 +136,7 @@ function MetadataFields({
 function UploadDialog({ libraryId, onClose }: { libraryId: string; onClose: () => void }) {
   const queryClient = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
+  const [thumbFile, setThumbFile] = useState<File | null>(null);
   const [meta, setMeta] = useState<MetadataValues>({ ...EMPTY_METADATA });
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -154,7 +155,15 @@ function UploadDialog({ libraryId, onClose }: { libraryId: string; onClose: () =
         if (v === null || (Array.isArray(v) && v.length === 0)) continue;
         fd.append(k, Array.isArray(v) ? v.join(", ") : String(v));
       }
-      await api<Score>(`/libraries/${libraryId}/scores/upload`, { method: "POST", body: fd });
+      const score = await api<Score>(`/libraries/${libraryId}/scores/upload`, {
+        method: "POST",
+        body: fd,
+      });
+      if (thumbFile) {
+        const tfd = new FormData();
+        tfd.append("file", thumbFile);
+        await api<Score>(`/scores/${score.id}/thumbnail`, { method: "PUT", body: tfd });
+      }
       queryClient.invalidateQueries({ queryKey: ["scores", libraryId] });
       queryClient.invalidateQueries({ queryKey: ["library", libraryId] });
       onClose();
@@ -176,6 +185,15 @@ function UploadDialog({ libraryId, onClose }: { libraryId: string; onClose: () =
         </label>
         {file && <p className="small muted">{file.name}</p>}
         <MetadataFields values={meta} onChange={setMeta} />
+        <label>
+          Thumbnail (PNG/JPEG/WebP/GIF, optional)
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            onChange={(e) => setThumbFile(e.target.files?.[0] ?? null)}
+          />
+        </label>
+        {thumbFile && <p className="small muted">Thumbnail: {thumbFile.name}</p>}
         <div className="modal-actions">
           <button onClick={submit} disabled={saving || !file}>
             {saving ? "Uploading…" : "Upload"}
