@@ -29,14 +29,17 @@ browse it from any browser, and play it back with synchronized audio.
 **Stack**: FastAPI + PostgreSQL 16 + Celery/Redis backend, React 18 + TypeScript + Vite frontend.
 
 **Status**: early development. M0 (project foundation), M1 (application core: local auth,
-libraries with roles, score upload and listing) and M2 (conversion pipeline: Celery worker,
+libraries with roles, score upload and listing), M2 (conversion pipeline: Celery worker,
 MuseScore 4 headless conversion to `.mxl` + PDF export + thumbnail, metadata extraction,
-retry/rescan, custom thumbnails) are complete and the CI is green.
+retry/rescan, custom thumbnails) and M3 (notation player: alphaTab + alphaSynth with a
+soundfont served by the API, transport bar, per-track mixer, per-user playback settings)
+are complete and the CI is green. M4 (PDF player) is next.
 See [docs/roadmap.md](docs/roadmap.md) for the milestone plan,
 [docs/architecture.md](docs/architecture.md) for the technical reference,
 [docs/m0-verification.md](docs/m0-verification.md),
-[docs/m1-verification.md](docs/m1-verification.md) and
-[docs/m2-verification.md](docs/m2-verification.md) for how to verify the current state.
+[docs/m1-verification.md](docs/m1-verification.md),
+[docs/m2-verification.md](docs/m2-verification.md) and
+[docs/m3-verification.md](docs/m3-verification.md) for how to verify the current state.
 
 ## Installation & deployment
 
@@ -196,7 +199,12 @@ sudo apt install -y libfuse2 || sudo apt install -y libfuse2t64   # required to 
 # Pick the latest x86_64 AppImage from the releases page, then:
 wget https://github.com/musescore/MuseScore/releases/download/v4.7.7/MuseScore-Studio-4.7.7.261109195-x86_64.AppImage
 chmod +x MuseScore-Studio-*.AppImage
-sudo mv MuseScore-Studio-*.AppImage /usr/local/bin/mscore4.AppImage   # fixed path for the worker config
+# Production (systemd worker): fixed system path
+sudo mv MuseScore-Studio-*.AppImage /usr/local/bin/mscore4.AppImage
+# — or, in dev only, no sudo needed: keep it in your user bin and point MSCORE_PATH at it
+mkdir -p ~/.local/bin && mv MuseScore-Studio-*.AppImage ~/.local/bin/mscore4.AppImage
+# .env (absolute path — no ~ or $VAR expansion in .env):
+# MSCORE_PATH=/home/<username>/.local/bin/mscore4.AppImage
 ```
 
 > **WSL2 note**: download and `chmod` inside the Linux filesystem (e.g. `~/`), not on `/mnt/c`. The Windows mount does not support the executable bit (`chmod: Operation not permitted`), and I/O there is much slower. A `wget` warning `utime(...): Operation not permitted` when downloading to `/mnt/c` is harmless, but the AppImage cannot be made executable there.
@@ -204,19 +212,53 @@ sudo mv MuseScore-Studio-*.AppImage /usr/local/bin/mscore4.AppImage   # fixed pa
 If `libfuse2` is unavailable (minimal LXC container, some WSL2 setups), run the AppImage **extracted** instead of mounted, by appending `--appimage-extract-and-run` to the commands below:
 
 ```bash
-xvfb-run -a /usr/local/bin/mscore4.AppImage --appimage-extract-and-run -o /tmp/test.mxl my-score.mscz
+MSCORE=~/.local/bin/mscore4.AppImage   # your MSCORE_PATH (dev) — /usr/local/bin/mscore4.AppImage in production
+xvfb-run -a "$MSCORE" --appimage-extract-and-run -o /tmp/test.mxl my-score.mscz
 ```
 
 Verify headless conversion without a GUI, using a **real input file** (replace `my-score.mscz` below):
 
 ```bash
-xvfb-run -a /usr/local/bin/mscore4.AppImage -o /tmp/test.mxl my-score.mscz
+xvfb-run -a "$MSCORE" -o /tmp/test.mxl my-score.mscz
 file /tmp/test.mxl    # expected: "Zip archive data" (.mxl is a ZIP containing MusicXML)
 ```
 
 > **Caveat**: the MuseScore 4 CLI **fails silently** (no error message, no output file) when the input file does not exist or cannot be read. Always verify the output file exists instead of trusting the exit code alone.
 
 If `file` reports a Zip archive, the conversion pipeline is ready. Store the AppImage version in the worker configuration: it feeds the `generator_version` field used to invalidate derived-file caches after upgrades.
+
+### Soundfont (notation player audio, M3)
+
+The notation player synthesizes audio in the browser (alphaSynth) from a soundfont
+served by the API. Soundfonts are **not shipped with the app** (size/licensing):
+download one or more — e.g. **General User GS**, **MuseScore General**, or the
+`MS Basic.sf3` embedded in the portable AppImage — into any user-readable folder:
+
+```bash
+# No sudo needed, e.g. the XDG user dir:
+mkdir -p ~/.local/share/soundfonts
+wget -O ~/.local/share/soundfonts/GeneralUserGS.sf2 \
+  https://schristiancollins.com/soundfonts/GeneralUserGS.sf2
+# MuseScore General / MS Basic are inside the AppImage (usr is a symlink loop in the
+# extracted tree — read the files at the squashfs root instead):
+cd /tmp && ~/.local/bin/mscore4.AppImage --appimage-extract
+cp "/tmp/squashfs-root/share/mscore4portable-*/sound/MS Basic.sf3" ~/.local/share/soundfonts/
+# .env — either a single file:
+# SOUNDFONT_PATH=/home/<username>/.local/share/soundfonts/GeneralUserGS.sf2
+# or a whole directory of .sf2/.sf3 files (the player then offers a soundfont picker):
+SOUNDFONTS_DIR=/home/<username>/.local/share/soundfonts
+```
+
+With `SOUNDFONTS_DIR`, `GET /soundfonts` lists the detected `.sf2`/`.sf3` files,
+`GET /soundfont` serves the default one and `GET /soundfonts/{name}` any of them;
+the choice is remembered per user (`PATCH /auth/me` preferences). Without any
+soundfont configured the player still renders scores but stays silent
+(`GET /soundfont` answers 404 and the player page shows a warning).
+
+> **Note**: alphaSynth only plays embedded **mono** samples. MuseScore's SF3 files
+> (`MS Basic.sf3` from the portable AppImage, `MuseScore_General.sf3`) contain only
+> ROM or stereo samples → they load but stay **silent** (console warnings
+> "sample type 18/20 is not supported"). Use a mono SF2 such as General User GS.
 
 ### Verification checklist
 
@@ -228,10 +270,11 @@ pg_isready                 # PostgreSQL accepting connections
 redis-cli ping             # PONG
 node --version             # v20+ (via nvm)
 pnpm --version
-xvfb-run -a /usr/local/bin/mscore4.AppImage --version   # prints MuseScore version, exit 0
+xvfb-run -a "${MSCORE_PATH:-/usr/local/bin/mscore4.AppImage}" --version   # prints MuseScore version, exit 0 (or source .env first)
 pdftoppm -v                # poppler-utils available for thumbnails
 file --version             # libmagic available for MIME checks
 alembic --version          # (repo) migrations tool available in the .venv
+ls "$SOUNDFONT_PATH" 2>/dev/null || echo "SOUNDFONT_PATH unset: player renders silently (audio needs a soundfont)"
 ```
 
 ### Local services
@@ -287,12 +330,14 @@ Development and production share the same stack; production adds systemd units a
 | Symptom | Likely cause / fix |
 |---|---|
 | `mscore4` fails with Qt/platform errors | Run it through `xvfb-run -a`; missing `libgl1`/`libfontconfig1` |
+| `GLIBCXX_3.4.29 not found` from `libQt6QmlModels.so.6` | Worker started from a VSCode terminal: its `LD_LIBRARY_PATH` leaks a foreign `libstdc++` into the AppImage. Fixed in code (subprocess env sanitized); alternatively start the worker from a clean shell |
 | Conversion hangs in workers | Xvfb instances colliding: keep `-a` (auto display number) |
 | AppImage fails with `libasound.so.2: cannot open shared object file` | MuseScore requires ALSA even headless: install `libasound2t64` (Ubuntu 24.04+/Debian 13) or `libasound2` (older) |
 | AppImage prints `findlib: libpipewire-0.3.so.0 ... Using fallback` | Harmless fallback message; no action needed |
 | Conversion produces no output file and no error | MuseScore 4 CLI fails silently when the input path is wrong: check the input file exists, verify output with `file` |
 | AppImage won't start: FUSE error | Install `libfuse2`, or append `--appimage-extract-and-run` (minimal LXC/WSL2) |
 | `chmod: Operation not permitted` on the AppImage (WSL2) | File is on `/mnt/c`: move it to the Linux filesystem (e.g. `~/`) before `chmod +x` |
+| Vite HMR / `--reload` never picks up file changes | The repo is on `/mnt/c` and inotify does not cross the Windows mount: **restart** `pnpm dev` / `uvicorn --reload` after editing files (or clone the repo inside the Linux filesystem, e.g. `~/lemoncello`) |
 | `node: command not found` after installing nvm | nvm not loaded in the current shell: `source ~/.nvm/nvm.sh` or open a new terminal |
 | `node: error while loading shared libraries: libatomic.so.1` | Official Node builds need libatomic: `sudo apt install libatomic1` |
 | `No pyproject.toml found` / `alembic: command not found` | Repository not cloned yet; these commands only run after `git clone` + `uv sync` |

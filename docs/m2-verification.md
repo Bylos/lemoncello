@@ -60,7 +60,9 @@ library** buttons (manager+), thumbnail on each card, **Set thumbnail** upload.
 Everything from `docs/m1-verification.md`, plus:
 
 - Redis on localhost:6379 (`redis-cli ping` → `PONG`) — now required by the worker
-- `/usr/local/bin/mscore4.AppImage` (see README "MuseScore 4 headless")
+- the MuseScore AppImage at `MSCORE_PATH` — default `/usr/local/bin/mscore4.AppImage`
+  (production), or e.g. `~/.local/bin/mscore4.AppImage` in dev, no sudo
+  (see README "MuseScore 4 headless")
 - `poppler-utils` (`pdftoppm -v`) for thumbnails
 - the worker needs the same env as the API (`.env` / env vars: `DATABASE_URL`,
   `REDIS_URL`, `DATA_DIR`, `MSCORE_PATH`)
