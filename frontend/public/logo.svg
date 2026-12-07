@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1184" height="896" viewBox="0 0 1184 896">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b292e"/>
+      <stop offset=".48" stop-color="#202d33"/>
+      <stop offset="1" stop-color="#18252b"/>
+    </linearGradient>
+    <radialGradient id="lemon" cx="43%" cy="35%" r="72%">
+      <stop offset="0" stop-color="#ffe72a"/>
+      <stop offset=".58" stop-color="#ffdc08"/>
+      <stop offset="1" stop-color="#e7b900"/>
+    </radialGradient>
+    <linearGradient id="lemonSide" x1="0" y1="0" x2=".95" y2="1">
+      <stop offset="0" stop-color="#e6b900"/>
+      <stop offset=".35" stop-color="#f2c900"/>
+      <stop offset="1" stop-color="#c99d00"/>
+    </linearGradient>
+    <linearGradient id="highlight" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fffbd0"/>
+      <stop offset="1" stop-color="#fff4a0"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="13" result="blur"/>
+      <feOffset dy="15" dx="2" result="offset"/>
+      <feComponentTransfer><feFuncA type="linear" slope=".42"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="softShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3.2"/>
+    </filter>
+    <filter id="ornamentShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="2.8"/>
+    </filter>
+  </defs>
+
+  <!-- Rounded charcoal tile -->
+  <rect x="0" y="-8" width="1184" height="912" rx="150" fill="url(#bg)"/>
+  <path d="M75 5 Q150 -4 230 -3 H954 Q1080 -4 1148 76" fill="none" stroke="#334047" stroke-width="2" opacity=".22"/>
+
+  <!-- soft cast shadow -->
+  <path d="M270 448 C274 260 384 125 518 100 C540 87 536 31 590 30 C647 29 646 88 669 105 C820 143 918 280 925 442 C932 606 839 738 679 799 C650 811 651 866 591 870 C531 870 521 816 493 802 C354 748 261 611 270 448Z"
+        fill="#050d10" opacity=".42" filter="url(#shadow)"/>
+
+  <!-- Lemon lower rind / shaded lower edge -->
+  <path d="M257 441
+    C257 291 349 161 492 112
+    C525 101 531 80 541 56
+    C552 30 570 30 591 30
+    C614 30 633 43 642 70
+    C650 94 658 104 687 115
+    C831 169 925 294 926 445
+    C928 610 839 739 683 795
+    C655 805 650 829 640 848
+    C629 868 610 870 590 870
+    C568 870 550 862 540 840
+    C530 817 522 803 493 792
+    C347 735 256 606 257 441Z"
+    fill="url(#lemonSide)"/>
+
+  <!-- Main bright lemon face -->
+  <path d="M254 428
+    C254 278 349 156 492 112
+    C520 103 531 81 540 56
+    C550 29 570 30 591 30
+    C615 30 634 44 642 72
+    C649 96 660 105 688 116
+    C830 170 925 294 926 444
+    C927 594 839 710 704 752
+    C665 764 626 749 590 748
+    C550 748 516 766 476 750
+    C343 699 254 577 254 428Z"
+    fill="url(#lemon)"/>
+
+  <!-- Subtle lower crescent shading -->
+  <path d="M260 508 C286 650 392 730 510 748
+    C564 758 625 755 684 748
+    C814 730 897 630 920 512
+    C899 650 817 739 683 795
+    C655 805 650 829 640 848
+    C629 868 610 870 590 870
+    C568 870 550 862 540 840
+    C530 817 522 803 493 792
+    C370 744 281 641 260 508Z"
+    fill="#d9ad00" opacity=".30"/>
+
+  <!-- Glossy highlights -->
+  <path d="M321 367 C330 300 368 227 424 184
+    C451 164 483 147 498 156
+    C514 166 497 188 479 203
+    C421 248 375 305 337 365
+    C328 379 318 381 321 367Z"
+    fill="url(#highlight)" opacity=".96"/>
+  <path d="M566 53 C580 43 603 44 617 54
+    C627 61 625 71 615 67
+    C600 59 582 59 568 67
+    C559 72 557 61 566 53Z"
+    fill="#fff8b6" opacity=".95"/>
+
+  <!-- Left and right ornamental scrolls: soft shadow -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#7b7a69" stroke-width="20" opacity=".42" filter="url(#ornamentShadow)" transform="translate(2 5)">
+      <path d="M508 326 C503 301 476 297 456 310 C435 324 435 356 440 395
+        C447 452 462 516 434 554 C415 580 382 579 371 555
+        C361 533 374 519 388 526 C399 532 395 546 386 545"/>
+      <path d="M676 326 C681 301 708 297 728 310 C749 324 749 356 744 395
+        C737 452 722 516 750 554 C769 580 802 579 813 555
+        C823 533 810 519 796 526 C785 532 789 546 798 545"/>
+    </g>
+    <g stroke="#d7d6ce" stroke-width="17">
+      <path d="M508 326 C503 301 476 297 456 310 C435 324 435 356 440 395
+        C447 452 462 516 434 554 C415 580 382 579 371 555
+        C361 533 374 519 388 526 C399 532 395 546 386 545"/>
+      <path d="M676 326 C681 301 708 297 728 310 C749 324 749 356 744 395
+        C737 452 722 516 750 554 C769 580 802 579 813 555
+        C823 533 810 519 796 526 C785 532 789 546 798 545"/>
+    </g>
+    <g stroke="#ffffff" stroke-width="13">
+      <path d="M508 326 C503 301 476 297 456 310 C435 324 435 356 440 395
+        C447 452 462 516 434 554 C415 580 382 579 371 555
+        C361 533 374 519 388 526 C399 532 395 546 386 545"/>
+      <path d="M676 326 C681 301 708 297 728 310 C749 324 749 356 744 395
+        C737 452 722 516 750 554 C769 580 802 579 813 555
+        C823 533 810 519 796 526 C785 532 789 546 798 545"/>
+    </g>
+    <g stroke="#fffef5" stroke-width="3.2" opacity=".95">
+      <path d="M507 319 C499 303 480 304 465 313"/>
+      <path d="M677 319 C685 303 704 304 719 313"/>
+    </g>
+  </g>
+</svg>

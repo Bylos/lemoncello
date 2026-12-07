@@ -38,8 +38,17 @@ body {
 }
 
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   font-weight: 700;
   color: var(--accent);
+}
+
+.brand-logo {
+  width: 22px;
+  height: 22px;
+  display: block;
 }
 
 .spacer {
@@ -165,6 +174,14 @@ a.card:hover {
   margin: 0 0 0.5rem;
   color: var(--accent);
   font-size: 1.5rem;
+  text-align: center;
+}
+
+.login-logo {
+  width: 96px;
+  height: auto;
+  display: block;
+  margin: 0 auto 0.75rem;
 }
 
 .tabs {

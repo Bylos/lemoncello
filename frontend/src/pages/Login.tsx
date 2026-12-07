@@ -28,6 +28,7 @@ export default function Login() {
   return (
     <div className="login-page">
       <form className="card login-card" onSubmit={submit}>
+        <img className="login-logo" src="/logo.svg" alt="Lemoncello" />
         <h1>Lemoncello</h1>
         <div className="tabs">
           <button

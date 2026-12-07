@@ -18,7 +18,10 @@ export default function App() {
     <div className="app">
       {user && (
         <header className="topbar">
-          <span className="brand">Lemoncello</span>
+          <span className="brand">
+            <img className="brand-logo" src="/logo.svg" alt="" />
+            Lemoncello
+          </span>
           <span className="spacer" />
           <span className="user">{user.display_name}</span>
           <button className="ghost" onClick={logout}>
