@@ -37,6 +37,12 @@ class UserOut(BaseModel):
     preferences: dict
 
 
+class UserPreferencesUpdate(BaseModel):
+    """Merged into users.preferences (per-user UI preferences, e.g. selected soundfont)."""
+
+    preferences: dict
+
+
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
@@ -150,6 +156,46 @@ class ScoreOut(BaseModel):
 class RescanOut(BaseModel):
     scores: int
     enqueued: int
+
+
+# --- player (M3) ---
+
+
+class TrackPlaybackSettings(BaseModel):
+    """Per-track mixer state. ``tracks`` keys are the alphaTab track indexes as strings."""
+
+    mute: bool = False
+    solo: bool = False
+    volume: float = Field(default=1.0, ge=0.0, le=2.0)
+
+
+class PlaybackSettings(BaseModel):
+    """Per-user, per-score playback settings, stored in playback_settings.settings."""
+
+    tracks: dict[str, TrackPlaybackSettings] = Field(default_factory=dict)
+    tempo: float = Field(default=1.0, ge=0.25, le=4.0)
+    zoom: float = Field(default=1.0, ge=0.25, le=4.0)
+
+
+class ScorePlayerOut(BaseModel):
+    """Routing info for the player page: only scores with a derived .mxl are playable
+    in the notation player."""
+
+    score_id: uuid.UUID
+    title: str
+    status: ScoreStatus
+    source_format: SourceFormat | None
+    playable: bool
+    musicxml_file_id: uuid.UUID | None
+    duration_seconds: int | None
+
+
+class SoundfontOut(BaseModel):
+    """A soundfont file detected in SOUNDFONTS_DIR (or the single SOUNDFONT_PATH)."""
+
+    name: str
+    size_bytes: int
+    is_default: bool
 
 
 class PaginatedScores(BaseModel):

@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi import FastAPI
 
 from lemoncello.config import settings
-from lemoncello.routers import auth, libraries, scores
+from lemoncello.routers import auth, libraries, scores, soundfonts
 
 logger = logging.getLogger("lemoncello")
 
@@ -36,6 +36,7 @@ app = FastAPI(
 app.include_router(auth.router)
 app.include_router(libraries.router)
 app.include_router(scores.router)
+app.include_router(soundfonts.router)
 
 
 @app.get("/")

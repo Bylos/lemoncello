@@ -156,6 +156,35 @@ def test_upload_pdf_is_ready_immediately_and_not_enqueued(
 # --- conversion states ---
 
 
+def test_tool_subprocess_env_is_sanitized(
+    client, admin, library, uploaded_mscz, fake_toolchain, monkeypatch
+):
+    """LD_LIBRARY_PATH/LD_PRELOAD from the worker's own environment (e.g. a VSCode
+    terminal) must not leak into the mscore AppImage subprocess — a foreign libstdc++
+    breaks Qt6 with "GLIBCXX_3.4.29 not found"."""
+    import subprocess as sp
+
+    from lemoncello import conversion
+
+    captured: list[dict] = []
+    real_run = sp.run
+
+    def spy_run(*args, **kwargs):
+        captured.append(kwargs.get("env") or {})
+        return real_run(*args, **kwargs)
+
+    monkeypatch.setattr(sp, "run", spy_run)
+    monkeypatch.setenv("LD_LIBRARY_PATH", "/home/x/.vscode-server/bin/_internal")
+    monkeypatch.setenv("LD_PRELOAD", "/home/x/foreign.so")
+    conversion._VERSION_CACHE.clear()
+    conversion.generator_version()
+    _convert(uploaded_mscz["id"])
+    assert captured, "no subprocess was captured"
+    for env in captured:
+        assert "LD_LIBRARY_PATH" not in env
+        assert "LD_PRELOAD" not in env
+
+
 def test_convert_mscz_success(client, admin, library, uploaded_mscz, fake_toolchain, data_dir):
     _convert(uploaded_mscz["id"])
     score = _get_score(client, admin["headers"], uploaded_mscz["id"])

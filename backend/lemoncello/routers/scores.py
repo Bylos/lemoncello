@@ -12,6 +12,7 @@ from typing import Literal
 import magic
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
+from pydantic import ValidationError
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -34,13 +35,21 @@ from lemoncello.models import (
     Library,
     LibraryMembership,
     LibraryRole,
+    PlaybackSetting,
     Score,
     ScoreStatus,
     SourceFile,
     SourceFormat,
     User,
 )
-from lemoncello.schemas import PaginatedScores, RescanOut, ScoreOut, ScoreUpdate
+from lemoncello.schemas import (
+    PaginatedScores,
+    PlaybackSettings,
+    RescanOut,
+    ScoreOut,
+    ScorePlayerOut,
+    ScoreUpdate,
+)
 
 router = APIRouter(tags=["scores"])
 
@@ -701,3 +710,66 @@ def download_source_file(
     if not path.is_file():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File missing on disk")
     return FileResponse(path, filename=filename)
+
+
+# --- player (M3): routing info + per-user playback settings ---
+
+
+@router.get("/scores/{score_id}/player", response_model=ScorePlayerOut)
+def get_player_info(
+    score_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ScorePlayerOut:
+    """Routing info for the player page. ``playable`` is True only when the score has a
+    derived MusicXML (.mxl) and is ready — PDF scores are routed to the PDF player (M4),
+    never to the notation player."""
+    score = _get_score_with_access(score_id, None, user, db)
+    musicxml = next((f for f in score.derived_files if f.kind == DerivedKind.musicxml), None)
+    source_format = score.source_files[0].format if score.source_files else None
+    return ScorePlayerOut(
+        score_id=score.id,
+        title=score.title,
+        status=score.status,
+        source_format=source_format,
+        playable=musicxml is not None and score.status == ScoreStatus.ready,
+        musicxml_file_id=musicxml.id if musicxml is not None else None,
+        duration_seconds=score.duration_seconds,
+    )
+
+
+@router.get("/scores/{score_id}/playback-settings", response_model=PlaybackSettings)
+def get_playback_settings(
+    score_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> PlaybackSettings:
+    """The caller's own playback settings for this score (empty defaults if never saved)."""
+    score = _get_score_with_access(score_id, None, user, db)
+    row = db.get(PlaybackSetting, (score.id, user.id))
+    if row is None:
+        return PlaybackSettings()
+    try:
+        return PlaybackSettings.model_validate(row.settings)
+    except ValidationError:
+        # Corrupt/legacy stored settings must not break the player: fall back to defaults.
+        return PlaybackSettings()
+
+
+@router.put("/scores/{score_id}/playback-settings", response_model=PlaybackSettings)
+def put_playback_settings(
+    score_id: uuid.UUID,
+    payload: PlaybackSettings,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> PlaybackSettings:
+    """Upsert the caller's playback settings for this score (any library member)."""
+    score = _get_score_with_access(score_id, None, user, db)
+    data = payload.model_dump(mode="json")
+    row = db.get(PlaybackSetting, (score.id, user.id))
+    if row is None:
+        db.add(PlaybackSetting(score_id=score.id, user_id=user.id, settings=data))
+    else:
+        row.settings = data
+    db.commit()
+    return payload

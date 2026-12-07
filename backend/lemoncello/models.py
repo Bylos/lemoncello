@@ -214,6 +214,26 @@ class DerivedFile(Base):
     score: Mapped[Score] = relationship(back_populates="derived_files")
 
 
+class PlaybackSetting(Base):
+    """Per-user, per-score playback settings (mute/solo/volume per track, tempo, zoom).
+
+    Composite PK (score_id, user_id): one settings row per user per score.
+    """
+
+    __tablename__ = "playback_settings"
+
+    score_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("scores.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    settings: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=_now
+    )
+
+
 class AudioTrack(Base):
     __tablename__ = "audio_tracks"
     __table_args__ = (Index("ix_audio_tracks_score", "score_id"),)

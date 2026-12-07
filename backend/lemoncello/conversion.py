@@ -7,6 +7,7 @@ exit code 0): always check the output file exists instead of trusting the exit c
 
 import contextlib
 import logging
+import os
 import re
 import shutil
 import subprocess
@@ -46,6 +47,17 @@ class ConversionError(Exception):
     """Readable failure message, stored on the score (status `failed`)."""
 
 
+# Environment variables that must NOT leak into the tool subprocesses: when the worker
+# is started from an environment that bundles its own libraries (e.g. a VSCode
+# terminal), LD_LIBRARY_PATH points at a foreign libstdc++/Qt that breaks the
+# AppImage ("version `GLIBCXX_3.4.29' not found"). AppImages set their own paths.
+_SANITIZE_ENV = ("LD_LIBRARY_PATH", "LD_PRELOAD")
+
+
+def _tool_env() -> dict[str, str]:
+    return {k: v for k, v in os.environ.items() if k not in _SANITIZE_ENV}
+
+
 def generator_version() -> str | None:
     """MuseScore version string, cached per binary path (feeds generator_version)."""
     if settings.mscore_path not in _VERSION_CACHE:
@@ -56,6 +68,7 @@ def generator_version() -> str | None:
                 capture_output=True,
                 text=True,
                 timeout=60,
+                env=_tool_env(),
             )
             lines = (proc.stdout + proc.stderr).strip().splitlines()
             version = lines[-1].strip() if lines else None
@@ -147,6 +160,7 @@ def _run_mscore(src: Path, out: Path) -> None:
             capture_output=True,
             text=True,
             timeout=settings.conversion_timeout_seconds,
+            env=_tool_env(),
         )
     except subprocess.TimeoutExpired:
         raise ConversionError(
@@ -183,6 +197,7 @@ def _render_thumbnail(pdf: Path, out: Path) -> None:
             capture_output=True,
             text=True,
             timeout=120,
+            env=_tool_env(),
         )
     except (subprocess.TimeoutExpired, OSError) as e:
         raise ConversionError(f"thumbnail rendering failed: {e}") from None
