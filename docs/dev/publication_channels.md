@@ -1,8 +1,8 @@
 # Publication channels & release structuring
 
 Reference document for the deployment/publication strategy of LEMONCELLO, detailed
-per milestone in `docs/roadmap.md` (release mechanics in **M4**, channel 1 in **M6**,
-channels 2-3 in **M7/V2.5**). `docs/architecture.md` §3.6 remains the source of truth
+per milestone in `roadmap.md` (release mechanics in **M4**, channel 1 in **M6**,
+channels 2-3 in **M7/V2.5**). `architecture.md` §3.6 remains the source of truth
 for the deployment model.
 
 ## 1. Context and invariants

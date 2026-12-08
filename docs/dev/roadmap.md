@@ -104,13 +104,13 @@ Rationale for the order:
 - PDF mode: PDF.js (react-pdf), native `<audio>` for MP3/OGG, manual page turning (keyboard, click, tap).
 - `audio_tracks` table: associate several audio tracks with a PDF score, default track.
 - MIDI associated with a PDF: read by alphaTab for mute/solo (`midi_channel_map` mapping).
-- **Release mechanics** (channel-agnostic foundation, first slice — closes the gaps between `docs/publication_channels.md` and the current code):
+- **Release mechanics** (channel-agnostic foundation, first slice — closes the gaps between `publication_channels.md` and the current code):
   - single source of truth for the version via `importlib.metadata` (the `0.1.0` is currently duplicated in `pyproject.toml` and `backend/lemoncello/api.py`);
   - `GET /health` extended to report version + PostgreSQL/Redis status (currently only `{"status": "ok"}`) — required by `install.sh`, the Proxmox script and the compose healthchecks;
   - SemVer tags driving a CI release workflow `.github/workflows/release.yml`: build wheel + sdist (the hatchling wheel target already exists in `pyproject.toml`) and attach them to a GitHub Release;
   - `docs/release.md`: the tag → artifacts procedure, CHANGELOG versioned section at each tag;
   - declared support matrix: **Debian 12+ and Ubuntu 24.04 LTS+** (align the README, which currently says Ubuntu 22.04+);
-  - open decisions from `docs/publication_channels.md` §7 settled here: wheel distributed via GitHub Releases only (public PyPI optional later), default local port 8000, dedicated venv (uv/pipx) for installs.
+  - open decisions from `publication_channels.md` §7 settled here: wheel distributed via GitHub Releases only (public PyPI optional later), default local port 8000, dedicated venv (uv/pipx) for installs.
 
 **Validation criteria**
 - [ ] Open a PDF score without audio: silent reading, manual page turning via keyboard and click.
@@ -135,14 +135,14 @@ Rationale for the order:
 
 ## M6: Deployment foundation + channel 1 — manual install (1 week)
 
-Detailed directives in `docs/publication_channels.md` (working reference for this milestone). The Python package never performs system administration; shell scripts contain no application logic.
+Detailed directives in `publication_channels.md` (working reference for this milestone). The Python package never performs system administration; shell scripts contain no application logic.
 
 **Scope**
 - Operations CLI as a `[project.scripts]` entry point — `lemoncello serve | migrate | init-db | rescan | doctor` (the app is currently started with raw `uvicorn` / `alembic` / `celery` commands; the CLI wraps them, all operational logic lives in the package).
 - `scripts/install.sh`: non-interactive, idempotent, flag-driven (`--env-file`, `--data-dir`, `--version`); `--upgrade` = DB backup → code update → Alembic migration → restart. Installs system packages (PostgreSQL, Redis, xvfb, fonts), MuseScore 4 through the official channel with the version tracked (linked to `generator_version`), the service user, and the systemd units `scripts/lemoncello-api.service` / `lemoncello-worker.service` (`EnvironmentFile=/etc/lemoncello.env`).
 - `lemoncello doctor`: checks DB, Redis, MuseScore, fonts, `/data` permissions and config, with actionable error messages.
 - Single configuration via `/etc/lemoncello.env`; symmetric layout (`/data` + env file) shared unchanged with the future channels.
-- `docs/install-manual.md`; `docs/publication_channels.md` promoted from working draft to reference doc.
+- `docs/install-manual.md`; `publication_channels.md` promoted from working draft to reference doc.
 
 **Validation criteria**
 - [ ] Fresh unattended install on a throwaway **Debian 12** LXC and **Ubuntu 24.04** LXC: `install.sh` runs to a green `/health` (version + DB + Redis status).
@@ -153,7 +153,7 @@ Detailed directives in `docs/publication_channels.md` (working reference for thi
 
 ## Releases & publication channels (from M4 on)
 
-Three publication channels, developed in the mandatory order **foundation → channel 1 → channel 2 → channel 3** (no installation logic ever duplicated between channels — everything goes through the foundation: `install.sh`, wheel, ops CLI, `/health`). Reference: `docs/publication_channels.md`.
+Three publication channels, developed in the mandatory order **foundation → channel 1 → channel 2 → channel 3** (no installation logic ever duplicated between channels — everything goes through the foundation: `install.sh`, wheel, ops CLI, `/health`). Reference: `publication_channels.md`.
 
 | Channel | Content | Milestone |
 |---|---|---|
@@ -229,7 +229,7 @@ Note on tablature: no V2 milestone needed — alphaTab renders each staff in its
 
 **Scope**
 - Channel 2 (Proxmox community script) if not already delivered as M7; channel 3: Docker Compose (`Dockerfile` + `compose.yaml` + GHCR publishing + CI image test) — **deliberately reopens the v1 "no Docker" decision**; MuseScore stays a subprocess inside the image (GPL containment unchanged).
-- Deliverables and Definition of Done per `docs/publication_channels.md` §4-§5.
+- Deliverables and Definition of Done per `publication_channels.md` §4-§5.
 
 **Validation criteria**
 - [ ] Proxmox: one command creates the CT and installs Lemoncello unattended via `install.sh`.

@@ -69,7 +69,7 @@ React UI in a browser.
 
 ## Environment prerequisites (dev machine)
 
-Everything from `docs/m2-verification.md`, plus:
+Everything from `m2-verification.md`, plus:
 
 - One or more soundfont files for audio playback (no sudo required):
   ```bash

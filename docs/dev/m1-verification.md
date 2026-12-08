@@ -35,7 +35,7 @@ React UI.
 
 React 18 + TypeScript + Vite, react-router-dom + TanStack Query, hand-written CSS (M1 scope;
 MUI/HeroUI-style component library remains planned for the M3/M4 player screens per
-`docs/architecture.md` §3.4 — deliberate deviation recorded here, roadmap unchanged).
+`architecture.md` §3.4 — deliberate deviation recorded here, roadmap unchanged).
 Pages: `/login` (sign in / create account), `/` (libraries grid + create), `/libraries/:id`
 (scores grid/list, sort, search, tag filter, pagination, upload button for manager+).
 Vite dev proxy forwards `/auth`, `/libraries`, `/scores` to `http://localhost:8000`.

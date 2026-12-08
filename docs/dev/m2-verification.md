@@ -57,7 +57,7 @@ library** buttons (manager+), thumbnail on each card, **Set thumbnail** upload.
 
 ## Environment prerequisites (dev machine)
 
-Everything from `docs/m1-verification.md`, plus:
+Everything from `m1-verification.md`, plus:
 
 - Redis on localhost:6379 (`redis-cli ping` → `PONG`) — now required by the worker
 - the MuseScore AppImage at `MSCORE_PATH` — default `/usr/local/bin/mscore4.AppImage`
