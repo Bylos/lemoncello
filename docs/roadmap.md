@@ -22,7 +22,7 @@ flowchart LR
   M1 --> M4["M4 PDF player + release mechanics"]
   M1 --> M5["M5 OIDC"]
   M5 --> M6["M6 Deployment: manual install channel"]
-  M4 --> V2["V2: page-turn, playlists, favourites, channels 2-3"]
+  M4 --> V2["V2: download, auto page-turn, scraping, ascii-tab import, channels 2-3"]
   M6 --> V2
 ```
 
@@ -159,7 +159,7 @@ Three publication channels, developed in the mandatory order **foundation → ch
 |---|---|---|
 | Release mechanics | SemVer, single version source, `git tag` → GitHub Release + wheel/sdist (CI), `docs/release.md` | **M4** |
 | 1 — manual install | `install.sh` + systemd units + ops CLI + `/health` + `doctor` + `docs/install-manual.md` | **M6** (after M5) |
-| 2 — Proxmox community script | wrapper over channel 1 calling `install.sh` unattended; catalog submission only once the `lemoncello.env` format is frozen | **M7** (right after M6) or first V2 brick — decided at the end of M6 |
+| 2 — Proxmox community script | wrapper over channel 1 calling `install.sh` unattended; catalog submission only once the `lemoncello.env` format is frozen | **M7** (right after M6) or V2.5 — decided at the end of M6 |
 | 3 — Docker Compose | `Dockerfile` + `compose.yaml` + GHCR publishing + CI image test — **deliberately reopens the v1 "no Docker" decision** | **V2+** |
 
 Rules:
@@ -170,10 +170,70 @@ Rules:
 
 ## V2 (after personal production rollout)
 
-- Publication channel 2 (Proxmox) if not already done as M7, and publication channel 3 (Docker Compose + GHCR) — V2 deliberately reopens the v1 "no Docker" decision; MuseScore stays a subprocess inside the image (GPL containment unchanged).
-- `page_syncs` + automatic page turning during PDF audio playback.
-- Playlists, favourites, transposition, export.
-- Metadata scraping from online databases to pre-fill score metadata: **IMSLP first** (score-level metadata: composer, work title, opus…), then MusicBrainz (recording-level metadata).
+V2 is a **phase, not a version**: its milestones ship as 1.x SemVer tags. The `lemoncello.env` format is frozen before the publication channels 2/3 (see "Releases & publication channels"). Each V2 milestone is a vertical slice with the same three test levels as V1 (pytest + Swagger/UI scenario + deployment smoke test).
+
+Note on tablature: no V2 milestone needed — alphaTab renders each staff in its **original mode** by default (tab staves as tab, standard staves as standard, a tab-only staff can still be shown as standard), and the derived `.mxl` already carries the tablature (`<tab>` elements). Just verify on a real converted `.gp` that tab staves render as tab.
+
+### V2.1 — Download with format choice (depends on M1/M2) (a few days)
+
+**Scope**
+- `GET /scores/{id}/download-options` (any member): lists the files available for the score — the source file (`.mscz`/`.gpx`/`.gp`/`.gp5`/`.pdf`/`.midi`/`.mp3`/`.ogg`) and the derived files (`.mxl`, PDF export) — with a human-readable format label for each.
+- Download itself reuses the existing authenticated `GET /scores/{id}/files/{file_id}/download`.
+- Frontend: a **Download** button on the score card/detail; when several formats exist for the score, a menu lets the user pick (original MuseScore / Guitar Pro / MIDI, PDF export, MusicXML); a single available format downloads directly.
+
+**Validation criteria**
+- [ ] PDF-only score: one click downloads the PDF.
+- [ ] Converted `.mscz`: the menu offers the original `.mscz`, the `.mxl`, and the PDF export; each downloads correctly.
+- [ ] Non-member gets 403 on both endpoints; pytest coverage on the options listing and permissions.
+
+### V2.2 — Automatic page turning during PDF audio playback (depends on M4) (1 week)
+
+**Scope**
+- `page_syncs` table (composite PK `score_id` + `audio_track_id` + `page_number`, `time_seconds`, `set_by`) + Alembic migration.
+- API to read/write the syncs of a score; UI in the PDF player: a "this page starts here" button during audio playback, list/edit of the syncs.
+- Automatic page turning follows the audio position during playback; manual page turning still possible (override). Syncs are set by pausing the audio at the right moment and clicking "this page starts here" — no waveform display (deliberately dropped: overkill for that workflow).
+
+**Validation criteria**
+- [ ] Set syncs during playback → reload → syncs persist and the correct page turns automatically at each timecode.
+- [ ] Manual page turning overrides the automatic one without breaking the syncs.
+- [ ] pytest on the syncs CRUD + permissions; manual scenario in the PDF player.
+
+### V2.3 — Metadata scraping (depends on M1) (1-2 weeks)
+
+**Scope**
+- **IMSLP first** (score-level metadata: composer, work title, opus…), then MusicBrainz (recording-level metadata).
+- Triggered by a manager+ from the score edition UI; results shown as a **preview before applying**; never overwrites a non-empty field without explicit confirmation.
+
+**Validation criteria**
+- [ ] Search IMSLP by title/composer → preview → apply fills the empty metadata fields; existing fields untouched without confirmation.
+- [ ] MusicBrainz lookup works on a known recording; pytest with mocked HTTP responses; manual scenario in the UI.
+
+### V2.4 — ASCII tab import with optional MIDI duration sync (depends on M2) (1-2 weeks)
+
+**Scope**
+- New source format `ascii_tab` (`.txt`) accepted at upload, stored as the source file, converted by the worker like other notation formats.
+- The worker parses the ASCII tab and generates **MusicXML with `<tab>` notation**, then the existing MuseScore subprocess produces the `.mxl` — the notation player (M3) is unchanged. A MIDI parsing library (e.g. `mido`) is added to the backend dependencies.
+- Durations: ASCII tabs rarely carry reliable durations. Alone, the tab converts with default durations. **If a MIDI file of the same piece is provided** (uploaded alongside), the MIDI supplies exact pitches and durations:
+  - per-measure alignment: tab measure *i* ↔ MIDI measure *i* (measures assumed to have equal duration; start-measure offset configurable, default 1) — temporal realignment at every bar line;
+  - per-measure equivalence check: tab notes are matched to MIDI notes by pitch (`tuning[string] + fret == midi_note_number`). Note the asymmetry is deliberate: MIDI→tab is not unique (same pitch on several strings/frets), so the tab is the reference for string/fret and the MIDI only for timing;
+  - **fallback on partial match, no hard fail**: if a majority of the notes of a measure match (minor differences — e.g. a duplicated note — tolerated), the measure is accepted and the divergence is recorded as a warning in the score metadata (which measures, which notes); durations still come from the MIDI, aligned in order. Only a systematic mismatch (majority of notes diverging) sends the score to `failed` with a readable per-measure error (manual retry after correction). The tab can also be imported alone with default durations.
+
+**Validation criteria**
+- [ ] Upload a real ASCII tab alone: converts to `ready`, renders in the notation player with default durations.
+- [ ] Upload an ASCII tab + the MIDI of the same piece: per-measure pitch equivalence passes, durations come from the MIDI, the playback cursor stays in sync.
+- [ ] ASCII tab + MIDI with a few minor divergences (e.g. one duplicated note in one measure): conversion succeeds, the divergence appears as a warning in the score metadata.
+- [ ] Deliberate massive mismatch (wrong MIDI): `failed` with a readable per-measure error.
+- [ ] pytest with small fixtures (a tiny ASCII tab + a tiny MIDI generated in the test, including the partial-match fallback case).
+
+### V2.5 — Publication channels 2 & 3 (depends on M6)
+
+**Scope**
+- Channel 2 (Proxmox community script) if not already delivered as M7; channel 3: Docker Compose (`Dockerfile` + `compose.yaml` + GHCR publishing + CI image test) — **deliberately reopens the v1 "no Docker" decision**; MuseScore stays a subprocess inside the image (GPL containment unchanged).
+- Deliverables and Definition of Done per `docs/publication_channels.md` §4-§5.
+
+**Validation criteria**
+- [ ] Proxmox: one command creates the CT and installs Lemoncello unattended via `install.sh`.
+- [ ] Docker: `compose up` → green `/health` → score upload → conversion OK; image published to GHCR on tag.
 
 ---
 
