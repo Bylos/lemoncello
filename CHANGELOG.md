@@ -13,6 +13,7 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ### Changed
 
+- `docs/roadmap.md`: post-M3 review — new cross-cutting section "Releases & publication channels" (reference `docs/publication_channels.md`) with the channel mapping: release mechanics in M4, new milestone M6 (manual install channel: `install.sh` + systemd + ops CLI + `/health` + `doctor`) after M5, Proxmox channel 2 as M7 or first V2 brick, Docker channel 3 in V2+ (deliberately reopening the v1 "no Docker" decision); concrete gaps vs. the current code listed as work items (`/health` version + DB/Redis status, version duplicated in `pyproject.toml`/`api.py`, missing `[project.scripts]` ops CLI, no release workflow); support matrix Debian 12+ / Ubuntu 24.04 LTS+; new global validation criterion (a tag produces all artifacts of the active channels from M4 on)
 - `docs/roadmap.md`: user-editable thumbnails (online image URL or PNG/JPEG upload) added to the M2 scope; online metadata scraping (IMSLP first, then MusicBrainz) added to V2
 - Upload: PDF/MIDI/MP3/OGG scores are `ready` immediately (natively readable); only notation formats (`.mscz`, `.gpx`, `.gp`, `.gp5`) stay `pending` and go through the conversion worker
 
