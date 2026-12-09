@@ -22,8 +22,10 @@ flowchart LR
   M1 --> M4["M4 PDF player + release mechanics"]
   M1 --> M5["M5 OIDC"]
   M5 --> M6["M6 Deployment: manual install channel"]
+  M5 --> M7["M7 Admin page + permission levels"]
   M4 --> V2["V2: download, auto page-turn, scraping, ascii-tab import, channels 2-3"]
   M6 --> V2
+  M7 --> V2
 ```
 
 Rationale for the order:
@@ -31,6 +33,7 @@ Rationale for the order:
 - **M2 before M3**: alphaTab reads the `.mxl` produced by the pipeline; the notation player is empty without conversion.
 - **M4 (PDF) only depends on M1**: it can run in parallel with M2/M3 if needed (solo development: sequential recommended).
 - **M5 (OIDC) before M6**: local authentication is enough to develop; OIDC is a perfectly isolated brick, with no dependencies. The manual-install channel (M6) needs a stable app and a near-frozen env format, so it comes after M5.
+- **M7 (admin page + global permission levels) depends only on M5**: it can run in parallel with M6 (solo development: sequential recommended).
 - **M4 carries the release mechanics**: M4 completes the end-to-end reading experience (notation + PDF players) — the first genuinely releasable alpha. From M4 on, every `git tag` must produce the artifacts of the active publication channels (see "Releases & publication channels" below).
 - **V2 deliberately reopens the v1 "no Docker" decision** to add the Docker publication channel (channel 3); channels are developed in the mandatory order foundation → channel 1 → channel 2 → channel 3.
 
@@ -124,7 +127,9 @@ Rationale for the order:
 **Scope**
 - Generic OIDC client via authlib: discovery, Authorization Code + PKCE, token exchange, `sub` → user mapping.
 - Auto-provisioning on first login, linking a local/OIDC account on the same `users` row.
-- Server settings: `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI`; OIDC disabled when unset; conditional SSO button; local account creation mandatory when OIDC is off.
+- Server settings: `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI`; OIDC disabled when unset; conditional SSO button; local account creation mandatory when OIDC is off. OIDC configuration is **env-only** — no runtime toggle in the admin UI (single configuration source, see M6 `/etc/lemoncello.env`).
+- Registration gate: `ALLOW_LOCAL_REGISTRATION` setting (default `true`); when `false`, `POST /auth/register` returns 403 and the login page hides the create-account button. Local registration stays available whenever OIDC is off.
+- Bootstrap rule: the first **local** account becomes the server admin; OIDC auto-provisioned accounts are always created as normal users (promotion to admin happens from the admin page, M7).
 
 **Validation criteria**
 - [ ] With a test IdP (Pocket-ID or Keycloak locally, disposable): SSO button visible, full flow, user auto-created on first login.
@@ -132,6 +137,8 @@ Rationale for the order:
 - [ ] Same user with local + OIDC account: both accesses lead to the same profile.
 - [ ] OIDC not configured: no SSO button, local login works.
 - [ ] IdP unavailable: clean error message, local login still functional.
+- [ ] `ALLOW_LOCAL_REGISTRATION=false`: `POST /auth/register` → 403, no create-account button on the login page, local login still works (pytest + manual).
+- [ ] First OIDC login creates a **non-admin** account; only the first local account is the bootstrap admin (pytest).
 
 ## M6: Deployment foundation + channel 1 — manual install (1 week)
 
@@ -151,6 +158,25 @@ Detailed directives in `publication_channels.md` (working reference for this mil
 - [ ] The wheel installs outside the repository tree; `lemoncello doctor` diagnoses a broken prerequisite with an actionable message.
 - [ ] `docs/install-manual.md` followed by hand on a clean system.
 
+## M7: Admin page & global permission levels (1 week)
+
+Depends only on M5 (not on M6) — can run in parallel with M6. **Supersedes the per-library `guest/manager/owner` role model of M1**: a global user level replaces per-library write roles, and library visibility becomes an explicit grant list (default: every library visible to every user).
+
+**Scope**
+- Global user level on `users` (`guest` / `standard` / `admin`), migrated from the `is_admin` boolean (Alembic migration: `is_admin=true` → `admin`, others → `standard`).
+  - **guest**: read-only on the site, including PDF download.
+  - **standard**: guest + create libraries, upload scores, edit library/score metadata.
+  - **admin**: standard + access to the admin page; always sees all libraries.
+- Library visibility: by default every user sees every library; the admin page can restrict a library to an explicit list of users (admins always see all). Replaces the M1 rule "visibility = has a role on the library".
+- Admin API + page (`/admin`, admin only): list users, promote/demote level (including admin — the M5 rule that only the first local account bootstraps as admin stays), delete a user (cascades: visibility grants, playback settings, syncs — no orphans), and the library × user visibility matrix.
+- Frontend: `/admin` page with the user table (level editor, delete) and the visibility editor.
+
+**Validation criteria**
+- [ ] Role × endpoint matrix re-run on the 3 levels (pytest): guest read-only + download, 403 on create/upload/edit; standard creates libraries, uploads scores, edits metadata; admin-only endpoints 403 for guest/standard.
+- [ ] Visibility: a user without a grant does not see the library in `GET /libraries` and gets 403 on its scores; no grant = visible by default; admin sees all libraries regardless.
+- [ ] Admin page: promote a user to admin, demote, delete a user — rows and cascaded data gone, no orphans.
+- [ ] Manual UI test of `/admin`; non-admin gets 403 on the page and on the admin API.
+
 ## Releases & publication channels (from M4 on)
 
 Three publication channels, developed in the mandatory order **foundation → channel 1 → channel 2 → channel 3** (no installation logic ever duplicated between channels — everything goes through the foundation: `install.sh`, wheel, ops CLI, `/health`). Reference: `publication_channels.md`.
@@ -159,7 +185,7 @@ Three publication channels, developed in the mandatory order **foundation → ch
 |---|---|---|
 | Release mechanics | SemVer, single version source, `git tag` → GitHub Release + wheel/sdist (CI), `docs/release.md` | **M4** |
 | 1 — manual install | `install.sh` + systemd units + ops CLI + `/health` + `doctor` + `docs/install-manual.md` | **M6** (after M5) |
-| 2 — Proxmox community script | wrapper over channel 1 calling `install.sh` unattended; catalog submission only once the `lemoncello.env` format is frozen | **M7** (right after M6) or V2.5 — decided at the end of M6 |
+| 2 — Proxmox community script | wrapper over channel 1 calling `install.sh` unattended; catalog submission only once the `lemoncello.env` format is frozen | **V2.5** |
 | 3 — Docker Compose | `Dockerfile` + `compose.yaml` + GHCR publishing + CI image test — **deliberately reopens the v1 "no Docker" decision** | **V2+** |
 
 Rules:
@@ -180,6 +206,7 @@ Note on tablature: no V2 milestone needed — alphaTab renders each staff in its
 - `GET /scores/{id}/download-options` (any member): lists the files available for the score — the source file (`.mscz`/`.gpx`/`.gp`/`.gp5`/`.pdf`/`.midi`/`.mp3`/`.ogg`) and the derived files (`.mxl`, PDF export) — with a human-readable format label for each.
 - Download itself reuses the existing authenticated `GET /scores/{id}/files/{file_id}/download`.
 - Frontend: a **Download** button on the score card/detail; when several formats exist for the score, a menu lets the user pick (original MuseScore / Guitar Pro / MIDI, PDF export, MusicXML); a single available format downloads directly.
+- Frontend: a dedicated one-click **Download PDF** button — the source PDF when the score is a PDF, otherwise the derived `pdf_export` — in addition to the format menu.
 
 **Validation criteria**
 - [ ] PDF-only score: one click downloads the PDF.
@@ -228,7 +255,7 @@ Note on tablature: no V2 milestone needed — alphaTab renders each staff in its
 ### V2.5 — Publication channels 2 & 3 (depends on M6)
 
 **Scope**
-- Channel 2 (Proxmox community script) if not already delivered as M7; channel 3: Docker Compose (`Dockerfile` + `compose.yaml` + GHCR publishing + CI image test) — **deliberately reopens the v1 "no Docker" decision**; MuseScore stays a subprocess inside the image (GPL containment unchanged).
+- Channel 2 (Proxmox community script); channel 3: Docker Compose (`Dockerfile` + `compose.yaml` + GHCR publishing + CI image test) — **deliberately reopens the v1 "no Docker" decision**; MuseScore stays a subprocess inside the image (GPL containment unchanged).
 - Deliverables and Definition of Done per `publication_channels.md` §4-§5.
 
 **Validation criteria**
