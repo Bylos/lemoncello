@@ -6,6 +6,13 @@ export interface User {
   preferences: Record<string, unknown>;
 }
 
+/** Public auth capabilities (GET /auth/config): drives the SSO button and the
+ * create-account tab on the login page. */
+export interface AuthConfig {
+  oidc_enabled: boolean;
+  allow_local_registration: boolean;
+}
+
 export interface Library {
   id: string;
   name: string;

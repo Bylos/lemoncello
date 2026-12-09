@@ -259,6 +259,38 @@ button.tab.active {
   margin: 0;
 }
 
+.sso-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.sso-divider::before,
+.sso-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
+
+.sso-button {
+  display: block;
+  text-align: center;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-weight: 600;
+  padding: 0.5rem 0.9rem;
+  text-decoration: none;
+}
+
+.sso-button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .form-row {
   display: flex;
   flex-direction: column;

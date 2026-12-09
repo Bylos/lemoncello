@@ -7,6 +7,9 @@ import react from "@vitejs/plugin-react";
 // browser would render that raw JSON as the page). Serve index.html instead;
 // XHR/fetch calls (Accept: */* or application/json) are proxied normally.
 const spaNavigationBypass: ProxyOptions["bypass"] = (req) => {
+  // The SSO flow is a full-page navigation to API routes that answer with redirects
+  // (to the IdP, then back to the SPA): those must reach the API, not index.html.
+  if (req.url?.startsWith("/auth/oidc/")) return undefined;
   if (req.headers.accept?.includes("text/html")) return "/index.html";
   return undefined;
 };

@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { Link, Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth";
 import Login from "./pages/Login";
+import OidcCallback from "./pages/OidcCallback";
 import Libraries from "./pages/Libraries";
 import LibraryDetail from "./pages/LibraryDetail";
 import Player from "./pages/Player";
@@ -33,6 +34,7 @@ export default function App() {
       )}
       <Routes>
         <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
+        <Route path="/auth/callback" element={<OidcCallback />} />
         <Route
           path="/"
           element={

@@ -48,6 +48,14 @@ class Token(BaseModel):
     token_type: str = "bearer"
 
 
+class AuthConfig(BaseModel):
+    """Public auth capabilities: drives the SSO button and the create-account tab
+    on the login page (M5)."""
+
+    oidc_enabled: bool
+    allow_local_registration: bool
+
+
 # --- libraries ---
 
 

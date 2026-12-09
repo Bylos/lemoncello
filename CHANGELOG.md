@@ -22,6 +22,16 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ### Added
 
+- M5 OIDC compatibility:
+  - OIDC client (`lemoncello/oidc.py`, authlib): discovery, Authorization Code + PKCE (S256), token exchange, ID-token validation against the provider JWKS (signature + `iss`/`aud`/`exp`/`nonce` claims); SSO enabled when `OIDC_ISSUER` + `OIDC_CLIENT_ID` + `OIDC_CLIENT_SECRET` are set, `OIDC_REDIRECT_URI` defaults to `{BASE_URL}/auth/oidc/callback`; no IdP embedded, config env-only
+  - flow state (state + nonce + PKCE verifier) in a short-lived httponly cookie signed with `JWT_SECRET` — no session store
+  - `GET /auth/config` (public): `oidc_enabled` + `allow_local_registration` for the login page; `GET /auth/oidc/login` (303 to the IdP, or clean redirect to the login page when the IdP is unreachable); `GET /auth/oidc/callback` (state check, code exchange, auto-provisioning on first login, linking by email onto the same `users` row, JWT handed to the SPA in the URL fragment `#token=…`, readable `oidc_error` redirects on failure)
+  - registration gate: `ALLOW_LOCAL_REGISTRATION` (default `true`); `POST /auth/register` → 403 when `false` and OIDC enabled; local registration always available when OIDC is off
+  - bootstrap rule: the first **local** account becomes the server admin; OIDC-provisioned accounts are always normal users (no schema change — `oidc_subject` / nullable `password_hash` shipped in M1)
+  - settings + `.env.example`: new `ALLOW_LOCAL_REGISTRATION`, `FRONTEND_URL` (SPA origin for the post-callback redirect; dev `http://localhost:5173`)
+  - frontend: SSO button on the login page only when OIDC is enabled, create-account tab hidden when registration is closed, `?oidc_error=` displayed, new `/auth/callback` route reading the JWT from the URL fragment, Vite proxy forwards `/auth/oidc/*` full-page navigations to the API
+  - 12 new pytest tests in `backend/tests/test_oidc.py` (network mocked at the `lemoncello.oidc` boundary, signed flow cookie real): config flags, gate, bootstrap, provisioning/reuse/linking, state/CSRF, IdP errors
+  - `docs/dev/m5-verification.md`
 - M4 PDF player + release mechanics:
   - single version source: `lemoncello.__version__` via `importlib.metadata` (the `0.1.0` duplicated in `api.py` removed; FastAPI app version, `GET /` and `GET /health` all read it)
   - `GET /health` extended (`lemoncello/health.py`): version + PostgreSQL (`SELECT 1`) and Redis (`PING`) checks — `{"status": "ok"|"degraded", "version": …, "checks": {"database": …, "redis": …}}`, 200 when ok, 503 when degraded; consumed by `install.sh`/Proxmox/compose healthchecks from M6

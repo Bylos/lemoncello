@@ -21,7 +21,15 @@ class Settings(BaseSettings):
     oidc_issuer: str | None = None
     oidc_client_id: str | None = None
     oidc_client_secret: str | None = None
+    # Defaults to {BASE_URL}/auth/oidc/callback when unset.
     oidc_redirect_uri: str | None = None
+
+    # Registration gate (M5): when False and OIDC is enabled, POST /auth/register
+    # returns 403. Local registration stays available whenever OIDC is off.
+    allow_local_registration: bool = True
+    # SPA origin used for the post-OIDC-callback redirect (dev: the Vite server on
+    # :5173; production behind the reverse proxy: the public origin, like BASE_URL).
+    frontend_url: str = "http://localhost:5173"
 
     # Conversion pipeline (M2)
     mscore_path: str = "/usr/local/bin/mscore4.AppImage"
