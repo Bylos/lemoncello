@@ -33,9 +33,11 @@ browse it from any browser, and play it back with synchronized audio.
 **Status**: early development. M0 (project foundation), M1 (application core: local auth,
 libraries with roles, score upload and listing), M2 (conversion pipeline: Celery worker,
 MuseScore 4 headless conversion to `.mxl` + PDF export + thumbnail, metadata extraction,
-retry/rescan, custom thumbnails) and M3 (notation player: alphaTab + alphaSynth with a
+retry/rescan, custom thumbnails), M3 (notation player: alphaTab + alphaSynth with a
 soundfont served by the API, transport bar, per-track mixer, per-user playback settings)
-are complete and the CI is green. M4 (PDF player + release mechanics) is next.
+and M4 (PDF player: PDF.js + manual page turning + audio tracks, and release mechanics:
+single version source, `/health` with DB/Redis status, tag → GitHub Release with
+wheel + sdist) are complete and the CI is green. M5 (OIDC) is next.
 See [docs/dev/roadmap.md](docs/dev/roadmap.md) for the milestone plan.
 
 ## Installation
@@ -86,8 +88,9 @@ cd frontend && pnpm install && pnpm dev                                # fronten
 - [docs/dev/architecture.md](docs/dev/architecture.md) — technical report (source of truth)
 - [docs/dev/roadmap.md](docs/dev/roadmap.md) — milestone plan (M0-M6, V2) and validation criteria
 - [docs/dev/publication_channels.md](docs/dev/publication_channels.md) — release structuring and the three publication channels
+- [docs/dev/release.md](docs/dev/release.md) — tag → GitHub Release (wheel + sdist) procedure
 - [docs/dev/setup.md](docs/dev/setup.md) — development environment setup
-- [docs/dev/m0-verification.md](docs/dev/m0-verification.md), [m1](docs/dev/m1-verification.md), [m2](docs/dev/m2-verification.md), [m3](docs/dev/m3-verification.md) — how to verify the current state
+- [docs/dev/m0-verification.md](docs/dev/m0-verification.md), [m1](docs/dev/m1-verification.md), [m2](docs/dev/m2-verification.md), [m3](docs/dev/m3-verification.md), [m4](docs/dev/m4-verification.md) — how to verify the current state
 
 ## Contributing
 

@@ -19,6 +19,27 @@ _test_engine = create_engine(TEST_DATABASE_URL)
 
 PASSWORD = "supersecret1"
 PDF_BYTES = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF"
+# Minimal files python-magic identifies as their real MIME type.
+MP3_BYTES = b"\xff\xfb\x90\x64" + b"\x00" * 200
+_OGG_PAYLOAD = (
+    b"\x01vorbis"
+    + (0).to_bytes(4, "little")
+    + b"\x02"
+    + (44100).to_bytes(4, "little")
+    + b"\x00" * 12
+)
+OGG_BYTES = (
+    b"OggS\x00\x02"
+    + (0).to_bytes(8, "little")
+    + (1).to_bytes(4, "little")
+    + (0).to_bytes(4, "little")
+    + (0).to_bytes(4, "little")
+    + bytes([len(_OGG_PAYLOAD), len(_OGG_PAYLOAD)])
+    + _OGG_PAYLOAD
+)
+MIDI_BYTES = (
+    b"MThd\x00\x00\x00\x06\x00\x01\x00\x01\x01\xe0" + b"MTrk\x00\x00\x00\x04\x00\xff\x2f\x00"
+)
 
 
 def mscz_bytes() -> bytes:
@@ -82,6 +103,9 @@ def enqueued_conversions(monkeypatch):
 
     calls: list[str] = []
     monkeypatch.setattr(worker, "enqueue_conversion", lambda score_id: calls.append(str(score_id)))
+    monkeypatch.setattr(
+        worker, "enqueue_audio_conversion", lambda track_id: calls.append(f"audio:{track_id}")
+    )
     return calls
 
 

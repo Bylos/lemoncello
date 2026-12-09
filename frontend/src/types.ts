@@ -52,6 +52,7 @@ export interface Score {
   updated_at: string;
   source_files: SourceFile[];
   derived_files: DerivedFile[];
+  audio_tracks: AudioTrack[];
 }
 
 export interface PaginatedScores {
@@ -81,6 +82,32 @@ export interface ScorePlayerOut {
   playable: boolean;
   musicxml_file_id: string | null;
   duration_seconds: number | null;
+  library_id: string;
+  library_name: string;
+}
+
+export interface AudioTrack {
+  id: string;
+  label: string;
+  format: "mp3" | "ogg" | "midi";
+  is_default: boolean;
+  midi_channel_map: Record<string, string> | null;
+  /** False while a MIDI track is still being rendered to MP3 by the worker. */
+  ready: boolean;
+  /** Readable error when the MIDI -> MP3 rendering failed. */
+  error: string | null;
+}
+
+export interface ScorePdfOut {
+  score_id: string;
+  title: string;
+  status: string;
+  source_format: string | null;
+  has_pdf: boolean;
+  pdf_file_id: string | null;
+  audio_tracks: AudioTrack[];
+  library_id: string;
+  library_name: string;
 }
 
 export interface SoundfontInfo {

@@ -79,6 +79,8 @@ def test_player_info_ready_mscz_is_playable(client, admin, library, uploaded_msc
     assert body["source_format"] == "mscz"
     assert body["status"] == "ready"
     assert body["title"] == "sonata"
+    assert body["library_id"] == library["id"]
+    assert body["library_name"] == library["name"]
 
 
 def test_player_info_pending_mscz_not_playable(client, admin, library, uploaded_mscz):

@@ -28,7 +28,7 @@ from lemoncello.deps import (
     get_db,
     require_library_access,
 )
-from lemoncello.images import save_image_bytes, sniff_image_mime
+from lemoncello.images import THUMBNAIL_HEIGHT, save_image_bytes, sniff_image_mime
 from lemoncello.models import (
     DerivedFile,
     DerivedKind,
@@ -43,10 +43,12 @@ from lemoncello.models import (
     User,
 )
 from lemoncello.schemas import (
+    AudioTrackOut,
     PaginatedScores,
     PlaybackSettings,
     RescanOut,
     ScoreOut,
+    ScorePdfOut,
     ScorePlayerOut,
     ScoreUpdate,
 )
@@ -105,7 +107,7 @@ def _detect_zip_format(head: bytes) -> SourceFormat | None:
     return None
 
 
-def _save_upload(file: UploadFile, dest: Path) -> tuple[str, int]:
+def save_upload(file: UploadFile, dest: Path) -> tuple[str, int]:
     """Stream the upload to dest, returning (sha256 hex, size in bytes)."""
     digest = hashlib.sha256()
     size = 0
@@ -230,7 +232,7 @@ async def upload_score(
     dest = score_path / f"original.{fmt.value}"
     part = score_path / f"original.{fmt.value}.part"
     try:
-        checksum, size = _save_upload(file, part)
+        checksum, size = save_upload(file, part)
         existing = _check_duplicate(db, library.id, checksum)
         if existing is not None:
             raise HTTPException(
@@ -308,7 +310,7 @@ async def add_source_file(
     if dest.exists():
         dest = score_path / f"{uuid.uuid4().hex}.{fmt.value}"
     part = Path(f"{dest}.part")
-    checksum, size = _save_upload(file, part)
+    checksum, size = save_upload(file, part)
     existing = _check_duplicate(db, score.library_id, checksum)
     if existing is not None:
         part.unlink(missing_ok=True)
@@ -505,7 +507,7 @@ def delete_score(
     shutil.rmtree(storage.score_dir(library_id, score_id), ignore_errors=True)
 
 
-def _get_score_with_access(
+def get_score_with_access(
     score_id: uuid.UUID, min_role: LibraryRole | None, user: User, db: Session
 ) -> Score:
     score = db.get(Score, score_id)
@@ -527,7 +529,7 @@ def retry_score(
     db: Session = Depends(get_db),
 ) -> ScoreOut:
     """Manual retry of a failed (or interrupted) conversion. Manager+ only."""
-    score = _get_score_with_access(score_id, LibraryRole.manager, user, db)
+    score = get_score_with_access(score_id, LibraryRole.manager, user, db)
     if score.status == ScoreStatus.ready:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Score is already ready")
     score.status = ScoreStatus.pending
@@ -613,7 +615,7 @@ async def set_thumbnail(
     Multipart form: either an image `file` (PNG/JPEG/WebP/GIF) or an online image `url`
     fetched and validated server-side.
     """
-    score = _get_score_with_access(score_id, LibraryRole.manager, user, db)
+    score = get_score_with_access(score_id, LibraryRole.manager, user, db)
     # Swagger "send empty value" submits url="": treat blank strings as absent.
     url = url.strip() if url else None
     has_file = file is not None and bool(file.filename)
@@ -635,7 +637,7 @@ async def set_thumbnail(
             )
         data = await file.read(settings.max_thumbnail_bytes + 1)
         mime = sniff_image_mime(data)
-        dest = save_image_bytes(data, mime, base)
+        dest = save_image_bytes(data, mime, base, height=THUMBNAIL_HEIGHT)
         _set_custom_thumbnail(db, score, dest, f"upload:{file.filename}")
     else:
         assert url is not None
@@ -649,7 +651,7 @@ async def set_thumbnail(
                 detail=f"Cannot fetch thumbnail URL: {e}",
             ) from None
         mime = sniff_image_mime(data)
-        dest = save_image_bytes(data, mime, base)
+        dest = save_image_bytes(data, mime, base, height=THUMBNAIL_HEIGHT)
         _set_custom_thumbnail(db, score, dest, f"url:{url}")
     return _score_out(score)
 
@@ -660,7 +662,7 @@ def get_thumbnail(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> FileResponse:
-    score = _get_score_with_access(score_id, None, user, db)
+    score = get_score_with_access(score_id, None, user, db)
     derived = None
     if score.thumbnail_file_id is not None:
         derived = db.get(DerivedFile, score.thumbnail_file_id)
@@ -724,7 +726,7 @@ def get_player_info(
     """Routing info for the player page. ``playable`` is True only when the score has a
     derived MusicXML (.mxl) and is ready — PDF scores are routed to the PDF player (M4),
     never to the notation player."""
-    score = _get_score_with_access(score_id, None, user, db)
+    score = get_score_with_access(score_id, None, user, db)
     musicxml = next((f for f in score.derived_files if f.kind == DerivedKind.musicxml), None)
     source_format = score.source_files[0].format if score.source_files else None
     return ScorePlayerOut(
@@ -735,6 +737,36 @@ def get_player_info(
         playable=musicxml is not None and score.status == ScoreStatus.ready,
         musicxml_file_id=musicxml.id if musicxml is not None else None,
         duration_seconds=score.duration_seconds,
+        library_id=score.library_id,
+        library_name=score.library.name,
+    )
+
+
+@router.get("/scores/{score_id}/pdf-player", response_model=ScorePdfOut)
+def get_pdf_player_info(
+    score_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ScorePdfOut:
+    """Routing info for the PDF player page (M4). The displayed file is the source PDF
+    when the score has one, otherwise the derived PDF export (e.g. a converted .mscz);
+    ``has_pdf`` is False when neither exists. Audio tracks are included for the
+    player's audio transport."""
+    score = get_score_with_access(score_id, None, user, db)
+    source_pdf = next((f for f in score.source_files if f.format == SourceFormat.pdf), None)
+    pdf_export = next((f for f in score.derived_files if f.kind == DerivedKind.pdf_export), None)
+    pdf_file = source_pdf or pdf_export
+    source_format = score.source_files[0].format if score.source_files else None
+    return ScorePdfOut(
+        score_id=score.id,
+        title=score.title,
+        status=score.status,
+        source_format=source_format,
+        has_pdf=pdf_file is not None,
+        pdf_file_id=pdf_file.id if pdf_file is not None else None,
+        audio_tracks=[AudioTrackOut.from_track(t) for t in score.audio_tracks],
+        library_id=score.library_id,
+        library_name=score.library.name,
     )
 
 
@@ -745,7 +777,7 @@ def get_playback_settings(
     db: Session = Depends(get_db),
 ) -> PlaybackSettings:
     """The caller's own playback settings for this score (empty defaults if never saved)."""
-    score = _get_score_with_access(score_id, None, user, db)
+    score = get_score_with_access(score_id, None, user, db)
     row = db.get(PlaybackSetting, (score.id, user.id))
     if row is None:
         return PlaybackSettings()
@@ -764,7 +796,7 @@ def put_playback_settings(
     db: Session = Depends(get_db),
 ) -> PlaybackSettings:
     """Upsert the caller's playback settings for this score (any library member)."""
-    score = _get_score_with_access(score_id, None, user, db)
+    score = get_score_with_access(score_id, None, user, db)
     data = payload.model_dump(mode="json")
     row = db.get(PlaybackSetting, (score.id, user.id))
     if row is None:

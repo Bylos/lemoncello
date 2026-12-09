@@ -32,9 +32,10 @@ h4 {
 }
 
 .app {
-  min-height: 100vh;
+  height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .topbar {
@@ -51,6 +52,7 @@ h4 {
   gap: 0.5rem;
   font-weight: 600;
   color: var(--accent);
+  text-decoration: none;
 }
 
 .brand-logo {
@@ -68,7 +70,10 @@ h4 {
 }
 
 .page {
-  padding: 1.25rem;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.75rem 1.25rem;
   max-width: 1100px;
   width: 100%;
   margin: 0 auto;
@@ -79,7 +84,17 @@ h4 {
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 1rem;
+  margin-bottom: 0.6rem;
+}
+
+/* Compact title/description lines: the browser-default h2 (0.83em) and p (1em)
+   vertical margins made the page head needlessly tall. */
+.page-head h2 {
+  margin: 0;
+}
+
+.page-head p {
+  margin: 0.15rem 0 0;
 }
 
 .page-title {
@@ -293,10 +308,13 @@ button.tab.active {
 }
 
 .score-thumb {
+  display: block;
   width: 100%;
-  aspect-ratio: 1 / 1.414;
+  /* Fixed height instead of width-driven aspect-ratio: a full-width A-ratio image
+     (~350px tall on a 250px card) made a single grid row overflow the viewport. */
+  height: 200px;
   object-fit: contain;
-  background: #fff;
+  background: var(--bg);
   border-radius: 4px;
   margin-bottom: 0.4rem;
 }
@@ -496,10 +514,28 @@ button.tab.active {
   color: var(--accent);
 }
 
-/* --- notation player (M3) --- */
+/* --- notation player (M3) / PDF player (M4): the page fills the viewport and the
+   score area takes all the remaining height (no fixed calc() offsets). --- */
 
-.player-page {
+.player-page,
+.pdf-page {
   max-width: none;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Full screen on the PDF page (Fullscreen API on .pdf-page): only the transport bar
+   (and audio) plus the page remain visible; the app topbar is outside the fullscreen
+   element and hidden by the browser itself. */
+.pdf-page:fullscreen {
+  background: var(--bg);
+  padding: 0.5rem 0.75rem;
+  overflow: hidden;
+}
+
+.pdf-page:fullscreen .page-head {
+  display: none;
 }
 
 /* Full screen (browser Fullscreen API on .player-page): only the transport bar
@@ -508,16 +544,12 @@ button.tab.active {
 .player-page:fullscreen {
   background: var(--bg);
   padding: 0.5rem 0.75rem;
-  overflow: auto;
+  overflow: hidden;
 }
 
 .player-page:fullscreen .page-head,
 .player-page:fullscreen .mixer {
   display: none;
-}
-
-.player-page:fullscreen .player-scroll {
-  max-height: calc(100vh - 90px);
 }
 
 .transport {
@@ -557,14 +589,16 @@ button.tab.active {
 .player-body {
   display: flex;
   gap: 0.75rem;
-  align-items: flex-start;
+  align-items: stretch;
+  flex: 1;
+  min-height: 0;
 }
 
 .player-scroll {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   overflow: auto;
-  max-height: calc(100vh - 230px);
   /* Sheet music is rendered light (black notation on white): force a light color
      scheme here even though the app theme is dark (`:root { color-scheme: dark }`). */
   background: #fff;
@@ -612,6 +646,7 @@ button.tab.active {
 .mixer {
   width: 360px;
   flex: none;
+  overflow-y: auto;
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -673,4 +708,79 @@ button.tab.active {
   background: #d64545;
   border-color: #d64545;
   color: #fff;
+}
+
+/* --- PDF player (M4) --- */
+
+.pdf-page {
+  max-width: none;
+}
+
+.pdf-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.75rem;
+  display: flex;
+  justify-content: center;
+}
+
+.pdf-page-wrap {
+  position: relative;
+  display: inline-block;
+  background: #fff;
+  color-scheme: light;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+}
+
+/* Click / tap zones on the page edges for manual page turning. */
+.pdf-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 22%;
+  z-index: 2;
+}
+
+.pdf-zone.left {
+  left: 0;
+  cursor: w-resize;
+}
+
+.pdf-zone.right {
+  right: 0;
+  cursor: e-resize;
+}
+
+.audio-element {
+  margin-bottom: 0.75rem;
+}
+
+.audio-tracks-editor {
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.audio-tracks-editor h4 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.audio-track-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.pdf-loading {
+  padding: 2rem;
+  text-align: center;
 }

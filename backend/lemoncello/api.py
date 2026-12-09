@@ -4,9 +4,12 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 
+from lemoncello import __version__
 from lemoncello.config import settings
-from lemoncello.routers import auth, libraries, scores, soundfonts
+from lemoncello.health import health_report
+from lemoncello.routers import audio_tracks, auth, libraries, scores, soundfonts
 
 logger = logging.getLogger("lemoncello")
 
@@ -29,21 +32,24 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title="Lemoncello",
     description="Self-hosted score library and playback server",
-    version="0.1.0",
+    version=__version__,
     lifespan=lifespan,
 )
 
 app.include_router(auth.router)
 app.include_router(libraries.router)
 app.include_router(scores.router)
+app.include_router(audio_tracks.router)
 app.include_router(soundfonts.router)
 
 
 @app.get("/")
 def root() -> dict[str, str]:
-    return {"name": "Lemoncello", "version": "0.1.0", "docs": "/docs"}
+    return {"name": "Lemoncello", "version": __version__, "docs": "/docs"}
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+def health() -> JSONResponse:
+    """Version + dependency status. 200 when ok, 503 when degraded (database/redis down)."""
+    payload, status_code = health_report()
+    return JSONResponse(payload, status_code=status_code)

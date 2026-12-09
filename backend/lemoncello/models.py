@@ -247,6 +247,11 @@ class AudioTrack(Base):
         Enum(AudioFormat, name="audio_format"), nullable=False
     )
     storage_path: Mapped[str] = mapped_column(Text, nullable=False)
+    # MIDI tracks are rendered to MP3 by the worker (MuseScore headless subprocess):
+    # alphaTab cannot import raw MIDI files, so playback goes through the <audio>
+    # element like MP3/OGG. NULL while the conversion is pending/failed.
+    converted_storage_path: Mapped[str | None] = mapped_column(Text, nullable=True)
+    conversion_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     midi_channel_map: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 

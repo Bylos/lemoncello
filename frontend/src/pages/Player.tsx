@@ -353,6 +353,10 @@ export default function Player() {
     persist();
   };
 
+  // Back link: to the score's library when known, to the root otherwise.
+  const backTo = player ? `/libraries/${player.library_id}` : "/";
+  const backLabel = player ? `← ${player.library_name}` : "← Libraries";
+
   if (isLoading) return <main className="page"><p className="center">Loading…</p></main>;
   if (error || !player) {
     return (
@@ -360,7 +364,7 @@ export default function Player() {
         <p className="error">
           {error instanceof ApiError ? error.message : "Cannot load this score"}
         </p>
-        <p><Link to="/">← Libraries</Link></p>
+        <p><Link to={backTo}>{backLabel}</Link></p>
       </main>
     );
   }
@@ -368,7 +372,7 @@ export default function Player() {
     // Routing by type: a PDF/audio/MIDI score must never open the notation player.
     const reason =
       player.source_format === "pdf"
-        ? "PDF scores are played in the PDF player (milestone M4, not available yet)."
+        ? "PDF scores are played in the PDF player."
         : player.status === "pending" || player.status === "processing"
           ? "This score is still being converted — it becomes playable once ready."
           : player.status === "failed"
@@ -376,11 +380,14 @@ export default function Player() {
             : "Only converted notation scores (.mscz/.gp/.gpx/.gp5 → .mxl) open in the notation player.";
     return (
       <main className="page">
-        <p>
-          <Link to="/">← Libraries</Link>
-        </p>
-        <h2>{player.title}</h2>
+        <div className="page-title">
+          <h2>{player.title}</h2>
+          <Link to={backTo} className="muted small">{backLabel}</Link>
+        </div>
         <p className="muted">{reason}</p>
+        {player.source_format === "pdf" && (
+          <p><Link to={`/scores/${player.score_id}/pdf`}>Open in the PDF player →</Link></p>
+        )}
       </main>
     );
   }
@@ -388,9 +395,9 @@ export default function Player() {
   return (
     <main className="page player-page" ref={pageRef}>
       <div className="page-head">
-        <div>
-          <Link to="/" className="muted small">← Libraries</Link>
+        <div className="page-title">
           <h2>{player.title}</h2>
+          <Link to={backTo} className="muted small">{backLabel}</Link>
         </div>
       </div>
       {loadError && <p className="error">{loadError}</p>}

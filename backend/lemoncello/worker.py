@@ -31,6 +31,18 @@ def convert_score_task(score_id: str) -> None:
     convert_score(uuid.UUID(score_id))
 
 
+@celery_app.task(name="lemoncello.convert_audio_track")
+def convert_audio_track_task(track_id: str) -> None:
+    from lemoncello.conversion import convert_audio_track
+
+    convert_audio_track(uuid.UUID(track_id))
+
+
 def enqueue_conversion(score_id: uuid.UUID) -> None:
     """Queue the conversion of a score on the Celery broker."""
     convert_score_task.delay(str(score_id))
+
+
+def enqueue_audio_conversion(track_id: uuid.UUID) -> None:
+    """Queue the MIDI -> MP3 rendering of an audio track on the Celery broker."""
+    convert_audio_track_task.delay(str(track_id))

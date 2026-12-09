@@ -17,7 +17,7 @@ from lemoncello.deps import (
     get_membership,
     require_library_access,
 )
-from lemoncello.images import save_image_bytes, sniff_image_mime
+from lemoncello.images import COVER_HEIGHT, save_image_bytes, sniff_image_mime
 from lemoncello.models import Library, LibraryMembership, LibraryRole, Score, User
 from lemoncello.schemas import (
     LibraryCreate,
@@ -171,7 +171,7 @@ async def set_cover(
     mime = sniff_image_mime(data)
     lib_dir = storage.library_dir(library.id)
     lib_dir.mkdir(parents=True, exist_ok=True)
-    dest = save_image_bytes(data, mime, lib_dir / "cover", label="Cover")
+    dest = save_image_bytes(data, mime, lib_dir / "cover", label="Cover", height=COVER_HEIGHT)
     # Replace any previous cover (old extension may differ).
     for old in lib_dir.glob("cover.*"):
         if old != dest:

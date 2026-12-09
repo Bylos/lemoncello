@@ -21,6 +21,7 @@ from sqlalchemy import select
 from lemoncello import storage
 from lemoncello.config import settings
 from lemoncello.db import SessionLocal
+from lemoncello.images import THUMBNAIL_HEIGHT, resize_to_height
 from lemoncello.models import (
     DerivedFile,
     DerivedKind,
@@ -114,7 +115,6 @@ def _extract_metadata(mxl: Path) -> dict:
     return {
         "title": title,
         "composer": composer,
-        "duration_seconds": _duration_seconds(root),
     }
 
 
@@ -122,33 +122,6 @@ def _to_float(text: str | None) -> float | None:
     with contextlib.suppress(ValueError):
         return float((text or "").strip())
     return None
-
-
-def _duration_seconds(root: ET.Element) -> int | None:
-    """Approximate duration of the first part: sum(note durations)/divisions * 60/bpm."""
-    part = next((c for c in root if _local(c.tag) == "part"), None)
-    if part is None:
-        return None
-    divisions = None
-    tempo = 120.0
-    total = 0.0
-    for el in part.iter():
-        name = _local(el.tag)
-        if name == "divisions" and divisions is None:
-            divisions = _to_float(el.text)
-        elif name == "sound" and el.get("tempo"):
-            tempo = _to_float(el.get("tempo")) or tempo
-        elif name == "note":
-            # Chord notes repeat the duration of the previous note: skip them.
-            if any(_local(c.tag) == "chord" for c in el):
-                continue
-            dur = next((c for c in el if _local(c.tag) == "duration"), None)
-            value = _to_float(dur.text) if dur is not None else None
-            if value is not None:
-                total += value
-    if not divisions or divisions <= 0 or total <= 0:
-        return None
-    return round(total / divisions * 60.0 / tempo)
 
 
 def _run_mscore(src: Path, out: Path) -> None:
@@ -205,6 +178,9 @@ def _render_thumbnail(pdf: Path, out: Path) -> None:
         tail = (proc.stderr or "").strip().splitlines()
         detail = f": {tail[-1]}" if tail else ""
         raise ConversionError(f"thumbnail rendering failed{detail}")
+    # The thumbnail is displayed at a fixed height in the UI: downscale the rendered
+    # first page to that height (derived file — regenerable, safe to normalize).
+    out.write_bytes(resize_to_height(out.read_bytes(), "image/png", THUMBNAIL_HEIGHT))
 
 
 def _replace_derived(
@@ -309,8 +285,6 @@ def _run_conversion(db, score: Score, source: SourceFile) -> None:
         score.title = meta["title"]
     if meta["composer"] and "composer" not in user_fields:
         score.composer = meta["composer"]
-    if meta["duration_seconds"] is not None:
-        score.duration_seconds = meta["duration_seconds"]
     extracted = dict(score.metadata_json.get("extracted") or {})
     extracted.update({k: v for k, v in meta.items() if v is not None})
     metadata = dict(score.metadata_json)
@@ -353,5 +327,36 @@ def convert_score(score_id: uuid.UUID) -> None:
             score.metadata_json = metadata
             db.commit()
             logger.exception("conversion of score %s crashed", score_id)
+    finally:
+        db.close()
+
+
+def convert_audio_track(track_id: uuid.UUID) -> None:
+    """Render a MIDI audio track to MP3 with MuseScore headless (subprocess, GPL
+    containment). alphaTab cannot import raw MIDI files, so MIDI tracks are played
+    through the native <audio> element once converted. Runs in the Celery worker."""
+    from lemoncello.models import AudioFormat, AudioTrack
+
+    db = SessionLocal()
+    try:
+        track = db.get(AudioTrack, track_id)
+        if track is None or track.format != AudioFormat.midi:
+            return
+        src = Path(track.storage_path)
+        if not src.is_file():
+            logger.error("convert_audio_track: file missing on disk: %s", src)
+            return
+        out = src.with_suffix(".mp3")
+        try:
+            _run_mscore(src, out)
+        except ConversionError as e:
+            logger.warning("MIDI->MP3 conversion of track %s failed: %s", track_id, e)
+            track.conversion_error = str(e)
+            track.converted_storage_path = None
+            db.commit()
+            return
+        track.converted_storage_path = str(out)
+        track.conversion_error = None
+        db.commit()
     finally:
         db.close()

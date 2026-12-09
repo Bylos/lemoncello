@@ -1,0 +1,54 @@
+name: Release
+
+# SemVer tag -> GitHub Release with the wheel + sdist (from M4 on, every tag produces
+# all artifacts of the active publication channels; the Docker image joins from V2).
+# See docs/dev/release.md for the procedure.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write # create the GitHub Release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: "3.12"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Install dependencies
+        run: uv sync
+      - name: Check the tag matches the package version
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(uv run python -c 'import lemoncello; print(lemoncello.__version__)')"
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match the package version $PKG_VERSION." >&2
+            echo "Bump [project].version in pyproject.toml (single source of truth)," >&2
+            echo "move the CHANGELOG [Unreleased] section to [$PKG_VERSION], then re-tag." >&2
+            exit 1
+          fi
+          echo "tag=$TAG_VERSION package=$PKG_VERSION"
+      - name: Build wheel + sdist
+        run: uv build
+      - name: Smoke-test the wheel outside the repository tree
+        run: |
+          python3 -m venv /tmp/lemoncello-release-venv
+          /tmp/lemoncello-release-venv/bin/pip install --quiet dist/lemoncello-*.whl
+          /tmp/lemoncello-release-venv/bin/python - <<'PY'
+          import lemoncello
+          from lemoncello.api import app
+          assert app.version == lemoncello.__version__, (app.version, lemoncello.__version__)
+          print("wheel OK, version", lemoncello.__version__)
+          PY
+      - name: Create the GitHub Release with the artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.whl dist/*.tar.gz \
+            --title "$GITHUB_REF_NAME" \
+            --notes "Self-hosted score library and playback server. See CHANGELOG.md for the changes in this release. Install the wheel in a dedicated venv (uv/pipx); see docs/dev/release.md."

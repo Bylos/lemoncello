@@ -191,7 +191,8 @@ def test_convert_mscz_success(client, admin, library, uploaded_mscz, fake_toolch
     assert score["status"] == "ready"
     assert score["title"] == "Test Sonata"
     assert score["composer"] == "Jane Doe"
-    assert score["duration_seconds"] == 2  # 4 divisions @ 120bpm
+    # duration is not extracted anymore (unreliable estimate, not displayed)
+    assert score["duration_seconds"] is None
     assert "error" not in score["metadata"]
     assert score["metadata"]["extracted"]["title"] == "Test Sonata"
 

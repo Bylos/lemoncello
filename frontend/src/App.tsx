@@ -1,10 +1,11 @@
 import type { ReactElement } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Link, Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth";
 import Login from "./pages/Login";
 import Libraries from "./pages/Libraries";
 import LibraryDetail from "./pages/LibraryDetail";
 import Player from "./pages/Player";
+import PdfPlayer from "./pages/PdfPlayer";
 
 function RequireAuth({ children }: { children: ReactElement }) {
   const { user, loading } = useAuth();
@@ -19,10 +20,10 @@ export default function App() {
     <div className="app">
       {user && (
         <header className="topbar">
-          <span className="brand">
+          <Link to="/" className="brand" title="Lemoncello — home">
             <img className="brand-logo" src="/logo.svg" alt="" />
             Lemoncello
-          </span>
+          </Link>
           <span className="spacer" />
           <span className="user">{user.display_name}</span>
           <button className="ghost" onClick={logout}>
@@ -53,6 +54,14 @@ export default function App() {
           element={
             <RequireAuth>
               <Player />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/scores/:id/pdf"
+          element={
+            <RequireAuth>
+              <PdfPlayer />
             </RequireAuth>
           }
         />

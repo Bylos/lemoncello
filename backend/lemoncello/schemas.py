@@ -118,6 +118,31 @@ class AudioTrackOut(BaseModel):
     label: str
     format: AudioFormat
     is_default: bool
+    midi_channel_map: dict | None = None
+    # False while a MIDI track is still being rendered to MP3 by the worker.
+    ready: bool = True
+    # Readable error when the MIDI -> MP3 rendering failed (corrupt file, no MuseScore…).
+    error: str | None = None
+
+    @classmethod
+    def from_track(cls, t) -> "AudioTrackOut":
+        return cls(
+            id=t.id,
+            label=t.label,
+            format=t.format,
+            is_default=t.is_default,
+            midi_channel_map=t.midi_channel_map,
+            ready=t.format != AudioFormat.midi or t.converted_storage_path is not None,
+            error=t.conversion_error,
+        )
+
+
+class AudioTrackUpdate(BaseModel):
+    """PATCH body for an audio track (manager+)."""
+
+    label: str | None = Field(default=None, min_length=1, max_length=200)
+    is_default: bool | None = None
+    midi_channel_map: dict | None = None
 
 
 class ScoreUpdate(BaseModel):
@@ -151,6 +176,7 @@ class ScoreOut(BaseModel):
     updated_at: datetime
     source_files: list[SourceFileOut] = []
     derived_files: list[DerivedFileOut] = []
+    audio_tracks: list[AudioTrackOut] = []
 
 
 class RescanOut(BaseModel):
@@ -188,6 +214,24 @@ class ScorePlayerOut(BaseModel):
     playable: bool
     musicxml_file_id: uuid.UUID | None
     duration_seconds: int | None
+    library_id: uuid.UUID
+    library_name: str
+
+
+class ScorePdfOut(BaseModel):
+    """Routing info for the PDF player page (M4): the PDF file to display (the source
+    PDF when present, otherwise the derived PDF export) plus the associated audio
+    tracks. A notation score without a PDF export has ``has_pdf`` False."""
+
+    score_id: uuid.UUID
+    title: str
+    status: ScoreStatus
+    source_format: SourceFormat | None
+    has_pdf: bool
+    pdf_file_id: uuid.UUID | None
+    audio_tracks: list[AudioTrackOut] = []
+    library_id: uuid.UUID
+    library_name: str
 
 
 class SoundfontOut(BaseModel):

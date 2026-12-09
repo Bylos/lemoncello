@@ -4,12 +4,29 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError, getToken } from "../api";
 import type { Library, PaginatedScores, Score } from "../types";
 
-const SORTS = ["title", "composer", "created_at", "duration_seconds", "status"] as const;
+const SORTS = ["title", "composer", "created_at", "status"] as const;
+
+/** Only pending/processing get a badge: no badge means ready (failed shows its error). */
+function StatusBadge({ status }: { status: string }) {
+  if (status !== "pending" && status !== "processing") return null;
+  return <span className={`badge badge-${status}`}>{status}</span>;
+}
 type Sort = (typeof SORTS)[number];
 
 /** Only ready scores with a derived .mxl open in the notation player (M3). */
 function isPlayable(s: Score): boolean {
   return s.status === "ready" && s.derived_files.some((f) => f.kind === "musicxml");
+}
+
+/** Routing by type (M3/M4): a PDF source opens the PDF player; a converted notation
+ * score opens the notation player; a score with only a derived PDF export (e.g. a
+ * still-pending .mscz cannot happen — pending has no export yet) also uses the PDF. */
+function playerRoute(s: Score): string | null {
+  const src = s.source_files[0]?.format;
+  if (src === "pdf") return `/scores/${s.id}/pdf`;
+  if (isPlayable(s)) return `/scores/${s.id}/play`;
+  if (s.derived_files.some((f) => f.kind === "pdf_export")) return `/scores/${s.id}/pdf`;
+  return null;
 }
 
 /** Thumbnail fetched with the Bearer token (an <img src> cannot send it → 401).
@@ -215,10 +232,12 @@ function UploadDialog({ libraryId, onClose }: { libraryId: string; onClose: () =
 function EditScoreDialog({
   score,
   libraryId,
+  canManage,
   onClose,
 }: {
   score: Score;
   libraryId: string;
+  canManage: boolean;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -265,6 +284,7 @@ function EditScoreDialog({
           />
         </label>
         {thumbFile && <p className="small muted">New thumbnail: {thumbFile.name}</p>}
+        {canManage && <AudioTracksEditor score={score} libraryId={libraryId} />}
         <div className="modal-actions">
           <button onClick={save} disabled={saving}>
             {saving ? "Saving…" : "Save"}
@@ -334,6 +354,10 @@ export default function LibraryDetail() {
 
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [editing, setEditing] = useState<Score | null>(null);
+  // Fresh score from the scores query: the edit dialog must see audio-track
+  // uploads/deletes immediately (invalidation refetches `scores`), not only after
+  // closing and reopening the dialog.
+  const editingScore = scores?.items.find((s) => s.id === editing?.id) ?? editing;
 
   const deleteScore = useMutation({
     mutationFn: (scoreId: string) => api(`/scores/${scoreId}`, { method: "DELETE" }),
@@ -354,10 +378,12 @@ export default function LibraryDetail() {
     <main className="page">
       <div className="page-head">
         <div>
-          <Link to="/" className="muted small">
-            ← Libraries
-          </Link>
-          <h2>{library?.name ?? "…"}</h2>
+          <div className="page-title">
+            <h2>{library?.name ?? "…"}</h2>
+            <Link to="/" className="muted small">
+              ← Libraries
+            </Link>
+          </div>
           <p className="muted">{library?.description}</p>
         </div>
         {canUpload && (
@@ -414,8 +440,8 @@ export default function LibraryDetail() {
           {(scores?.items ?? []).map((s) => (
             <div
               key={s.id}
-              className={isPlayable(s) ? "card score-card card-link" : "card score-card"}
-              onClick={isPlayable(s) ? () => navigate(`/scores/${s.id}/play`) : undefined}
+              className={playerRoute(s) ? "card score-card card-link" : "card score-card"}
+              onClick={playerRoute(s) ? () => navigate(playerRoute(s)!) : undefined}
             >
               <ScoreThumb scoreId={s.id} thumbId={s.thumbnail_file_id} />
               <div className="card-title-row">
@@ -458,8 +484,10 @@ export default function LibraryDetail() {
                 )}
               </div>
               <p className="muted small">
-                {s.composer ?? "—"} · <span className={`badge badge-${s.status}`}>{s.status}</span>
-                {s.duration_seconds ? ` · ${Math.round(s.duration_seconds)}s` : ""}
+                {s.composer ?? "—"}
+                {(s.status === "pending" || s.status === "processing") && (
+                  <> · <StatusBadge status={s.status} /></>
+                )}
               </p>
               {s.status === "failed" && typeof s.metadata.error === "string" && (
                 <p className="error small">{s.metadata.error}</p>
@@ -490,7 +518,6 @@ export default function LibraryDetail() {
               <th>Title</th>
               <th>Composer</th>
               <th>Status</th>
-              <th>Duration</th>
               <th>File</th>
             </tr>
           </thead>
@@ -498,8 +525,8 @@ export default function LibraryDetail() {
             {(scores?.items ?? []).map((s) => (
               <tr key={s.id}>
                 <td>
-                  {isPlayable(s) ? (
-                    <Link className="title-link" to={`/scores/${s.id}/play`}>
+                  {playerRoute(s) ? (
+                    <Link className="title-link" to={playerRoute(s)!}>
                       {s.title}
                     </Link>
                   ) : (
@@ -508,14 +535,13 @@ export default function LibraryDetail() {
                 </td>
                 <td>{s.composer ?? "—"}</td>
                 <td>
-                  <span className={`badge badge-${s.status}`}>{s.status}</span>
+                  <StatusBadge status={s.status} />
                   {canManage && (s.status === "failed" || s.status === "processing") && (
                     <button className="ghost" onClick={() => retry.mutate(s.id)}>
                       Retry
                     </button>
                   )}
                 </td>
-                <td>{s.duration_seconds ? `${Math.round(s.duration_seconds)}s` : "—"}</td>
                 <td className="small">{s.source_files[0]?.filename_original ?? "—"}</td>
               </tr>
             ))}
@@ -525,7 +551,12 @@ export default function LibraryDetail() {
       {total === 0 && <p className="muted">No score matches.</p>}
       {menuFor && <div className="menu-backdrop" onClick={() => setMenuFor(null)} />}
       {editing && id && (
-        <EditScoreDialog score={editing} libraryId={id} onClose={() => setEditing(null)} />
+        <EditScoreDialog
+          score={editingScore ?? editing}
+          libraryId={id}
+          canManage={canManage}
+          onClose={() => setEditing(null)}
+        />
       )}
       {uploadOpen && id && <UploadDialog libraryId={id} onClose={() => setUploadOpen(false)} />}
       <div className="pager">
@@ -540,5 +571,125 @@ export default function LibraryDetail() {
         </button>
       </div>
     </main>
+  );
+}
+
+/** Manager+ editor for the audio tracks attached to a score (M4 PDF player):
+ * upload MP3/OGG/MIDI, set the default track, delete. */
+function AudioTracksEditor({ score, libraryId }: { score: Score; libraryId: string }) {
+  const queryClient = useQueryClient();
+  const [file, setFile] = useState<File | null>(null);
+  const [label, setLabel] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ["scores", libraryId] });
+    queryClient.invalidateQueries({ queryKey: ["library", libraryId] });
+    // The PDF player reads its own query key: refresh it too so a newly attached
+    // audio track appears without a manual page reload.
+    queryClient.invalidateQueries({ queryKey: ["pdf-player", score.id] });
+  };
+
+  const upload = async () => {
+    if (!file) return;
+    setSaving(true);
+    setErr(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      if (label) fd.append("label", label);
+      await api(`/scores/${score.id}/audio-tracks`, { method: "POST", body: fd });
+      setFile(null);
+      setLabel("");
+      refresh();
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : "Upload failed");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const setDefault = async (trackId: string) => {
+    try {
+      await api(`/scores/${score.id}/audio-tracks/${trackId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ is_default: true }),
+      });
+      refresh();
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : "Failed");
+    }
+  };
+
+  const remove = async (trackId: string) => {
+    try {
+      await api(`/scores/${score.id}/audio-tracks/${trackId}`, { method: "DELETE" });
+      refresh();
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : "Failed");
+    }
+  };
+
+  const retryConversion = async (trackId: string) => {
+    try {
+      await api(`/scores/${score.id}/audio-tracks/${trackId}/retry`, { method: "POST" });
+      refresh();
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : "Retry failed");
+    }
+  };
+
+  return (
+    <div className="audio-tracks-editor">
+      <h4>Audio tracks</h4>
+      {err && <p className="error small">{err}</p>}
+      {score.audio_tracks.length === 0 && (
+        <p className="muted small">No audio track attached to this score.</p>
+      )}
+      {score.audio_tracks.map((t) => (
+        <div key={t.id} className="audio-track-row">
+          <span className="small">
+            {t.label} <span className="muted">({t.format})</span>
+            {t.is_default && <span className="chip">default</span>}
+          </span>
+          <span>
+            {t.format === "midi" && !t.ready && (
+              <button className="ghost small" onClick={() => retryConversion(t.id)}>
+                Retry conversion
+              </button>
+            )}
+            {!t.is_default && (
+              <button className="ghost small" onClick={() => setDefault(t.id)}>
+                Set default
+              </button>
+            )}
+            <button className="ghost small danger" onClick={() => remove(t.id)}>
+              Delete
+            </button>
+          </span>
+        </div>
+      ))}
+      <label className="small">
+        Add MP3 / OGG / MIDI
+        <input
+          type="file"
+          accept="audio/mpeg,audio/ogg,.mp3,.ogg,.mid,.midi"
+          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+        />
+      </label>
+      {file && (
+        <>
+          <input
+            placeholder="Label (optional)"
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+          />
+          <button onClick={upload} disabled={saving}>
+            {saving ? "Uploading…" : "Add track"}
+          </button>
+        </>
+      )}
+    </div>
   );
 }
