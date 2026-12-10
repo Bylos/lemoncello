@@ -121,13 +121,13 @@ resolve_wheel() {
   if [ "$VERSION" = latest ]; then
     tag="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" \
       | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')" \
-      || die "could not resolve the latest release of ${REPO}"
+      || die "no published release found on github.com/${REPO} (releases/latest) — either push a v* tag (see docs/dev/release.md) or build the wheel locally ('uv build' on a dev machine) and pass --wheel /path/to/lemoncello-*.whl"
   else
     tag="$VERSION"; case "$tag" in v*) ;; *) tag="v$tag";; esac
   fi
   asset="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/tags/${tag}" \
     | python3 -c 'import json,sys; print(next(a["browser_download_url"] for a in json.load(sys.stdin)["assets"] if a["name"].endswith(".whl")))')" \
-    || die "no wheel asset found on release ${tag} of ${REPO}"
+    || die "no wheel asset found on release ${tag} of ${REPO} — pass --wheel /path/to/lemoncello-*.whl to install a locally built wheel"
   local dest="/tmp/lemoncello-${tag}.whl"
   step "download wheel from release $tag"
   curl -fL --retry 3 -o "$dest" "$asset" || die "wheel download failed: $asset"
