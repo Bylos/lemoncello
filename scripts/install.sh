@@ -157,6 +157,15 @@ install_venv() {
   else
     step "Python venv at $VENV"; ok
   fi
+  # Guard: the app requires Python >= 3.12 (pyproject requires-python). Refuse the
+  # install with an actionable message rather than failing later at wheel install.
+  local pyver
+  pyver="$("$VENV/bin/python" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')" \
+    || die "cannot execute $VENV/bin/python — recreate the venv: rm -rf $VENV and re-run"
+  if [ "$(printf '%s\n' 3.12 "$pyver" | sort -V | head -1)" != "3.12" ]; then
+    die "Python $pyver in $VENV is below the required 3.12 — recreate the venv with a 3.12+ interpreter: rm -rf $VENV && $UV_BIN venv --python 3.12 $VENV"
+  fi
+  step "Python $pyver in $VENV"; ok
   step "install the lemoncello wheel"
   "$UV_BIN" pip install --python "$VENV/bin/python" --upgrade "$wheel" \
     || die "wheel install failed (requires Python >=3.12): $wheel"
