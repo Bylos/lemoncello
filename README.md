@@ -49,7 +49,7 @@ wheel + sdist)
 - [X] M5 (OIDC single sign-on via an external IdP: Authorization Code + PKCE,
 auto-provisioning and account linking, `ALLOW_LOCAL_REGISTRATION` gate, first local
 account as bootstrap admin)
-- [ ] M6 (manual install channel: `install.sh` + systemd + ops CLI + `doctor`)
+- [X] M6 (manual install channel: `install.sh` + systemd + ops CLI + `doctor`)
 - [ ] M7 (admin page, permission levels)
 - [ ] M8 (download with format choice, automatic PDF page turning)
 - [ ] M9 (Proxmox community script and Docker publication channels)
@@ -69,7 +69,7 @@ Future releases (> v1.0) will include Docker installation.
 Three publication channels are planned, developed in this order:
 
 - **Manual installation** (`install.sh` + systemd units on a clean Debian 12+ /
-  Ubuntu 24.04+): future documentation `docs/install-manual.md`.
+  Ubuntu 24.04+): see [docs/install-manual.md](docs/install-manual.md).
 - **Proxmox community script** (one command creates the LXC and installs unattended,
   via the community-scripts catalog or an in-repo script):
   future documentation in `docs/install-lxc.md`

@@ -1,9 +1,22 @@
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def _env_files() -> list[str]:
+    """Configuration source: ./.env in development; /etc/lemoncello.env in production
+    (the systemd units inject it via EnvironmentFile=, which still wins over the file:
+    real environment variables always take precedence over dotenv values)."""
+    if Path(".env").exists():
+        return [".env"]
+    if Path("/etc/lemoncello.env").exists():
+        return ["/etc/lemoncello.env"]
+    return [".env"]
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=_env_files(),
         env_file_encoding="utf-8",
         extra="ignore",
     )

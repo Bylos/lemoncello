@@ -29,12 +29,23 @@ dependencies = [
 [project.optional-dependencies]
 dev = []
 
+[project.scripts]
+# Operations CLI (M6): all operational logic lives in the package, never in shell
+# scripts — `lemoncello serve | worker | migrate | init-db | rescan | doctor`.
+lemoncello = "lemoncello.cli:main"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["backend/lemoncello"]
+
+[tool.hatch.build.targets.wheel.force-include]
+# Ship the Alembic migrations inside the wheel so `lemoncello migrate` works from a
+# wheel install outside the repository tree (the CLI falls back to the repo-root
+# migrations/ when running from a source checkout).
+"migrations" = "lemoncello/migrations"
 
 [dependency-groups]
 dev = [

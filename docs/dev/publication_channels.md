@@ -83,12 +83,13 @@ The alpha channel; the foundation itself.
 
 ### Deliverables
 
-- [ ] `scripts/install.sh` + systemd units.
-- [ ] `docs/install-manual.md`: prerequisites (a clean Debian 12+/Ubuntu 24.04+),
+- [x] `scripts/install.sh` + systemd units (`scripts/lemoncello-{api,worker}.service`)
+  + ops CLI (`lemoncello serve|worker|migrate|init-db|rescan|doctor`) — M6.
+- [x] `docs/install-manual.md`: prerequisites (a clean Debian 12+/Ubuntu 24.04+),
   one command, OIDC/`BASE_URL` configuration, edge requirements (100 MB upload
   limit, HTTPS for OIDC).
 - [ ] Procedure tested on a throwaway LXC (Debian 12 and Ubuntu 24.04), recorded in
-  the report (§3.6).
+  the report (§3.6) — see `docs/dev/m6-verification.md` step 4.
 
 ## 5. Channel 2 — Proxmox community script — milestone M9
 

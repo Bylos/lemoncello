@@ -23,6 +23,16 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ### Added
 
+- M6 deployment foundation + channel 1 (manual install):
+  - operations CLI as a `[project.scripts]` entry point — `lemoncello serve | worker | migrate | init-db | rescan | doctor` (`backend/lemoncello/cli.py`); all operational logic lives in the package, never in shell scripts; the wheel ships the Alembic migrations (`hatch force-include`) so `lemoncello migrate` works outside the repository tree (repo-root fallback in a source checkout)
+  - `lemoncello doctor` (`backend/lemoncello/doctor.py`): one `[ok]`/`[warn]`/`[fail]` line per prerequisite with an actionable hint — JWT secret, database, migrations head, Redis, `DATA_DIR` writability, MuseScore binary + probed version (`generator_version`), `xvfb-run`, `pdftoppm`, Leland/Bravura fonts, soundfonts; exit 1 on any failure
+  - `lemoncello rescan [--library <id>]` shares `lemoncello/rescan.py` with the API endpoint `POST /libraries/{id}/rescan` (derived files deleted + re-queued, custom thumbnails preserved)
+  - single configuration via `/etc/lemoncello.env`: systemd `EnvironmentFile=` in production, `config.py` falls back to `/etc/lemoncello.env` when no `./.env` exists (dev unchanged)
+  - `scripts/install.sh`: non-interactive, idempotent, flag-driven (`--env-file`, `--data-dir`, `--version`, `--wheel`, `--base-url`, `--upgrade`); installs system packages (PostgreSQL, Redis, xvfb, fonts, poppler, libmagic, ALSA/FUSE), MuseScore Studio 4 via the official AppImage at a pinned version, the `lemoncello` service user, the dedicated venv `/opt/lemoncello/venv` + wheel from the GitHub Release, `/etc/lemoncello.env` (created once with a generated `JWT_SECRET`), `/data`, DB role/database, systemd units; ends on a green `/health`; `--upgrade` = pg_dump backup → wheel → migrate → restart
+  - `scripts/lemoncello-api.service` / `scripts/lemoncello-worker.service` (`User=lemoncello`, `EnvironmentFile=/etc/lemoncello.env`, `Restart=always`, CLI `serve`/`worker`)
+  - `docs/install-manual.md` (user-facing manual install doc), `docs/dev/m6-verification.md`
+  - 25 new pytest tests in `backend/tests/test_cli.py` (parser, migrate wiring, doctor checks + exit codes, shared rescan, CLI rescan, API rescan regression)
+  - CI: `lemoncello --help` smoke step; release workflow: wheel smoke test now also checks the CLI binary and the packaged migrations
 - M5 OIDC compatibility:
   - OIDC client (`lemoncello/oidc.py`, authlib): discovery, Authorization Code + PKCE (S256), token exchange, ID-token validation against the provider JWKS (signature + `iss`/`aud`/`exp`/`nonce` claims); SSO enabled when `OIDC_ISSUER` + `OIDC_CLIENT_ID` + `OIDC_CLIENT_SECRET` are set, `OIDC_REDIRECT_URI` defaults to `{BASE_URL}/auth/oidc/callback`; no IdP embedded, config env-only
   - flow state (state + nonce + PKCE verifier) in a short-lived httponly cookie signed with `JWT_SECRET` — no session store

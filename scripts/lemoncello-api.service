@@ -1,0 +1,18 @@
+[Unit]
+Description=Lemoncello API (FastAPI, plain HTTP on a local port)
+Documentation=https://github.com/Bylos/lemoncello
+After=network.target postgresql.service redis-server.service
+Wants=postgresql.service redis-server.service
+
+[Service]
+Type=simple
+User=lemoncello
+Group=lemoncello
+WorkingDirectory=/opt/lemoncello
+EnvironmentFile=/etc/lemoncello.env
+ExecStart=/opt/lemoncello/venv/bin/lemoncello serve --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

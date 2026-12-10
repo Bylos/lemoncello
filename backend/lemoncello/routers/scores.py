@@ -42,6 +42,7 @@ from lemoncello.models import (
     SourceFormat,
     User,
 )
+from lemoncello.rescan import has_convertible_source, rescan_scores
 from lemoncello.schemas import (
     AudioTrackOut,
     PaginatedScores,
@@ -519,7 +520,7 @@ def get_score_with_access(
 
 
 def _has_convertible_source(score: Score) -> bool:
-    return any(SourceFormat(f.format) in CONVERTIBLE_FORMATS for f in score.source_files)
+    return has_convertible_source(score)
 
 
 @router.post("/scores/{score_id}/retry", response_model=ScoreOut)
@@ -557,25 +558,8 @@ def rescan_library(
     """
     _user, db, _library = ctx
     scores = db.execute(select(Score).where(Score.library_id == library_id)).scalars().all()
-    enqueued = 0
-    for score in scores:
-        for derived in list(score.derived_files):
-            if derived.kind == DerivedKind.thumbnail and (
-                derived.generator_version or ""
-            ).startswith(CUSTOM_THUMBNAIL_PREFIX):
-                continue
-            Path(derived.storage_path).unlink(missing_ok=True)
-            db.delete(derived)
-        if _has_convertible_source(score):
-            score.status = ScoreStatus.pending
-            enqueued += 1
-        else:
-            score.status = ScoreStatus.ready
-    db.commit()
-    for score in scores:
-        if _has_convertible_source(score):
-            worker.enqueue_conversion(score.id)
-    return RescanOut(scores=len(scores), enqueued=enqueued)
+    total, enqueued = rescan_scores(db, scores)
+    return RescanOut(scores=total, enqueued=enqueued)
 
 
 def _set_custom_thumbnail(db: Session, score: Score, path: Path, label: str) -> None:

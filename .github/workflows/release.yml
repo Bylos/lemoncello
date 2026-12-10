@@ -45,6 +45,18 @@ jobs:
           assert app.version == lemoncello.__version__, (app.version, lemoncello.__version__)
           print("wheel OK, version", lemoncello.__version__)
           PY
+      - name: Smoke-test the operations CLI from the wheel (M6)
+        run: |
+          /tmp/lemoncello-release-venv/bin/lemoncello --help
+          /tmp/lemoncello-release-venv/bin/python - <<'PY'
+          from pathlib import Path
+          import lemoncello
+          from lemoncello.cli import migrations_dir
+          migs = Path(lemoncello.__file__).parent / "migrations" / "versions"
+          assert list(migs.glob("*.py")), "the wheel must ship the Alembic migrations"
+          assert (migrations_dir() / "versions").is_dir()
+          print("wheel ships the CLI + migrations")
+          PY
       - name: Create the GitHub Release with the artifacts
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -135,7 +135,7 @@ flowchart LR
 
 ## M6: Deployment foundation + channel 1 — manual install
 
-Detailed directives in `publication_channels.md` (working reference for this milestone). The Python package never performs system administration; shell scripts contain no application logic.
+Detailed directives in `publication_channels.md` (reference doc). The Python package never performs system administration; shell scripts contain no application logic.
 
 **Scope**
 - Operations CLI as a `[project.scripts]` entry point — `lemoncello serve | migrate | init-db | rescan | doctor` (the app is currently started with raw `uvicorn` / `alembic` / `celery` commands; the CLI wraps them, all operational logic lives in the package).
