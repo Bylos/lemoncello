@@ -11,6 +11,8 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-10
+
 ### Changed
 
 - `docs/dev/roadmap.md`: full renumbering to a flat M0–M10 plan (V2 phase removed) — M8 = download with format choice + one-click PDF download + automatic PDF page turning (`page_syncs`), M9 = publication channels 2 & 3 (Proxmox + Docker), M10 = metadata scraping (IMSLP then MusicBrainz); stale `V2` references in `release.md`, `m4-verification.md` and `publication_channels.md` aligned to the new numbering; README milestone checklist updated (M0–M5 done, M6–M10 pending)
