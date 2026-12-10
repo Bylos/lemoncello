@@ -16,7 +16,7 @@ React UI in a browser, and the release mechanics.
   PostgreSQL (`SELECT 1`) and a Redis (`PING`) check —
   `{"status": "ok"|"degraded", "version": …, "checks": {"database": …, "redis": …}}`,
   HTTP 200 when ok, 503 when degraded. Consumed by `install.sh`, the Proxmox script and
-  the compose healthchecks (M6/V2).
+  the compose healthchecks (M6).
 - **Audio tracks API** (`routers/audio_tracks.py`, M4 PDF player): attach several audio
   tracks to a score (MP3/OGG played by the native `<audio>` element, MIDI played by
   alphaTab for mute/solo):

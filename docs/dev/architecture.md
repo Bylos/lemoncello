@@ -148,7 +148,7 @@ Central entity: a logical score, independent of its files.
 
 A PDF score without an audio track is simply read silently with manual page turning. Several audio tracks per score (e.g. play-along + metronome).
 
-#### `page_syncs` (v2: page → timecode annotation for PDFs)
+#### `page_syncs` (M8): page → timecode annotation for PDFs)
 
 | Field | Type | Notes |
 |---|---|---|
@@ -267,7 +267,7 @@ List/grid/carousel views are layouts over the same paginated query (`GET /scores
 | Display | **PDF.js** (react-pdf) | page by page, zoom, rotation |
 | MP3/OGG audio | native `<audio>` element | |
 | MIDI audio | alphaTab loaded with the MIDI file | gives MIDI per-track mute/solo for free |
-| Page turning | keyboard (Space/arrows), click, tap | manual in v1; automatic via `page_syncs` in v2 |
+| Page turning | keyboard (Space/arrows), click, tap | manual in v1; automatic via `page_syncs` in M8 |
 
 Transport bar and mixer identical in both modes; only the central rendering changes.
 
@@ -330,4 +330,4 @@ The only GPL component (MuseScore) is isolated as a containerized subprocess.
 3. **Notation player**: alphaTab + alphaSynth + mute/solo mixer.
 4. **PDF player**: PDF.js + `<audio>`, manual page turning; MIDI via alphaTab.
 5. **OIDC compatibility**: generic OIDC client (authlib), compatible with any external IdP; no embedded IdP.
-6. **v2**: `page_syncs` and automatic page turning, playlists, favourites, transposition, export.
+6. **M8**: `page_syncs` and automatic page turning, playlists, favourites, transposition, export.

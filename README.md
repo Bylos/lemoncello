@@ -10,65 +10,71 @@
 [![React](https://img.shields.io/badge/React-18-blue.svg)](frontend/package.json)
 [![Docker](https://img.shields.io/badge/Docker-not%20used-blue.svg)](docs/dev/architecture.md)
 
-> [!WARNING]
-> Issues are not enabled on this repository and pull requests will not be processed. Forks are welcome, though: anyone is encouraged to fork the project, take ownership of it, and contribute improvements to it, in compliance with the terms of the license.
+> [!NOTE]
+> Issues and pull request are not enabled at that time. Forks are welcome, though: anyone is encouraged to fork the project, take ownership of it, and contribute improvements to it, in compliance with the terms of the license.
 
 ## Description
 
-Lemoncello is a self-hosted score library and playback server: upload your sheet music once,
+Lemoncello is a self-hosted score library, reader and playback server: upload your sheet music once,
 browse it from any browser, and play it back with synchronized audio.
 
 ## Features
 
 - Shared libraries with per-user roles (guest / manager / owner), media-server style
-- Score formats: MuseScore (`.mscz`), Guitar Pro (`.gp` / `.gpx` / `.gp5`), PDF, MIDI, plus MP3/OGG audio tracks
+- Score formats: MuseScore (`.mscz`), Guitar Pro (`.gp` / `.gpx` / `.gp5`), PDF
+- Audio tracks: MIDI, MP3/OGG audio tracks
 - Automatic conversion of notation files to an internal compressed MusicXML (`.mxl`) via MuseScore 4 headless, run as an isolated subprocess (GPL containment); derived files (MusicXML, PDF export, thumbnail) are a regenerable cache of the originals
 - Notation player: alphaTab rendering with alphaSynth audio synthesized in the browser (per-track mute/solo/volume, playback cursor)
 - PDF player: PDF.js with manual page turning and optional associated audio tracks
-- Authentication: local accounts (argon2id) plus optional SSO through any external OIDC provider (no embedded IdP)
-- Deployment: native LXC container, no Docker in v1; plain HTTP on a local port behind your own reverse proxy
+- Authentication: local accounts (argon2id) plus optional SSO through any external OIDC provider
+- Deployment: manual install, Proxmox community script, Docker; plain HTTP on a local port behind your own reverse proxy
 
 **Stack**: FastAPI + PostgreSQL 16 + Celery/Redis backend, React 18 + TypeScript + Vite frontend.
 
-**Status**: early development. M0 (project foundation), M1 (application core: local auth,
-libraries with roles, score upload and listing), M2 (conversion pipeline: Celery worker,
-MuseScore 4 headless conversion to `.mxl` + PDF export + thumbnail, metadata extraction,
-retry/rescan, custom thumbnails), M3 (notation player: alphaTab + alphaSynth with a
-soundfont served by the API, transport bar, per-track mixer, per-user playback settings),
-M4 (PDF player: PDF.js + manual page turning + audio tracks, and release mechanics:
-single version source, `/health` with DB/Redis status, tag → GitHub Release with
-wheel + sdist) and M5 (OIDC single sign-on via an external IdP: Authorization Code + PKCE,
-auto-provisioning and account linking, `ALLOW_LOCAL_REGISTRATION` gate, first local
-account as bootstrap admin) are complete and the CI is green. M6 (manual install channel:
-`install.sh` + systemd + ops CLI + `doctor`) is next.
+**Status**: early development.
 See [docs/dev/roadmap.md](docs/dev/roadmap.md) for the milestone plan.
+
+---
+
+- [X] M0 (project foundation)
+- [X] M1 (application core: local auth libraries with roles, score upload and listing)
+- [X] M2 (conversion pipeline: Celery worker,
+MuseScore 4 headless conversion to `.mxl` + PDF export + thumbnail, metadata extraction,
+retry/rescan, custom thumbnails)
+- [X] M3 (notation player: alphaTab + alphaSynth with a
+soundfont served by the API, transport bar, per-track mixer, per-user playback settings)
+- [X] M4 (PDF player: PDF.js + manual page turning + audio tracks, and release mechanics:
+single version source, `/health` with DB/Redis status, tag → GitHub Release with
+wheel + sdist)
+- [X] M5 (OIDC single sign-on via an external IdP: Authorization Code + PKCE,
+auto-provisioning and account linking, `ALLOW_LOCAL_REGISTRATION` gate, first local
+account as bootstrap admin)
+- [ ] M6 (manual install channel: `install.sh` + systemd + ops CLI + `doctor`)
+- [ ] M7 (admin page, permission levels)
+- [ ] M8 (download with format choice, automatic PDF page turning)
+- [ ] M9 (Proxmox community script and Docker publication channels)
+- [ ] M10 (metadata scrapping)
 
 ## Installation
 
-Lemoncello is designed to run directly in an LXC container (Debian 12+ / Ubuntu 24.04 LTS+),
-**without Docker in v1**: each service is a standard systemd unit and the score storage
+Lemoncello is firstly designed to run both directly on a Linux system (Debian 12+ / Ubuntu 24.04 LTS+),
+each service is a standard systemd unit and the score storage
 lives on a dedicated `/data` mount. The application itself serves **plain HTTP on a local
 port** (default 8000). TLS, HTTPS, domain name and reverse proxy are **out of the
 application's scope** and left to you (Caddy, Nginx, Traefik, or an existing central reverse
 proxy). Edge requirements: proxy to the local port, upload limit ≥ 100 MB, HTTPS
 recommended (effectively required for OIDC), and `BASE_URL` set to the public URL.
+Future releases (> v1.0) will include Docker installation.
 
-Three publication channels are planned, developed in this order (details in
-[docs/dev/publication_channels.md](docs/dev/publication_channels.md)):
+Three publication channels are planned, developed in this order:
 
 - **Manual installation** (`install.sh` + systemd units on a clean Debian 12+ /
-  Ubuntu 24.04+): documentation `docs/install-manual.md` delivered with milestone **M6**.
+  Ubuntu 24.04+): future documentation `docs/install-manual.md`.
 - **Proxmox community script** (one command creates the LXC and installs unattended,
-  via the community-scripts catalog or an in-repo script): milestone **M7 or V2.5**.
-- **Docker Compose** (`Dockerfile` + `compose.yaml` + image on GHCR): **V2+** — deliberately
-  reopens the v1 "no Docker" decision; documentation `docs/install-docker.md`.
-
-Summary of requirements for the manual channel: 2 vCPU, 2 GB RAM (4 GB recommended),
-disk for the system + score storage, PostgreSQL 16 and Redis as system services,
-MuseScore 4 headless (official AppImage), `lemoncello-api.service` and
-`lemoncello-worker.service` systemd units, secrets in `/etc/lemoncello.env`.
-The full deployment procedure (container creation, systemd units, example Caddyfile/nginx
-configurations) will be documented in `docs/install-lxc.md` (planned).
+  via the community-scripts catalog or an in-repo script):
+  future documentation in `docs/install-lxc.md`
+- **Docker Compose** (`Dockerfile` + `compose.yaml` + image on GHCR):
+  future documentation `docs/install-docker.md`.
 
 ## Development
 
@@ -86,20 +92,11 @@ uv run celery -A lemoncello.worker worker --loglevel=info               # conver
 cd frontend && pnpm install && pnpm dev                                # frontend on :5173
 ```
 
-## Documentation
-
-- [docs/dev/architecture.md](docs/dev/architecture.md) — technical report (source of truth)
-- [docs/dev/roadmap.md](docs/dev/roadmap.md) — milestone plan (M0-M6, V2) and validation criteria
-- [docs/dev/publication_channels.md](docs/dev/publication_channels.md) — release structuring and the three publication channels
-- [docs/dev/release.md](docs/dev/release.md) — tag → GitHub Release (wheel + sdist) procedure
-- [docs/dev/setup.md](docs/dev/setup.md) — development environment setup
-- [docs/dev/m0-verification.md](docs/dev/m0-verification.md), [m1](docs/dev/m1-verification.md), [m2](docs/dev/m2-verification.md), [m3](docs/dev/m3-verification.md), [m4](docs/dev/m4-verification.md), [m5](docs/dev/m5-verification.md) — how to verify the current state
-
 ## Contributing
 
 This project is primarily vibe-coded with Mistral Large 4.
 
-Issues are not enabled on this repository and pull requests will not be processed. Forks are welcome, though: anyone is encouraged to fork the project, take ownership of it, and contribute improvements to it, in compliance with the terms of the license.
+Issues and pull request are not enabled at that time. Forks are welcome, though: anyone is encouraged to fork the project, take ownership of it, and contribute improvements to it, in compliance with the terms of the license.
 
 ## License
 

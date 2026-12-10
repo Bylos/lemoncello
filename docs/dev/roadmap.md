@@ -23,23 +23,16 @@ flowchart LR
   M1 --> M5["M5 OIDC"]
   M5 --> M6["M6 Deployment: manual install channel"]
   M5 --> M7["M7 Admin page + permission levels"]
-  M4 --> V2["V2: download, auto page-turn, scraping, ascii-tab import, channels 2-3"]
-  M6 --> V2
-  M7 --> V2
+  M4 --> M8["M8 download with format choice, automatic PDF page turning"]
+  M6 --> M8
+  M7 --> M8
+  M8 --> M9["M9 Proxmox community script and Docker publication channels"]
+  M9 --> M10["M10 Metadata scrapping"]
 ```
-
-Rationale for the order:
-- **M1 before everything**: without authentication or a data model, nothing can be tested realistically; it is the foundation for everything else.
-- **M2 before M3**: alphaTab reads the `.mxl` produced by the pipeline; the notation player is empty without conversion.
-- **M4 (PDF) only depends on M1**: it can run in parallel with M2/M3 if needed (solo development: sequential recommended).
-- **M5 (OIDC) before M6**: local authentication is enough to develop; OIDC is a perfectly isolated brick, with no dependencies. The manual-install channel (M6) needs a stable app and a near-frozen env format, so it comes after M5.
-- **M7 (admin page + global permission levels) depends only on M5**: it can run in parallel with M6 (solo development: sequential recommended).
-- **M4 carries the release mechanics**: M4 completes the end-to-end reading experience (notation + PDF players) — the first genuinely releasable alpha. From M4 on, every `git tag` must produce the artifacts of the active publication channels (see "Releases & publication channels" below).
-- **V2 deliberately reopens the v1 "no Docker" decision** to add the Docker publication channel (channel 3); channels are developed in the mandatory order foundation → channel 1 → channel 2 → channel 3.
 
 ---
 
-## M0: Project foundation (1-2 days)
+## M0: Project foundation
 
 **Scope**
 - Scaffolding: `git init`, `uv init`, repository structure (`backend/`, `frontend/`, `docs/`, `scripts/`), linters (ruff), formatting, pytest configured.
@@ -70,7 +63,7 @@ Rationale for the order:
 - [ ] Grid pagination and sorting work; pytest tests on sensitive endpoints (permissions above all).
 - [ ] Deleting a score = deleting the file folder, with no orphans.
 
-## M2: Conversion pipeline (1-2 weeks)
+## M2: Conversion pipeline
 
 **Scope**
 - Celery + Redis configured, background worker, states `pending → processing → ready/failed` with manual retry.
@@ -86,7 +79,7 @@ Rationale for the order:
 - [ ] Delete a score's derived files then run the rescan: everything is regenerated, playlists/tags intact.
 - [ ] An integration test runs a real conversion (marked slow, optional in CI).
 
-## M3: Notation player (1-2 weeks)
+## M3: Notation player
 
 **Scope**
 - Player page: alphaTab loaded with the `.mxl`, alphaSynth + soundfont (General User GS / MuseScore General) served by the API.
@@ -101,7 +94,7 @@ Rationale for the order:
 - [ ] A PDF score opened in the notation player is impossible (routing by type, no blank screen).
 - [ ] Cross-browser manual test on Chrome and Firefox.
 
-## M4: PDF player + release mechanics (1-2 weeks)
+## M4: PDF player + release mechanics
 
 **Scope**
 - PDF mode: PDF.js (react-pdf), native `<audio>` for MP3/OGG, manual page turning (keyboard, click, tap).
@@ -122,7 +115,7 @@ Rationale for the order:
 - [ ] Mobile/tablet: tap to turn (test on touch screen or emulation).
 - [ ] `git tag v0.x` triggers CI and produces a GitHub Release with wheel + sdist; the wheel installs and runs outside the repository tree, and `/health` reports the tagged version and the DB/Redis status.
 
-## M5: OIDC compatibility (1 week)
+## M5: OIDC compatibility
 
 **Scope**
 - Generic OIDC client via authlib: discovery, Authorization Code + PKCE, token exchange, `sub` → user mapping.
@@ -140,7 +133,7 @@ Rationale for the order:
 - [ ] `ALLOW_LOCAL_REGISTRATION=false`: `POST /auth/register` → 403, no create-account button on the login page, local login still works (pytest + manual).
 - [ ] First OIDC login creates a **non-admin** account; only the first local account is the bootstrap admin (pytest).
 
-## M6: Deployment foundation + channel 1 — manual install (1 week)
+## M6: Deployment foundation + channel 1 — manual install
 
 Detailed directives in `publication_channels.md` (working reference for this milestone). The Python package never performs system administration; shell scripts contain no application logic.
 
@@ -158,7 +151,7 @@ Detailed directives in `publication_channels.md` (working reference for this mil
 - [ ] The wheel installs outside the repository tree; `lemoncello doctor` diagnoses a broken prerequisite with an actionable message.
 - [ ] `docs/install-manual.md` followed by hand on a clean system.
 
-## M7: Admin page & global permission levels (1 week)
+## M7: Admin page & global permission levels
 
 Depends only on M5 (not on M6) — can run in parallel with M6. **Supersedes the per-library `guest/manager/owner` role model of M1**: a global user level replaces per-library write roles, and library visibility becomes an explicit grant list (default: every library visible to every user).
 
@@ -177,55 +170,36 @@ Depends only on M5 (not on M6) — can run in parallel with M6. **Supersedes the
 - [ ] Admin page: promote a user to admin, demote, delete a user — rows and cascaded data gone, no orphans.
 - [ ] Manual UI test of `/admin`; non-admin gets 403 on the page and on the admin API.
 
-## Releases & publication channels (from M4 on)
-
-Three publication channels, developed in the mandatory order **foundation → channel 1 → channel 2 → channel 3** (no installation logic ever duplicated between channels — everything goes through the foundation: `install.sh`, wheel, ops CLI, `/health`). Reference: `publication_channels.md`.
-
-| Channel | Content | Milestone |
-|---|---|---|
-| Release mechanics | SemVer, single version source, `git tag` → GitHub Release + wheel/sdist (CI), `docs/release.md` | **M4** |
-| 1 — manual install | `install.sh` + systemd units + ops CLI + `/health` + `doctor` + `docs/install-manual.md` | **M6** (after M5) |
-| 2 — Proxmox community script | wrapper over channel 1 calling `install.sh` unattended; catalog submission only once the `lemoncello.env` format is frozen | **V2.5** |
-| 3 — Docker Compose | `Dockerfile` + `compose.yaml` + GHCR publishing + CI image test — **deliberately reopens the v1 "no Docker" decision** | **V2+** |
-
-Rules:
-- One tag = all artifacts of the active channels (source release + wheel from M4; + Docker image from V2). A release never updates one channel without the others.
-- The alpha (0.x) may break the config format; freeze it before the channel 2 catalog submission and the channel 3 `latest` image.
-- Support matrix: Debian 12+ and Ubuntu 24.04 LTS+ (bare metal, VM or LXC).
-- Concrete gaps vs. the current code, closed in M4 (release mechanics) and M6 (channel 1): `/health` lacks version and DB/Redis status; the version is duplicated in `pyproject.toml` and `api.py`; there is no `[project.scripts]` ops CLI; the wheel is buildable (hatchling) but no release workflow exists.
-
-## V2 (after personal production rollout)
-
-V2 is a **phase, not a version**: its milestones ship as 1.x SemVer tags. The `lemoncello.env` format is frozen before the publication channels 2/3 (see "Releases & publication channels"). Each V2 milestone is a vertical slice with the same three test levels as V1 (pytest + Swagger/UI scenario + deployment smoke test).
-
-Note on tablature: no V2 milestone needed — alphaTab renders each staff in its **original mode** by default (tab staves as tab, standard staves as standard, a tab-only staff can still be shown as standard), and the derived `.mxl` already carries the tablature (`<tab>` elements). Just verify on a real converted `.gp` that tab staves render as tab.
-
-### V2.1 — Download with format choice (depends on M1/M2) (a few days)
+## M8: Download with format choice & Automatic page turning during PDF audio playback
 
 **Scope**
 - `GET /scores/{id}/download-options` (any member): lists the files available for the score — the source file (`.mscz`/`.gpx`/`.gp`/`.gp5`/`.pdf`/`.midi`/`.mp3`/`.ogg`) and the derived files (`.mxl`, PDF export) — with a human-readable format label for each.
 - Download itself reuses the existing authenticated `GET /scores/{id}/files/{file_id}/download`.
 - Frontend: a **Download** button on the score card/detail; when several formats exist for the score, a menu lets the user pick (original MuseScore / Guitar Pro / MIDI, PDF export, MusicXML); a single available format downloads directly.
 - Frontend: a dedicated one-click **Download PDF** button — the source PDF when the score is a PDF, otherwise the derived `pdf_export` — in addition to the format menu.
-
-**Validation criteria**
-- [ ] PDF-only score: one click downloads the PDF.
-- [ ] Converted `.mscz`: the menu offers the original `.mscz`, the `.mxl`, and the PDF export; each downloads correctly.
-- [ ] Non-member gets 403 on both endpoints; pytest coverage on the options listing and permissions.
-
-### V2.2 — Automatic page turning during PDF audio playback (depends on M4) (1 week)
-
-**Scope**
 - `page_syncs` table (composite PK `score_id` + `audio_track_id` + `page_number`, `time_seconds`, `set_by`) + Alembic migration.
 - API to read/write the syncs of a score; UI in the PDF player: a "this page starts here" button during audio playback, list/edit of the syncs.
 - Automatic page turning follows the audio position during playback; manual page turning still possible (override). Syncs are set by pausing the audio at the right moment and clicking "this page starts here" — no waveform display (deliberately dropped: overkill for that workflow).
 
 **Validation criteria**
+- [ ] PDF-only score: one click downloads the PDF.
+- [ ] Converted `.mscz`: the menu offers the original `.mscz`, the `.mxl`, and the PDF export; each downloads correctly.
+- [ ] Non-member gets 403 on both endpoints; pytest coverage on the options listing and permissions.
 - [ ] Set syncs during playback → reload → syncs persist and the correct page turns automatically at each timecode.
 - [ ] Manual page turning overrides the automatic one without breaking the syncs.
 - [ ] pytest on the syncs CRUD + permissions; manual scenario in the PDF player.
 
-### V2.3 — Metadata scraping (depends on M1) (1-2 weeks)
+## M9: Publication channels 2 & 3 (depends on M6)
+
+**Scope**
+- Channel 2 (Proxmox community script); channel 3: Docker Compose (`Dockerfile` + `compose.yaml` + GHCR publishing + CI image test) - MuseScore stays a subprocess inside the image (GPL containment unchanged).
+- Deliverables and Definition of Done per `publication_channels.md` §4-§5.
+
+**Validation criteria**
+- [ ] Proxmox: one command creates the CT and installs Lemoncello unattended via `install.sh`.
+- [ ] Docker: `compose up` → green `/health` → score upload → conversion OK; image published to GHCR on tag.
+
+## M10: Metadata scraping (depends on M1) (1-2 weeks)
 
 **Scope**
 - **IMSLP first** (score-level metadata: composer, work title, opus…), then MusicBrainz (recording-level metadata).
@@ -235,32 +209,22 @@ Note on tablature: no V2 milestone needed — alphaTab renders each staff in its
 - [ ] Search IMSLP by title/composer → preview → apply fills the empty metadata fields; existing fields untouched without confirmation.
 - [ ] MusicBrainz lookup works on a known recording; pytest with mocked HTTP responses; manual scenario in the UI.
 
-### V2.4 — ASCII tab import with optional MIDI duration sync (depends on M2) (1-2 weeks)
+## Releases & publication channels
 
-**Scope**
-- New source format `ascii_tab` (`.txt`) accepted at upload, stored as the source file, converted by the worker like other notation formats.
-- The worker parses the ASCII tab and generates **MusicXML with `<tab>` notation**, then the existing MuseScore subprocess produces the `.mxl` — the notation player (M3) is unchanged. A MIDI parsing library (e.g. `mido`) is added to the backend dependencies.
-- Durations: ASCII tabs rarely carry reliable durations. Alone, the tab converts with default durations. **If a MIDI file of the same piece is provided** (uploaded alongside), the MIDI supplies exact pitches and durations:
-  - per-measure alignment: tab measure *i* ↔ MIDI measure *i* (measures assumed to have equal duration; start-measure offset configurable, default 1) — temporal realignment at every bar line;
-  - per-measure equivalence check: tab notes are matched to MIDI notes by pitch (`tuning[string] + fret == midi_note_number`). Note the asymmetry is deliberate: MIDI→tab is not unique (same pitch on several strings/frets), so the tab is the reference for string/fret and the MIDI only for timing;
-  - **fallback on partial match, no hard fail**: if a majority of the notes of a measure match (minor differences — e.g. a duplicated note — tolerated), the measure is accepted and the divergence is recorded as a warning in the score metadata (which measures, which notes); durations still come from the MIDI, aligned in order. Only a systematic mismatch (majority of notes diverging) sends the score to `failed` with a readable per-measure error (manual retry after correction). The tab can also be imported alone with default durations.
+Three publication channels, developed in the mandatory order **foundation → channel 1 → channel 2 → channel 3** (no installation logic ever duplicated between channels — everything goes through the foundation: `install.sh`, wheel, ops CLI, `/health`). Reference: `publication_channels.md`.
 
-**Validation criteria**
-- [ ] Upload a real ASCII tab alone: converts to `ready`, renders in the notation player with default durations.
-- [ ] Upload an ASCII tab + the MIDI of the same piece: per-measure pitch equivalence passes, durations come from the MIDI, the playback cursor stays in sync.
-- [ ] ASCII tab + MIDI with a few minor divergences (e.g. one duplicated note in one measure): conversion succeeds, the divergence appears as a warning in the score metadata.
-- [ ] Deliberate massive mismatch (wrong MIDI): `failed` with a readable per-measure error.
-- [ ] pytest with small fixtures (a tiny ASCII tab + a tiny MIDI generated in the test, including the partial-match fallback case).
+| Channel | Content | Milestone |
+|---|---|---|
+| Release mechanics | SemVer, single version source, `git tag` → GitHub Release + wheel/sdist (CI), `docs/release.md` | **M4** |
+| 1 — manual install | `install.sh` + systemd units + ops CLI + `/health` + `doctor` + `docs/install-manual.md` | **M6** (after M5) |
+| 2 — Proxmox community script | wrapper over channel 1 calling `install.sh` unattended; catalog submission only once the `lemoncello.env` format is frozen | **M9** |
+| 3 — Docker Compose | `Dockerfile` + `compose.yaml` + GHCR publishing + CI image test | **M9** |
 
-### V2.5 — Publication channels 2 & 3 (depends on M6)
-
-**Scope**
-- Channel 2 (Proxmox community script); channel 3: Docker Compose (`Dockerfile` + `compose.yaml` + GHCR publishing + CI image test) — **deliberately reopens the v1 "no Docker" decision**; MuseScore stays a subprocess inside the image (GPL containment unchanged).
-- Deliverables and Definition of Done per `publication_channels.md` §4-§5.
-
-**Validation criteria**
-- [ ] Proxmox: one command creates the CT and installs Lemoncello unattended via `install.sh`.
-- [ ] Docker: `compose up` → green `/health` → score upload → conversion OK; image published to GHCR on tag.
+Rules:
+- One tag = all artifacts of the active channels (source release + wheel from M4; + Docker image from M9). A release never updates one channel without the others.
+- The alpha (0.x) may break the config format; freeze it before the channel 2 catalog submission and the channel 3 `latest` image.
+- Support matrix: Debian 12+ and Ubuntu 24.04 LTS+ (bare metal, VM or LXC).
+- Concrete gaps vs. the current code, closed in M4 (release mechanics) and M6 (channel 1): `/health` lacks version and DB/Redis status; the version is duplicated in `pyproject.toml` and `api.py`; there is no `[project.scripts]` ops CLI; the wheel is buildable (hatchling) but no release workflow exists.
 
 ---
 
@@ -279,4 +243,4 @@ Note on tablature: no V2 milestone needed — alphaTab renders each staff in its
 2. `alembic upgrade head` applies on the previous milestone's database (migration, not recreation).
 3. The milestone's manual scenario executed successfully on the WSL environment.
 4. Documentation: each milestone adds its section to `docs/` (install, API, procedures).
-5. From M4 on: a `git tag` produces all artifacts of the active publication channels (source release + wheel; + Docker image from V2) and CI stays green.
+5. From M4 on: a `git tag` produces all artifacts of the active publication channels (source release + wheel; + Docker image from M9) and CI stays green.

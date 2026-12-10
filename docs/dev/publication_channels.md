@@ -2,7 +2,7 @@
 
 Reference document for the deployment/publication strategy of LEMONCELLO, detailed
 per milestone in `roadmap.md` (release mechanics in **M4**, channel 1 in **M6**,
-channels 2-3 in **M7/V2.5**). `architecture.md` §3.6 remains the source of truth
+channels 2-3 in **M9**). `architecture.md` §3.6 remains the source of truth
 for the deployment model.
 
 ## 1. Context and invariants
@@ -18,7 +18,6 @@ for the deployment model.
 - **Decided items**:
   - no embedded reverse proxy or TLS — plain local HTTP on a local port + `BASE_URL`;
   - no embedded IdP — OIDC client only;
-  - **no Docker in v1** — deliberately reopened in V2 for channel 3 only.
 
 ## 2. Release model (from M4 on)
 
@@ -26,7 +25,7 @@ for the deployment model.
   `lemoncello.env` format is **frozen** before the channel 2 catalog submission and
   the channel 3 `latest` image.
 - **One tag = all artifacts of the active channels**, published together: source
-  release + wheel/sdist (from M4), then + Docker image (from V2). A release never
+  release + wheel/sdist (from M4), then + Docker image (from M9). A release never
   updates one channel without the others.
 - **Version**: single source of truth via `importlib.metadata`; `GET /health`
   reports the version and the PostgreSQL/Redis status (used by `install.sh`, the
@@ -91,7 +90,7 @@ The alpha channel; the foundation itself.
 - [ ] Procedure tested on a throwaway LXC (Debian 12 and Ubuntu 24.04), recorded in
   the report (§3.6).
 
-## 5. Channel 2 — Proxmox community script — milestone M7 or V2.5
+## 5. Channel 2 — Proxmox community script — milestone M9
 
 A thin wrapper over channel 1 — never duplicate install logic.
 
@@ -111,7 +110,7 @@ A thin wrapper over channel 1 — never duplicate install logic.
 - [ ] `scripts/proxmox-ct.sh` (or catalog PR) calling `install.sh` unattended.
 - [ ] User-facing doc: "install on Proxmox in 1 command".
 
-## 6. Channel 3 — Docker Compose — V2+ (deliberately reopens the v1 "no Docker" decision)
+## 6. Channel 3 — Docker Compose — milestone M9
 
 Start only once the foundation and channels 1-2 are stable.
 

@@ -19,7 +19,7 @@ the channel strategy: [publication_channels.md](publication_channels.md); milest
 - **Support matrix**: Debian 12+ and Ubuntu 24.04 LTS+ (bare metal, VM or LXC).
 - **`GET /health`**: `{"status": "ok"|"degraded", "version": …, "checks": {"database": …,
   "redis": …}}` — HTTP 200 when ok, 503 when degraded. Consumed by `install.sh`, the
-  Proxmox script and the compose healthchecks (M6/V2).
+  Proxmox script and the compose healthchecks (M6).
 
 ## Release model
 
@@ -27,7 +27,7 @@ the channel strategy: [publication_channels.md](publication_channels.md); milest
   `lemoncello.env` format is **frozen** before the channel 2 catalog submission and the
   channel 3 `latest` image.
 - **One tag = all artifacts of the active channels**, published together: source
-  release + wheel + sdist (from M4), then + Docker image (from V2). A release never
+  release + wheel + sdist (from M4), then + Docker image (from M9). A release never
   updates one channel without the others.
 
 ## Procedure: cutting a release
@@ -63,4 +63,4 @@ python3 -m venv /opt/lemoncello/venv   # dedicated venv, never the system Python
 
 Then configure `/etc/lemoncello.env`, apply migrations and start the services — the
 full procedure per channel is documented in `docs/install-manual.md` (M6), the Proxmox
-script (M7/V2.5) and `docs/install-docker.md` (V2+).
+script (M9) and `docs/install-docker.md` (M9).
