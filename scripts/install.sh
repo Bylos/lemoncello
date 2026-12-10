@@ -135,19 +135,31 @@ resolve_wheel() {
   printf '%s' "$dest"
 }
 
+UV_BIN=/usr/local/bin/uv
+
+install_uv() {
+  if [ -x "$UV_BIN" ]; then
+    step "uv at $UV_BIN"; ok; return
+  fi
+  step "uv (provisions the standalone Python 3.12 for the venv)"
+  curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh \
+    || die "uv install failed — install uv manually (https://docs.astral.sh/uv/) and re-run"
+  ok
+}
+
 install_venv() {
   local wheel; wheel="$(resolve_wheel)"
   if [ ! -d "$VENV" ]; then
-    step "Python venv at $VENV"
-    python3 -m venv "$VENV"
-    "$VENV/bin/pip" install --quiet --upgrade pip
+    step "Python 3.12 venv at $VENV (uv standalone build; the distro Python may be older, e.g. 3.11 on Debian 12)"
+    "$UV_BIN" venv --python 3.12 "$VENV" \
+      || die "uv venv --python 3.12 failed — the wheel requires Python >= 3.12 (pyproject requires-python)"
     ok
   else
     step "Python venv at $VENV"; ok
   fi
   step "install the lemoncello wheel"
-  "$VENV/bin/pip" install --quiet --upgrade "$wheel" \
-    || die "pip install of $wheel failed"
+  "$UV_BIN" pip install --python "$VENV/bin/python" --upgrade "$wheel" \
+    || die "wheel install failed (requires Python >=3.12): $wheel"
   ok
 }
 
@@ -248,6 +260,7 @@ main() {
   install_packages
   install_mscore
   install_user
+  install_uv
   setup_data_dir
   write_env_file
   setup_database

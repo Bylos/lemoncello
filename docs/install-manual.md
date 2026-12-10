@@ -11,6 +11,9 @@ reverse proxy in front (TLS, domain name and upload limit are your responsibilit
   release wheel into a dedicated venv (`/opt/lemoncello/venv`), the `lemoncello`
   service user, the systemd units `lemoncello-api` / `lemoncello-worker`, a single
   configuration file `/etc/lemoncello.env`, and the score storage in `/data`.
+- **Python**: the app requires **Python ≥ 3.12**. The distro Python is only a
+  bootstrap — `install.sh` installs `uv` and creates the venv with a standalone
+  Python 3.12 build, so Debian 12's system Python 3.11 is fine.
 
 ## One command
 
