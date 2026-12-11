@@ -11,6 +11,10 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Fixed
+
+- Packaging: `httpx2` is imported at runtime by `lemoncello/oidc.py` (OIDC discovery + JWKS fetch) but was declared only in the dev dependency group — the wheel installed fine but `import lemoncello.api` crashed outside the repo (`ModuleNotFoundError: httpx2`), caught by the release workflow's wheel smoke test on tag v0.1.0. Moved to `[project.dependencies]`; the wheel now imports and runs in a fresh venv.
+
 ## [0.1.0] - 2026-12-10
 
 ### Changed
