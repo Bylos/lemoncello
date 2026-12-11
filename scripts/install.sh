@@ -130,7 +130,10 @@ resolve_wheel() {
   asset="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/tags/${tag}" \
     | python3 -c 'import json,sys; print(next(a["browser_download_url"] for a in json.load(sys.stdin)["assets"] if a["name"].endswith(".whl")))')" \
     || die "no wheel asset found on release ${tag} of ${REPO} — pass --wheel /path/to/lemoncello-*.whl to install a locally built wheel"
-  local dest="/tmp/lemoncello-${tag}.whl"
+  # Keep the original asset filename: uv/pip require a valid wheel filename
+  # (name-version-pythag-abitag-platformtag.whl); a synthesized
+  # "lemoncello-v0.1.0.whl" is rejected with "Must have a Python tag".
+  local dest="/tmp/$(basename "$asset")"
   step "download wheel from release $tag"
   curl -fL --retry 3 -o "$dest" "$asset" || die "wheel download failed: $asset"
   ok
