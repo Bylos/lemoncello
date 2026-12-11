@@ -38,10 +38,12 @@ API_PORT=8000
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-log()  { printf '[install] %s\n' "$*"; }
-step() { printf '[step] %s ... ' "$*"; }
-ok()   { printf 'OK\n'; }
-fail() { printf 'FAIL\n'; printf '[install] ERROR: %s\n' "$*" >&2; }
+# Progress output goes to stderr: resolve_wheel's return value is captured via
+# command substitution ($(resolve_wheel)), so stdout must carry only the wheel path.
+log()  { printf '[install] %s\n' "$*" >&2; }
+step() { printf '[step] %s ... ' "$*" >&2; }
+ok()   { printf 'OK\n' >&2; }
+fail() { printf 'FAIL\n' >&2; printf '[install] ERROR: %s\n' "$*" >&2; }
 die()  { fail "$*"; exit 1; }
 
 usage() {

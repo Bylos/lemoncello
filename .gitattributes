@@ -1,0 +1,5 @@
+# Normalize all text files to LF in the repository and in checkouts:
+# install.sh is executed by bash, CRLF line endings break it
+# ("line 18: $'\r': command not found"). This file was added after a
+# worktree checked out with CRLF had been committed verbatim.
+* text=auto eol=lf
