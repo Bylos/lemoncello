@@ -70,9 +70,10 @@ everything goes through the foundation.
 
 The alpha channel; the foundation itself.
 
-- **Layout**: `scripts/install.sh` + `scripts/lemoncello-api.service` +
-  `scripts/lemoncello-worker.service` (templates with `EnvironmentFile=` and
-  parameterized paths).
+- **Layout**: `scripts/install.sh`, self-contained — the systemd units
+  (`lemoncello-api.service` / `lemoncello-worker.service`, `EnvironmentFile=` and
+  parameterized paths) are embedded in the script as heredocs, because the
+  documented usage downloads only `install.sh` to `/tmp`.
 - **System packages**: PostgreSQL, Redis, `xvfb`, Leland/Bravura fonts; MuseScore 4
   installed through the official channel, version **tracked** (linked to
   `generator_version`).
@@ -83,8 +84,8 @@ The alpha channel; the foundation itself.
 
 ### Deliverables
 
-- [x] `scripts/install.sh` + systemd units (`scripts/lemoncello-{api,worker}.service`)
-  + ops CLI (`lemoncello serve|worker|migrate|init-db|rescan|doctor`) — M6.
+- [x] `scripts/install.sh` (systemd units embedded as heredocs) + ops CLI
+  (`lemoncello serve|worker|migrate|init-db|rescan|doctor`) — M6.
 - [x] `docs/install-manual.md`: prerequisites (a clean Debian 12+/Ubuntu 24.04+),
   one command, OIDC/`BASE_URL` configuration, edge requirements (100 MB upload
   limit, HTTPS for OIDC).

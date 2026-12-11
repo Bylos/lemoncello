@@ -102,6 +102,14 @@ cache): `lemoncello rescan` — the new `generator_version` invalidates them.
 - `/health` returns 503 when the database or Redis is down:
   `{"status":"degraded","version":…,"checks":{"database":…,"redis":…}}`.
 - Logs: `journalctl -u lemoncello-api -u lemoncello-worker -f`.
+- `TypeError: cannot use a string pattern on a bytes-like object` during
+  `lemoncello migrate`: the PostgreSQL cluster was created with a POSIX locale
+  (typical in a minimal LXC) and is **SQL_ASCII**, so psycopg returns text as raw
+  bytes. `install.sh` now forces `LC_ALL=C.UTF-8` before installing PostgreSQL so
+  fresh clusters are UTF-8; on an existing SQL_ASCII cluster, recreate it
+  (`pg_dropcluster <ver> main --stop && LC_ALL=C.UTF-8 pg_createcluster <ver> main
+  --locale=C.UTF-8 --encoding=UTF8 && systemctl start postgresql`) and re-run
+  `install.sh`, which refuses to continue on a SQL_ASCII cluster with this hint.
 - The development environment setup (for running from a source checkout instead)
   is documented in [dev/setup.md](dev/setup.md).
 

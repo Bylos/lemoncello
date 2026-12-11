@@ -18,6 +18,26 @@
 
 set -euo pipefail
 
+# A minimal LXC often has a POSIX/C locale, which makes postgresql-common initdb
+# the default cluster as SQL_ASCII. psycopg then returns text as raw bytes and
+# SQLAlchemy crashes ("cannot use a string pattern on a bytes-like object" in
+# _get_server_version_info). C.UTF-8 is built into glibc on Debian 12+, so
+# export it before apt installs PostgreSQL: the cluster is then created UTF-8.
+export LC_ALL=C.UTF-8
+
+# Some LXC templates give root a restrictive umask (077): the venv would then be
+# created 0700 and the systemd units (User=lemoncello) fail with status=203/EXEC
+# "Permission denied". Normalize the umask for everything this script creates.
+umask 022
+
+# uv's standalone Python (needed when the distro Python is < 3.12, e.g. 3.11 on
+# Debian 12) defaults to $HOME/.local/share/uv — i.e. /root, mode 0700. The venv's
+# bin/python then symlinks into /root and the systemd units (User=lemoncello)
+# fail with status=203/EXEC "Permission denied" (root can still run the CLI,
+# which is why 'lemoncello doctor' works as root). Keep uv's Python under /opt.
+UV_PYTHON_INSTALL_DIR=/opt/lemoncello/python
+export UV_PYTHON_INSTALL_DIR
+
 ENV_FILE=/etc/lemoncello.env
 DATA_DIR=/data
 VERSION=latest
@@ -154,6 +174,16 @@ install_uv() {
 
 install_venv() {
   local wheel; wheel="$(resolve_wheel)"
+  # Recreate the venv when its python resolves outside UV_PYTHON_INSTALL_DIR:
+  # venvs created before that variable was set symlink into /root/.local/share/uv
+  # and cannot be executed by the service user (203/EXEC).
+  if [ -d "$VENV" ] && { [ -e "$VENV/bin/python" ] || [ -L "$VENV/bin/python" ]; }; then
+    case "$(readlink -f "$VENV/bin/python")" in
+      "$UV_PYTHON_INSTALL_DIR"/*) ;;
+      *) log "recreating $VENV (python points outside $UV_PYTHON_INSTALL_DIR)"
+         rm -rf "$VENV" ;;
+    esac
+  fi
   if [ ! -d "$VENV" ]; then
     step "Python 3.12 venv at $VENV (uv standalone build; the distro Python may be older, e.g. 3.11 on Debian 12)"
     "$UV_BIN" venv --python 3.12 "$VENV" \
@@ -175,13 +205,20 @@ install_venv() {
   "$UV_BIN" pip install --python "$VENV/bin/python" --upgrade "$wheel" \
     || die "wheel install failed (requires Python >=3.12): $wheel"
   ok
+  # The systemd units run as $APP_USER and must traverse $APP_HOME and execute
+  # the venv. Fix permissions explicitly so a re-run also repairs a venv created
+  # earlier with a restrictive umask (0700 -> 203/EXEC). The venv holds no
+  # secrets (the env file is chmod 600), world-readable is fine.
+  chmod 755 "$APP_HOME"
+  chmod -R a+rX "$VENV"
+  [ -d "$UV_PYTHON_INSTALL_DIR" ] && chmod -R a+rX "$UV_PYTHON_INSTALL_DIR"
 }
 
 # ---------------------------------------------------------------- configuration
 write_env_file() {
   if [ -f "$ENV_FILE" ]; then
-    step "config $ENV_FILE"; ok; log "existing config kept (idempotent)"; return
-  fi
+    step "config $ENV_FILE"; ok; log "existing config kept (idempotent)"
+  else
   step "config $ENV_FILE"
   local dir secret
   dir="$(dirname "$ENV_FILE")"; mkdir -p "$dir"
@@ -206,8 +243,14 @@ MSCORE_PATH=$MSCORE_PATH
 # Soundfont for the notation player (download e.g. General User GS — not shipped):
 # SOUNDFONTS_DIR=/opt/lemoncello/soundfonts
 EOF
-  chmod 600 "$ENV_FILE"
   ok
+  fi
+  # The app reads this file itself as $APP_USER (config.py /etc/lemoncello.env
+  # fallback) and systemd reads it as root (EnvironmentFile=): root:APP_USER 0640
+  # lets both read it without exposing the secrets to other users. Enforced on
+  # every run so a re-run also repairs a 0600 root:root file.
+  chown "root:$APP_USER" "$ENV_FILE"
+  chmod 640 "$ENV_FILE"
 }
 
 # ---------------------------------------------------------------- data + database
@@ -220,7 +263,15 @@ setup_data_dir() {
 
 setup_database() {
   step "database role + database"
-  local db_user db_name db_pass
+  local db_user db_name db_pass enc
+  # A SQL_ASCII cluster (initdb with a POSIX locale) makes psycopg return bytes
+  # for text and the app crashes at startup — refuse with an actionable message.
+  enc="$(sudo -u postgres psql -tAc 'SHOW server_encoding' 2>/dev/null || true)"
+  if [ "$enc" = "SQL_ASCII" ]; then
+    local pgver
+    pgver="$(ls /etc/postgresql 2>/dev/null | head -1)"
+    die "the PostgreSQL cluster is SQL_ASCII (created with a POSIX locale) — recreate it as UTF-8, e.g.: pg_dropcluster ${pgver:-15} main --stop && LC_ALL=C.UTF-8 pg_createcluster ${pgver:-15} main --locale=C.UTF-8 --encoding=UTF8 && systemctl start postgresql && re-run install.sh"
+  fi
   db_user=lemoncello; db_name=lemoncello; db_pass=lemoncello
   if [ -f "$ENV_FILE" ]; then
     db_pass="$(grep -E '^DATABASE_URL=' "$ENV_FILE" | tail -1 | sed -E 's#.*:([^:@/]+)@.*#\1#')"
@@ -240,12 +291,65 @@ SQL
 # ---------------------------------------------------------------- systemd
 install_services() {
   step "systemd units"
+  # The units are embedded as heredocs so the installer stays a single
+  # self-contained file: the documented usage downloads only install.sh
+  # (curl -o /tmp/install.sh .../scripts/install.sh && bash /tmp/install.sh),
+  # so $SCRIPT_DIR holds no .service files in that flow.
+  local tmp unit
+  tmp="$(mktemp)"
   for unit in lemoncello-api lemoncello-worker; do
+    case "$unit" in
+      lemoncello-api)
+        cat >"$tmp" <<'EOF'
+[Unit]
+Description=Lemoncello API (FastAPI, plain HTTP on a local port)
+Documentation=https://github.com/Bylos/lemoncello
+After=network.target postgresql.service redis-server.service
+Wants=postgresql.service redis-server.service
+
+[Service]
+Type=simple
+User=lemoncello
+Group=lemoncello
+WorkingDirectory=/opt/lemoncello
+EnvironmentFile=/etc/lemoncello.env
+ExecStart=/opt/lemoncello/venv/bin/lemoncello serve --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+        ;;
+      lemoncello-worker)
+        cat >"$tmp" <<'EOF'
+[Unit]
+Description=Lemoncello conversion worker (Celery: MuseScore headless subprocess)
+Documentation=https://github.com/Bylos/lemoncello
+After=network.target postgresql.service redis-server.service
+Wants=postgresql.service redis-server.service
+
+[Service]
+Type=simple
+User=lemoncello
+Group=lemoncello
+WorkingDirectory=/opt/lemoncello
+EnvironmentFile=/etc/lemoncello.env
+ExecStart=/opt/lemoncello/venv/bin/lemoncello worker --loglevel info --concurrency 1
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+        ;;
+    esac
     if [ ! -f "/etc/systemd/system/$unit.service" ] \
-       || ! cmp -s "$SCRIPT_DIR/$unit.service" "/etc/systemd/system/$unit.service"; then
-      install -m 644 "$SCRIPT_DIR/$unit.service" "/etc/systemd/system/$unit.service"
+       || ! cmp -s "$tmp" "/etc/systemd/system/$unit.service"; then
+      install -m 644 "$tmp" "/etc/systemd/system/$unit.service"
     fi
   done
+  rm -f "$tmp"
   systemctl daemon-reload
   systemctl enable lemoncello-api lemoncello-worker >/dev/null
   ok
