@@ -95,7 +95,8 @@ install_packages() {
   # (Debian 12 ships 15) — Lemoncello works on PostgreSQL 15+.
   apt-get install -y -qq postgresql-16 >/dev/null 2>&1 || apt-get install -y -qq postgresql
   apt-get install -y -qq redis-server xvfb fontconfig libgl1 libfontconfig1 \
-    libopengl0 libnss3 libatomic1 poppler-utils curl ca-certificates \
+    libopengl0 libegl1 libnss3 libatomic1 libxkbcommon0 libdbus-1-3 \
+    poppler-utils curl ca-certificates \
     python3 python3-venv python3-pip
   # libmagic: package renamed libmagic1t64 on Ubuntu 24.04+ / Debian 13
   apt-get install -y -qq libmagic1t64 >/dev/null 2>&1 || apt-get install -y -qq libmagic1
@@ -103,6 +104,10 @@ install_packages() {
   apt-get install -y -qq libasound2t64 >/dev/null 2>&1 || apt-get install -y -qq libasound2
   # FUSE for the AppImage (renamed libfuse2t64 on t64 distros)
   apt-get install -y -qq libfuse2t64 >/dev/null 2>&1 || apt-get install -y -qq libfuse2
+  # AppImage runtime libs (used when it runs --appimage-extract-and-run, i.e. without
+  # FUSE in an unprivileged LXC): glib + pipewire; t64 renames on newer distros
+  apt-get install -y -qq libglib2.0-0t64 >/dev/null 2>&1 || apt-get install -y -qq libglib2.0-0
+  apt-get install -y -qq libpipewire-0.3-0t64 >/dev/null 2>&1 || apt-get install -y -qq libpipewire-0.3-0
   # Engraving fonts (best effort — the AppImage also bundles them)
   apt-get install -y -qq fonts-leland >/dev/null 2>&1 || true
   systemctl enable --now postgresql redis-server >/dev/null 2>&1 || true
@@ -335,6 +340,10 @@ User=lemoncello
 Group=lemoncello
 WorkingDirectory=/opt/lemoncello
 EnvironmentFile=/etc/lemoncello.env
+# The worker runs the MuseScore AppImage with --appimage-extract-and-run (no FUSE
+# in an unprivileged LXC); the AppImage extracts to /tmp/appimage_extracted_<hash>,
+# which a root run may already own — a private /tmp avoids "Failed to extract".
+PrivateTmp=true
 ExecStart=/opt/lemoncello/venv/bin/lemoncello worker --loglevel info --concurrency 1
 Restart=always
 RestartSec=5

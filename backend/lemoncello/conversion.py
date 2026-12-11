@@ -59,20 +59,42 @@ def _tool_env() -> dict[str, str]:
     return {k: v for k, v in os.environ.items() if k not in _SANITIZE_ENV}
 
 
+def _fuse_available() -> bool:
+    return os.path.exists("/dev/fuse")
+
+
+def mscore_argv(*args: str) -> list[str]:
+    """argv for a MuseScore headless run: xvfb-run -a <mscore> <args>.
+
+    An AppImage mounts itself through FUSE; in an unprivileged LXC /dev/fuse is
+    absent and the binary dies with "Cannot mount AppImage" — fall back to
+    --appimage-extract-and-run, which extracts to a temp dir and runs without FUSE.
+    """
+
+    cmd = ["xvfb-run", "-a", settings.mscore_path]
+    if settings.mscore_path.endswith(".AppImage") and not _fuse_available():
+        cmd.append("--appimage-extract-and-run")
+    cmd.extend(args)
+    return cmd
+
+
 def generator_version() -> str | None:
     """MuseScore version string, cached per binary path (feeds generator_version)."""
     if settings.mscore_path not in _VERSION_CACHE:
         version = None
         try:
             proc = subprocess.run(
-                ["xvfb-run", "-a", settings.mscore_path, "--version"],
+                mscore_argv("--version"),
                 capture_output=True,
                 text=True,
                 timeout=60,
                 env=_tool_env(),
             )
+            # The AppImage runtime can print noise on stderr (e.g. a libsystemd
+            # path) after the version on stdout: pick the first line that looks
+            # like a version instead of blindly taking the last line.
             lines = (proc.stdout + proc.stderr).strip().splitlines()
-            version = lines[-1].strip() if lines else None
+            version = next((ln.strip() for ln in lines if re.search(r"\d+\.\d+", ln)), None)
         except Exception:
             logger.warning("could not determine MuseScore version", exc_info=True)
         _VERSION_CACHE[settings.mscore_path] = version
@@ -126,7 +148,7 @@ def _to_float(text: str | None) -> float | None:
 
 def _run_mscore(src: Path, out: Path) -> None:
     out.unlink(missing_ok=True)
-    cmd = ["xvfb-run", "-a", settings.mscore_path, "-o", str(out), str(src)]
+    cmd = mscore_argv("-o", str(out), str(src))
     try:
         proc = subprocess.run(
             cmd,

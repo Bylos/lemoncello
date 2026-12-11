@@ -102,6 +102,12 @@ cache): `lemoncello rescan` — the new `generator_version` invalidates them.
 - `/health` returns 503 when the database or Redis is down:
   `{"status":"degraded","version":…,"checks":{"database":…,"redis":…}}`.
 - Logs: `journalctl -u lemoncello-api -u lemoncello-worker -f`.
+- In an **unprivileged LXC** there is no `/dev/fuse`: the MuseScore AppImage cannot
+  mount itself. The app detects this and runs it with `--appimage-extract-and-run`
+  (extracts to a temp dir), and the worker unit uses `PrivateTmp=true` so the
+  extraction never collides with a root-run one. `install.sh` installs the extra
+  runtime libraries the extracted AppImage needs (`libegl1`, `libglib2.0-0`,
+  `libpipewire-0.3-0`, …). `lemoncello doctor` reports the probed MuseScore version.
 - `TypeError: cannot use a string pattern on a bytes-like object` during
   `lemoncello migrate`: the PostgreSQL cluster was created with a POSIX locale
   (typical in a minimal LXC) and is **SQL_ASCII**, so psycopg returns text as raw

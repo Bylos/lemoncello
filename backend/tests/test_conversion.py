@@ -564,3 +564,57 @@ def test_conversion_does_not_overwrite_user_provided_fields(client, admin, libra
     assert score["status"] == "ready"
     assert score["title"] == "User Title"  # fake mxl says "Test Sonata": must not win
     assert score["composer"] == "Jane Doe"  # not user-provided: extracted value applies
+
+
+def test_mscore_argv_appimage_without_fuse_gets_extract_flag(monkeypatch):
+    """Unprivileged LXC has no /dev/fuse: the AppImage must run --appimage-extract-and-run."""
+    from lemoncello import conversion
+    from lemoncello.config import settings
+
+    monkeypatch.setattr(settings, "mscore_path", "/usr/local/bin/mscore4.AppImage")
+    monkeypatch.setattr(conversion, "_fuse_available", lambda: False)
+    assert conversion.mscore_argv("--version") == [
+        "xvfb-run",
+        "-a",
+        "/usr/local/bin/mscore4.AppImage",
+        "--appimage-extract-and-run",
+        "--version",
+    ]
+    # FUSE present: no flag
+    monkeypatch.setattr(conversion, "_fuse_available", lambda: True)
+    assert conversion.mscore_argv("--version") == [
+        "xvfb-run",
+        "-a",
+        "/usr/local/bin/mscore4.AppImage",
+        "--version",
+    ]
+    # non-AppImage binary: never the flag
+    monkeypatch.setattr(settings, "mscore_path", "/usr/bin/mscore4")
+    monkeypatch.setattr(conversion, "_fuse_available", lambda: False)
+    assert conversion.mscore_argv("-o", "a.mxl", "b.mscz") == [
+        "xvfb-run",
+        "-a",
+        "/usr/bin/mscore4",
+        "-o",
+        "a.mxl",
+        "b.mscz",
+    ]
+
+
+def test_generator_version_skips_stderr_noise(monkeypatch):
+    """The AppImage runtime may print noise after the version: pick the version line."""
+    import subprocess
+
+    from lemoncello import conversion
+    from lemoncello.config import settings
+
+    monkeypatch.setattr(settings, "mscore_path", "/usr/local/bin/mscore4.AppImage")
+    conversion._VERSION_CACHE.clear()
+
+    class FakeProc:
+        stdout = "MuseScore4 4.7.7\n"
+        stderr = "/lib/x86_64-linux-gnu/libsystemd.so.0\n"
+
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: FakeProc())
+    assert conversion.generator_version() == "MuseScore4 4.7.7"
+    conversion._VERSION_CACHE.clear()
