@@ -11,6 +11,8 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-12
+
 ### Fixed
 
 - `scripts/install.sh` (Debian 13): fresh templates ship `LANG="C"` in `/etc/default/locale` and ship no `sudo`. The PostgreSQL cluster was initdb'd as SQL_ASCII (Debian 13's postgresql-common reads the system locale file, not the env) and `sudo -u postgres …` failed. The script now pins `LANG=C.UTF-8` via `localectl set-locale` before installing PostgreSQL, uses `runuser` (util-linux, always present) instead of `sudo`, and `setup_database` auto-recreates a SQL_ASCII cluster as UTF-8 on a fresh install (no `lemoncello` database yet) instead of only failing. Verified end to end on a fresh Debian 13 LXC: green `/health`, SPA on `:8080`, real `.mscz` upload converts to `ready`.
