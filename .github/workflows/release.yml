@@ -35,6 +35,18 @@ jobs:
           echo "tag=$TAG_VERSION package=$PKG_VERSION"
       - name: Build wheel + sdist
         run: uv build
+      - name: Build the frontend SPA (release asset frontend-dist.tgz)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install pnpm and build the SPA
+        run: |
+          npm install --global pnpm@10
+          cd frontend
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: Pack frontend/dist
+        run: tar -czf frontend-dist.tgz -C frontend/dist .
       - name: Smoke-test the wheel outside the repository tree
         run: |
           python3 -m venv /tmp/lemoncello-release-venv
@@ -61,6 +73,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/*.whl dist/*.tar.gz \
+          gh release create "$GITHUB_REF_NAME" dist/*.whl dist/*.tar.gz frontend-dist.tgz \
             --title "$GITHUB_REF_NAME" \
             --notes "Self-hosted score library and playback server. See CHANGELOG.md for the changes in this release. Install the wheel in a dedicated venv (uv/pipx); see docs/dev/release.md."

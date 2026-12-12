@@ -55,8 +55,15 @@ bash /tmp/install.sh \
    }
    ```
    and set `BASE_URL=https://scores.example.com`.
-3. **Frontend**: build the SPA from the source release and serve `frontend/dist/`
-   as static files behind the same reverse proxy (the API serves the REST API only).
+3. **Frontend**: `install.sh` deploys the SPA (the `frontend-dist.tgz` asset of the
+   release) behind **nginx on the LXC**, listening on `:8080` (flag `--web-port`).
+   The web UI is therefore reachable on the LAN in plain HTTP at
+   `http://<lxc-ip>:8080/`; the REST API itself stays on `127.0.0.1:8000` and is
+   never exposed — nginx proxies the API paths to it on the same origin. For the
+   public internet path, point your reverse proxy (e.g. Caddy on your OVH server)
+   through the WireGuard tunnel at `http://<lxc-wireguard-ip>:8080` and set
+   `BASE_URL=https://your-public-domain` (HTTPS is added by your proxy, and is
+   effectively required for OIDC).
 4. **First account**: open the site, register — the first **local** account becomes
    the server admin.
 5. **Check everything**:
@@ -125,6 +132,7 @@ cache): `lemoncello rescan` — the new `generator_version` invalidates them.
 |---|---|
 | `/etc/lemoncello.env` | single configuration file (EnvironmentFile of both units) |
 | `/opt/lemoncello/venv` | dedicated Python venv with the wheel + `lemoncello` CLI |
+| `/opt/lemoncello/frontend` | SPA build (`frontend/dist`), served by nginx on `:8080` |
 | `/data` | score storage: `/data/libraries/{library_id}/scores/{score_id}/…` |
 | `/data/backups` | `pg_dump` backups taken by `--upgrade` |
 | `/usr/local/bin/mscore4.AppImage` | MuseScore 4 (version tracked as `generator_version`) |

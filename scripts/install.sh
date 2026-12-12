@@ -5,6 +5,7 @@
 #
 #   scripts/install.sh [--env-file /etc/lemoncello.env] [--data-dir /data]
 #                      [--version latest|vX.Y.Z] [--wheel /path/to/lemoncello.whl]
+#                      [--frontend-dist /path/to/frontend-dist.tgz] [--web-port 8080]
 #                      [--base-url https://scores.example.com] [--upgrade]
 #
 #   --upgrade   backup the database -> install the new wheel -> migrate -> restart
@@ -44,6 +45,8 @@ ENV_FILE=/etc/lemoncello.env
 DATA_DIR=/data
 VERSION=latest
 WHEEL=""
+FRONTEND_DIST=""
+WEB_PORT=8080
 BASE_URL=http://localhost:8000
 UPGRADE=0
 
@@ -79,6 +82,8 @@ while [ $# -gt 0 ]; do
     --data-dir) DATA_DIR="$2"; shift 2;;
     --version)  VERSION="$2"; shift 2;;
     --wheel)    WHEEL="$2"; shift 2;;
+    --frontend-dist) FRONTEND_DIST="$2"; shift 2;;
+    --web-port) WEB_PORT="$2"; shift 2;;
     --base-url) BASE_URL="$2"; shift 2;;
     --upgrade)  UPGRADE=1; shift;;
     -h|--help)  usage 0;;
@@ -141,12 +146,8 @@ install_user() {
 }
 
 # ---------------------------------------------------------------- wheel
-resolve_wheel() {
-  if [ -n "$WHEEL" ]; then
-    [ -f "$WHEEL" ] || die "wheel not found: $WHEEL"
-    printf '%s' "$WHEEL"; return
-  fi
-  local tag asset
+release_tag() {
+  local tag
   if [ "$VERSION" = latest ]; then
     tag="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" \
       | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')" \
@@ -154,6 +155,16 @@ resolve_wheel() {
   else
     tag="$VERSION"; case "$tag" in v*) ;; *) tag="v$tag";; esac
   fi
+  printf '%s' "$tag"
+}
+
+resolve_wheel() {
+  if [ -n "$WHEEL" ]; then
+    [ -f "$WHEEL" ] || die "wheel not found: $WHEEL"
+    printf '%s' "$WHEEL"; return
+  fi
+  local tag asset
+  tag="$(release_tag)"
   asset="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/tags/${tag}" \
     | python3 -c 'import json,sys; print(next(a["browser_download_url"] for a in json.load(sys.stdin)["assets"] if a["name"].endswith(".whl")))')" \
     || die "no wheel asset found on release ${tag} of ${REPO} — pass --wheel /path/to/lemoncello-*.whl to install a locally built wheel"
@@ -163,6 +174,27 @@ resolve_wheel() {
   local dest="/tmp/$(basename "$asset")"
   step "download wheel from release $tag"
   curl -fL --retry 3 -o "$dest" "$asset" || die "wheel download failed: $asset"
+  ok
+  printf '%s' "$dest"
+}
+
+# The SPA (frontend-dist.tgz, built by the release workflow) is served by nginx on
+# the LAN port; the REST API itself stays on 127.0.0.1 behind it. Releases without a
+# .tgz asset (before this feature) install the API only: return 1, caller warns.
+resolve_frontend_dist() {
+  if [ -n "$FRONTEND_DIST" ]; then
+    [ -f "$FRONTEND_DIST" ] || die "frontend dist not found: $FRONTEND_DIST"
+    printf '%s' "$FRONTEND_DIST"; return
+  fi
+  local tag asset
+  tag="$(release_tag)"
+  asset="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/tags/${tag}" \
+    | python3 -c 'import json,sys; assets=[a["browser_download_url"] for a in json.load(sys.stdin)["assets"] if a["name"].endswith(".tgz")]; print(assets[0] if assets else "")')" \
+    || die "cannot list assets of release ${tag} of ${REPO}"
+  [ -n "$asset" ] || return 1
+  local dest="/tmp/$(basename "$asset")"
+  step "download frontend dist from release $tag"
+  curl -fL --retry 3 -o "$dest" "$asset" || die "frontend dist download failed: $asset"
   ok
   printf '%s' "$dest"
 }
@@ -303,6 +335,44 @@ SQL
   ok
 }
 
+# ---------------------------------------------------------------- frontend (SPA)
+FRONTEND_DIR=$APP_HOME/frontend
+NGINX_SITE=/etc/nginx/sites-available/lemoncello
+
+install_frontend() {
+  local dist
+  if ! dist="$(resolve_frontend_dist)"; then
+    log "no frontend-dist asset on this release — API only; serve the SPA separately (docs/install-manual.md)"
+    return 0
+  fi
+  step "nginx + SPA on :$WEB_PORT (API stays on 127.0.0.1:$API_PORT)"
+  apt-get install -y -qq nginx >/dev/null 2>&1 || die "apt install nginx failed"
+  mkdir -p "$FRONTEND_DIR"
+  tar -xzf "$dist" -C "$FRONTEND_DIR"
+  cat >"$NGINX_SITE" <<EOF
+server {
+    listen $WEB_PORT default_server;
+    server_name _;
+    root $FRONTEND_DIR;
+    index index.html;
+    # SPA: non-file paths fall back to index.html
+    location / { try_files \$uri /index.html; }
+    # REST API on the same origin (the SPA uses relative fetch paths)
+    location ~ ^/(auth|libraries|scores|soundfonts?|health|docs|openapi.json|redoc) {
+        proxy_pass http://127.0.0.1:$API_PORT;
+        proxy_set_header Host \$host;
+        client_max_body_size 100m;
+    }
+}
+EOF
+  ln -sf "$NGINX_SITE" /etc/nginx/sites-enabled/lemoncello
+  rm -f /etc/nginx/sites-enabled/default
+  nginx -t >/dev/null || die "generated nginx config is invalid"
+  systemctl enable nginx >/dev/null 2>&1
+  systemctl restart nginx
+  ok
+}
+
 # ---------------------------------------------------------------- systemd
 install_services() {
   step "systemd units"
@@ -409,6 +479,7 @@ main() {
   ok
 
   install_services
+  install_frontend
 
   if [ "$UPGRADE" -eq 1 ]; then
     step "restart services (upgrade)"
@@ -423,7 +494,7 @@ main() {
   wait_health
   log "$VENV/bin/lemoncello doctor:"
   "$VENV/bin/lemoncello" doctor || true
-  log "installation complete. Next: set BASE_URL/OIDC in $ENV_FILE, put your reverse proxy in front (HTTPS recommended, required for OIDC), see docs/install-manual.md"
+  log "installation complete. SPA on http://<host>:$WEB_PORT (LAN), REST API on 127.0.0.1:$API_PORT only. Next: set BASE_URL/OIDC in $ENV_FILE, put your reverse proxy in front (HTTPS recommended, required for OIDC), see docs/install-manual.md"
 }
 
 # --upgrade: backup -> new code -> migrate -> restart (handled inside main flow:
