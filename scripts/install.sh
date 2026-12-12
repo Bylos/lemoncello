@@ -18,11 +18,13 @@
 
 set -euo pipefail
 
-# A minimal LXC often has a POSIX/C locale, which makes postgresql-common initdb
-# the default cluster as SQL_ASCII. psycopg then returns text as raw bytes and
+# A minimal LXC often ships LANG=C in /etc/default/locale (POSIX), and on Debian 13
+# postgresql-common takes the SYSTEM locale from that file, not the environment:
+# the cluster is then initdb'd as SQL_ASCII. psycopg returns text as raw bytes and
 # SQLAlchemy crashes ("cannot use a string pattern on a bytes-like object" in
-# _get_server_version_info). C.UTF-8 is built into glibc on Debian 12+, so
-# export it before apt installs PostgreSQL: the cluster is then created UTF-8.
+# _get_server_version_info). Pin C.UTF-8 persistently before apt installs
+# PostgreSQL (C.UTF-8 is built into glibc, no locales package needed).
+localectl set-locale LANG=C.UTF-8 2>/dev/null || printf 'LANG=C.UTF-8\n' > /etc/default/locale
 export LC_ALL=C.UTF-8
 
 # Some LXC templates give root a restrictive umask (077): the venv would then be
@@ -270,18 +272,26 @@ setup_database() {
   step "database role + database"
   local db_user db_name db_pass enc
   # A SQL_ASCII cluster (initdb with a POSIX locale) makes psycopg return bytes
-  # for text and the app crashes at startup — refuse with an actionable message.
-  enc="$(sudo -u postgres psql -tAc 'SHOW server_encoding' 2>/dev/null || true)"
+  # for text and the app crashes at startup. On a fresh install (no lemoncello
+  # database yet — only the default databases exist) recreate the cluster as
+  # UTF-8 automatically; otherwise refuse with an actionable message.
+  enc="$(runuser -u postgres -- psql -tAc 'SHOW server_encoding' 2>/dev/null || true)"
   if [ "$enc" = "SQL_ASCII" ]; then
     local pgver
     pgver="$(ls /etc/postgresql 2>/dev/null | head -1)"
-    die "the PostgreSQL cluster is SQL_ASCII (created with a POSIX locale) — recreate it as UTF-8, e.g.: pg_dropcluster ${pgver:-15} main --stop && LC_ALL=C.UTF-8 pg_createcluster ${pgver:-15} main --locale=C.UTF-8 --encoding=UTF8 && systemctl start postgresql && re-run install.sh"
+    if runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_database WHERE datname='lemoncello'" 2>/dev/null | grep -q 1; then
+      die "the PostgreSQL cluster is SQL_ASCII and already holds a lemoncello database — recreate it manually as UTF-8: pg_dump the lemoncello DB first, then: pg_dropcluster ${pgver:-17} main --stop && LC_ALL=C.UTF-8 pg_createcluster ${pgver:-17} main --locale=C.UTF-8 --encoding=UTF8 && systemctl start postgresql && re-run install.sh"
+    fi
+    log "cluster is SQL_ASCII — recreating it as UTF-8 (fresh install, no lemoncello database)"
+    pg_dropcluster "$pgver" main --stop
+    LC_ALL=C.UTF-8 pg_createcluster "$pgver" main --locale=C.UTF-8 --encoding=UTF8
+    systemctl start postgresql
   fi
   db_user=lemoncello; db_name=lemoncello; db_pass=lemoncello
   if [ -f "$ENV_FILE" ]; then
     db_pass="$(grep -E '^DATABASE_URL=' "$ENV_FILE" | tail -1 | sed -E 's#.*:([^:@/]+)@.*#\1#')"
   fi
-  sudo -u postgres psql -v ON_ERROR_STOP=0 <<SQL
+  runuser -u postgres -- psql -v ON_ERROR_STOP=0 <<SQL
 DO \$\$ BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '$db_user') THEN
     CREATE ROLE $db_user LOGIN PASSWORD '$db_pass';
@@ -422,7 +432,7 @@ if [ "$UPGRADE" -eq 1 ] && [ -f "$ENV_FILE" ]; then
   step "database backup before upgrade"
   BACKUP_DIR="${DATA_DIR}/backups"
   mkdir -p "$BACKUP_DIR" && chown "$APP_USER:$APP_USER" "$BACKUP_DIR"
-  sudo -u postgres pg_dump lemoncello >"$BACKUP_DIR/lemoncello-$(date +%Y%m%d-%H%M%S).sql" \
+  runuser -u postgres -- pg_dump lemoncello >"$BACKUP_DIR/lemoncello-$(date +%Y%m%d-%H%M%S).sql" \
     || die "pg_dump backup failed — aborting upgrade"
   ok
 fi
