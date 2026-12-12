@@ -403,7 +403,7 @@ export default function Player() {
       {loadError && <p className="error">{loadError}</p>}
       {soundfontMissing && (
         <p className="error small">
-          No soundfont configured (SOUNDFONTS_DIR/SOUNDFONT_PATH) — the score renders but stays silent.
+          No soundfont configured (SOUNDFONTS_DIR) — the score renders but stays silent.
         </p>
       )}
       {soundfontError && <p className="error small">{soundfontError}</p>}

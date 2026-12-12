@@ -52,11 +52,9 @@ class Settings(BaseSettings):
     thumbnail_url_timeout_seconds: int = 15
 
     # Notation player (M3): soundfonts served by the API for alphaSynth.
-    # Not shipped with the app (size/licensing): point them at downloaded
-    # General User GS / MuseScore General .sf2/.sf3 files.
-    # soundfont_path: a single soundfont file (legacy/simple mode).
-    # soundfonts_dir: a directory scanned for *.sf2/*.sf3 — the user picks one in the UI.
-    soundfont_path: str | None = None
+    # Not shipped with the app (size/licensing): point SOUNDFONTS_DIR at a directory
+    # of downloaded General User GS / MuseScore General .sf2/.sf3 files — the user
+    # picks one in the player UI.
     soundfonts_dir: str | None = None
 
 

@@ -1,12 +1,8 @@
 """Soundfonts served to the browser for alphaSynth (M3 notation player).
 
-Two configuration modes (see config.Settings):
-- ``SOUNDFONT_PATH``: a single soundfont file (simple mode);
-- ``SOUNDFONTS_DIR``: a directory scanned for ``*.sf2`` / ``*.sf3`` — the user picks
-  one in the player UI.
-
-The default soundfont is the first detected file (sorted by name, the single file
-first when both are set).
+Single configuration mode (see config.Settings): ``SOUNDFONTS_DIR``, a directory
+scanned for ``*.sf2`` / ``*.sf3`` — the user picks one in the player UI.
+The default soundfont is the first detected file (sorted by name).
 """
 
 from pathlib import Path
@@ -27,10 +23,6 @@ _SOUNDFONT_SUFFIXES = {".sf2", ".sf3"}
 def soundfont_files() -> list[Path]:
     """All detected soundfont files, default first. Empty when nothing is configured."""
     files: list[Path] = []
-    if settings.soundfont_path:
-        single = Path(settings.soundfont_path)
-        if single.is_file():
-            files.append(single)
     if settings.soundfonts_dir:
         directory = Path(settings.soundfonts_dir)
         if directory.is_dir():
@@ -47,8 +39,7 @@ def soundfont_files() -> list[Path]:
 def _not_configured() -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
-        detail="No soundfont available: set SOUNDFONT_PATH (single file) or "
-        "SOUNDFONTS_DIR (directory of .sf2/.sf3 files)",
+        detail="No soundfont available: set SOUNDFONTS_DIR (directory of .sf2/.sf3 files)",
     )
 
 

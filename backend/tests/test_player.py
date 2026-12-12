@@ -279,18 +279,16 @@ def test_soundfont_requires_auth(client):
 def test_soundfont_404_when_not_configured(client, admin, monkeypatch):
     from lemoncello.config import settings
 
-    monkeypatch.setattr(settings, "soundfont_path", None)
     monkeypatch.setattr(settings, "soundfonts_dir", None)
     r = client.get("/soundfont", headers=admin["headers"])
     assert r.status_code == 404
-    assert "SOUNDFONT" in r.json()["detail"]
+    assert "SOUNDFONTS_DIR" in r.json()["detail"]
 
 
-def test_soundfont_404_when_file_missing(client, admin, monkeypatch, tmp_path):
+def test_soundfont_404_when_dir_has_no_soundfont(client, admin, monkeypatch, tmp_path):
     from lemoncello.config import settings
 
-    monkeypatch.setattr(settings, "soundfont_path", str(tmp_path / "nope.sf2"))
-    monkeypatch.setattr(settings, "soundfonts_dir", None)  # ignore any ambient .env
+    monkeypatch.setattr(settings, "soundfonts_dir", str(tmp_path))  # empty dir
     assert client.get("/soundfont", headers=admin["headers"]).status_code == 404
 
 
@@ -299,10 +297,10 @@ def test_soundfont_serves_file_when_configured(
 ):
     from lemoncello.config import settings
 
-    sf = tmp_path / "test.sf2"
-    sf.write_bytes(b"RIFF fake soundfont")
-    monkeypatch.setattr(settings, "soundfont_path", str(sf))
-    monkeypatch.setattr(settings, "soundfonts_dir", None)  # ignore any ambient .env
+    d = tmp_path / "soundfonts"
+    d.mkdir()
+    (d / "test.sf2").write_bytes(b"RIFF fake soundfont")
+    monkeypatch.setattr(settings, "soundfonts_dir", str(d))  # ignore any ambient .env
     r = client.get("/soundfont", headers=admin["headers"])
     assert r.status_code == 200, r.text
     assert r.content == b"RIFF fake soundfont"

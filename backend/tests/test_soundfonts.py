@@ -9,7 +9,6 @@ def soundfonts_dir(tmp_path, monkeypatch):
     """A configured soundfonts directory with two soundfonts and one non-soundfont."""
     from lemoncello.config import settings
 
-    monkeypatch.setattr(settings, "soundfont_path", None)
     d = tmp_path / "soundfonts"
     d.mkdir()
     (d / "b.sf3").write_bytes(b"SF3-bytes")
@@ -24,7 +23,6 @@ def soundfonts_dir(tmp_path, monkeypatch):
 def nothing_configured(monkeypatch):
     from lemoncello.config import settings
 
-    monkeypatch.setattr(settings, "soundfont_path", None)
     monkeypatch.setattr(settings, "soundfonts_dir", None)
 
 
@@ -50,18 +48,6 @@ def test_soundfonts_list_detects_sf2_sf3_sorted_with_default(client, admin, soun
     assert body[0]["is_default"] is True
     assert body[1]["is_default"] is False
     assert body[0]["size_bytes"] == len(b"SF2-bytes")
-
-
-def test_soundfonts_list_single_file_mode(client, admin, monkeypatch, tmp_path):
-    from lemoncello.config import settings
-
-    sf = tmp_path / "only.sf2"
-    sf.write_bytes(b"x")
-    monkeypatch.setattr(settings, "soundfont_path", str(sf))
-    monkeypatch.setattr(settings, "soundfonts_dir", None)
-    r = client.get("/soundfonts", headers=admin["headers"])
-    assert r.status_code == 200
-    assert r.json() == [{"name": "only.sf2", "size_bytes": 1, "is_default": True}]
 
 
 # --- serving ---

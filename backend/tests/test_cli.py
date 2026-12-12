@@ -147,7 +147,6 @@ def test_doctor_check_tool_on_path():
 def test_doctor_check_soundfonts_unset(monkeypatch):
     from lemoncello import doctor
 
-    monkeypatch.setattr(settings, "soundfont_path", None)
     monkeypatch.setattr(settings, "soundfonts_dir", None)
     c = doctor.check_soundfonts()
     assert c.level == "warn" and "silent" in c.hint
@@ -158,7 +157,6 @@ def test_doctor_check_soundfonts_dir_with_file(monkeypatch, tmp_path):
 
     sf = tmp_path / "GeneralUserGS.sf2"
     sf.write_bytes(b"sf2")
-    monkeypatch.setattr(settings, "soundfont_path", None)
     monkeypatch.setattr(settings, "soundfonts_dir", str(tmp_path))
     assert doctor.check_soundfonts().level == "ok"
 

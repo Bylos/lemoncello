@@ -243,7 +243,7 @@ class ScorePdfOut(BaseModel):
 
 
 class SoundfontOut(BaseModel):
-    """A soundfont file detected in SOUNDFONTS_DIR (or the single SOUNDFONT_PATH)."""
+    """A soundfont file detected in SOUNDFONTS_DIR."""
 
     name: str
     size_bytes: int
