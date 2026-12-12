@@ -101,6 +101,10 @@ install_packages() {
   # postgresql-16 when the distro ships it (Ubuntu 24.04), else the distro default
   # (Debian 12 ships 15) — Lemoncello works on PostgreSQL 15+.
   apt-get install -y -qq postgresql-16 >/dev/null 2>&1 || apt-get install -y -qq postgresql
+  # contrib modules: the M1 migration needs the citext extension. Debian bundles contrib
+  # in the server package; Ubuntu splits it into postgresql-contrib-<ver> — without it
+  # `lemoncello migrate` fails and the install aborts before the systemd units.
+  apt-get install -y -qq postgresql-contrib-16 >/dev/null 2>&1 || apt-get install -y -qq postgresql-contrib
   apt-get install -y -qq redis-server xvfb fontconfig libgl1 libfontconfig1 \
     libopengl0 libegl1 libnss3 libatomic1 libxkbcommon0 libdbus-1-3 \
     poppler-utils curl ca-certificates \

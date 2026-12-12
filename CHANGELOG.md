@@ -15,6 +15,10 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 - `docs/dev/setup.md`: the development setup doc now recommends **Ubuntu 24.04 LTS / 26.04 LTS** as the reference distribution and drops all Debian- and LXC-specific notes. Verified end to end on a fresh Debian 13 WSL2 and an Ubuntu 24.04 test system; the doc now installs everything actually needed: `postgresql-contrib` (the `citext` extension used by the schema and the test suite), `file` (used by the step-4 verification command), `fuse3` (the `fusermount` binary — on WSL the `/dev/fuse` node can exist without a working `fusermount`, so the AppImage cannot mount and the app's `--appimage-extract-and-run` fallback does not trigger, failing conversions with `open dir error: No such file or directory`), and the MuseScore AppImage runtime libraries `libegl1 libxkbcommon0 libdbus-1-3 libglib2.0-0(t64) libpipewire-0.3-0(t64)` (required on the no-FUSE `--appimage-extract-and-run` path). Step 6 now creates the dedicated `lemoncello_test` database (pytest otherwise fails with `database "lemoncello_test" does not exist`), and the soundfont URL now points to the official GeneralUser-GS GitHub repository — the old schristiancollins.com direct link serves the site's HTML page (verified `RIFF` magic on the new download).
 
+### Fixed
+
+- `scripts/install.sh`: install the PostgreSQL contrib modules (`postgresql-contrib-16`, falling back to the `postgresql-contrib` metapackage). The M1 migration runs `CREATE EXTENSION IF NOT EXISTS citext`; Debian bundles contrib in the server package, but on Ubuntu 24.04 `postgresql-16` alone does not ship it, so `lemoncello migrate` failed with `extension "citext" is not available` and the install aborted before `install_services` — no systemd units, empty `journalctl`, `/health` down. Reproduced on a fresh Ubuntu 24.04 LXC; the doctor showed `relation "alembic_version" does not exist`.
+
 ## [0.1.1] - 2026-12-12
 
 ### Fixed
