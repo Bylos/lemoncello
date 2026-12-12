@@ -254,7 +254,11 @@ install_venv() {
   # secrets (the env file is chmod 600), world-readable is fine.
   chmod 755 "$APP_HOME"
   chmod -R a+rX "$VENV"
-  [ -d "$UV_PYTHON_INSTALL_DIR" ] && chmod -R a+rX "$UV_PYTHON_INSTALL_DIR"
+  # errexit-safe: with `set -e`, a bare `[ -d ... ] && chmod ...` as the last line of
+  # the function makes install_venv return 1 when the dir is absent (Ubuntu 24.04 ships
+  # Python 3.12, so uv never downloads a standalone build into UV_PYTHON_INSTALL_DIR)
+  # and the script dies silently right after the wheel install.
+  if [ -d "$UV_PYTHON_INSTALL_DIR" ]; then chmod -R a+rX "$UV_PYTHON_INSTALL_DIR"; fi
 }
 
 # ---------------------------------------------------------------- configuration
