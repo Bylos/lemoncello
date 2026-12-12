@@ -11,6 +11,10 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Changed
+
+- `docs/dev/setup.md`: the development setup doc now recommends **Ubuntu 24.04 LTS / 26.04 LTS** as the reference distribution and drops all Debian- and LXC-specific notes. Verified end to end on a fresh Debian 13 WSL2 and an Ubuntu 24.04 test system; the doc now installs everything actually needed: `postgresql-contrib` (the `citext` extension used by the schema and the test suite), `file` (used by the step-4 verification command), `fuse3` (the `fusermount` binary — on WSL the `/dev/fuse` node can exist without a working `fusermount`, so the AppImage cannot mount and the app's `--appimage-extract-and-run` fallback does not trigger, failing conversions with `open dir error: No such file or directory`), and the MuseScore AppImage runtime libraries `libegl1 libxkbcommon0 libdbus-1-3 libglib2.0-0(t64) libpipewire-0.3-0(t64)` (required on the no-FUSE `--appimage-extract-and-run` path). Step 6 now creates the dedicated `lemoncello_test` database (pytest otherwise fails with `database "lemoncello_test" does not exist`), and the soundfont URL now points to the official GeneralUser-GS GitHub repository — the old schristiancollins.com direct link serves the site's HTML page (verified `RIFF` magic on the new download).
+
 ## [0.1.1] - 2026-12-12
 
 ### Fixed
