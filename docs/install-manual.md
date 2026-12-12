@@ -42,8 +42,10 @@ bash /tmp/install.sh \
 1. **Edit `/etc/lemoncello.env`** (never overwritten by re-runs): set `BASE_URL` to
    your public URL, and optionally the OIDC block (`OIDC_ISSUER` / `OIDC_CLIENT_ID` /
    `OIDC_CLIENT_SECRET` — SSO is disabled when unset; HTTPS is effectively required
-   for OIDC) and `SOUNDFONTS_DIR` pointing at a downloaded soundfont (e.g. General
-   User GS `.sf2` — soundfonts are not shipped). Then:
+   for OIDC). The install already downloads the Leland engraving font (OFL) and the
+   GeneralUser GS soundfont (`SOUNDFONTS_DIR=/opt/lemoncello/soundfonts` is set for
+   you — soundfonts are deployment assets, never shipped in the wheel); replace the
+   soundfont with another `.sf2`/`.sf3` in that directory if you prefer. Then:
    ```bash
    systemctl restart lemoncello-api lemoncello-worker
    ```

@@ -212,21 +212,13 @@ def check_fonts() -> Check:
         "fonts",
         "warn",
         "no Leland/Bravura engraving font found",
-        "apt install fonts-leland (the MuseScore AppImage also bundles them); run fc-cache -f",
+        "install.sh downloads Leland (OFL) from musescore/MuseScore into /usr/share/fonts;"
+        " manually: put Leland.otf under /usr/share/fonts/opentype/leland/ and run fc-cache -f",
     )
 
 
 def check_soundfonts() -> Check:
     """Soundfonts are deployment assets (not shipped): the player is silent without one."""
-    if settings.soundfont_path:
-        if Path(settings.soundfont_path).is_file():
-            return Check("soundfonts", "ok", f"SOUNDFONT_PATH {settings.soundfont_path}")
-        return Check(
-            "soundfonts",
-            "warn",
-            f"SOUNDFONT_PATH {settings.soundfont_path} does not exist",
-            "download e.g. General User GS (.sf2) and fix SOUNDFONT_PATH in the env file",
-        )
     if settings.soundfonts_dir:
         files = (
             sorted(p for p in Path(settings.soundfonts_dir).glob("*.sf[23]") if p.is_file())
@@ -246,7 +238,7 @@ def check_soundfonts() -> Check:
     return Check(
         "soundfonts",
         "warn",
-        "no soundfont configured (SOUNDFONT_PATH / SOUNDFONTS_DIR unset)",
+        "no soundfont configured (SOUNDFONTS_DIR unset)",
         "scores render but playback stays silent until a soundfont is configured",
     )
 

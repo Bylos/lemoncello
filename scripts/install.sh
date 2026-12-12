@@ -119,10 +119,59 @@ install_packages() {
   # FUSE in an unprivileged LXC): glib + pipewire; t64 renames on newer distros
   apt-get install -y -qq libglib2.0-0t64 >/dev/null 2>&1 || apt-get install -y -qq libglib2.0-0
   apt-get install -y -qq libpipewire-0.3-0t64 >/dev/null 2>&1 || apt-get install -y -qq libpipewire-0.3-0
-  # Engraving fonts (best effort — the AppImage also bundles them)
-  apt-get install -y -qq fonts-leland >/dev/null 2>&1 || true
   systemctl enable --now postgresql redis-server >/dev/null 2>&1 || true
   ok
+}
+
+# ---------------------------------------------------------------- engraving fonts
+# There is no fonts-leland package in Debian/Ubuntu repos (verified on 12/13,
+# 24.04/26.04) and the MuseScore AppImage does not expose Leland as loose files
+# (it embeds it in its binary resources, invisible to fontconfig). The official
+# source is the MuseScore repo itself (OFL license), pinned to MSCORE_VERSION.
+install_fonts() {
+  if command -v fc-list >/dev/null 2>&1 && fc-list 2>/dev/null | grep -qiE "leland|bravura"; then
+    step "engraving fonts (already present in fontconfig)"; ok; return
+  fi
+  step "engraving fonts Leland (OFL, musescore/MuseScore v$MSCORE_VERSION)"
+  local dir="/usr/share/fonts/opentype/leland"
+  local base="https://raw.githubusercontent.com/musescore/MuseScore/v${MSCORE_VERSION}/fonts/leland"
+  local f
+  mkdir -p "$dir"
+  for f in Leland.otf LelandText.otf; do
+    curl -fL --retry 3 -o "$dir/$f" "$base/$f" \
+      || { log "font $f download failed — MuseScore's embedded fonts still render conversions; doctor will warn"; rm -f "$dir/$f"; }
+  done
+  fc-cache -f >/dev/null 2>&1 || true
+  ok
+}
+
+# ---------------------------------------------------------------- soundfont
+# Soundfonts are deployment assets, not shipped in the wheel: download GeneralUser GS
+# from its official repository at install time (License v2.0: free of charge, free to
+# use in software projects). Without it the player renders scores but stays silent.
+install_soundfont() {
+  local dir="$APP_HOME/soundfonts"
+  local url="https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/main/GeneralUser-GS.sf2"
+  if [ -f "$dir/GeneralUser-GS.sf2" ]; then
+    step "soundfont $dir/GeneralUser-GS.sf2"; ok
+  else
+    step "soundfont GeneralUser GS (official repo, ~31 MB)"
+    mkdir -p "$dir"
+    if curl -fL --retry 3 -o "$dir/GeneralUser-GS.sf2" "$url" \
+       && [ "$(head -c4 "$dir/GeneralUser-GS.sf2")" = "RIFF" ]; then
+      chmod 644 "$dir/GeneralUser-GS.sf2"
+      ok
+    else
+      rm -f "$dir/GeneralUser-GS.sf2"
+      log "soundfont download failed or invalid — playback stays silent; set SOUNDFONTS_DIR in $ENV_FILE manually"
+    fi
+  fi
+  # Point the env file at the soundfonts directory. Never overwrite an existing
+  # SOUNDFONTS_DIR: on re-runs the user may have customized it (or the file was set
+  # by hand) — the install must stay idempotent and non-destructive.
+  if [ -f "$dir/GeneralUser-GS.sf2" ] && ! grep -q "^SOUNDFONTS_DIR=" "$ENV_FILE" 2>/dev/null; then
+    printf 'SOUNDFONTS_DIR=%s\n' "$dir" >>"$ENV_FILE"
+  fi
 }
 
 # ---------------------------------------------------------------- MuseScore 4
@@ -474,10 +523,12 @@ main() {
   log "Lemoncello install (channel 1: manual) — env file: $ENV_FILE, data: $DATA_DIR, version: $VERSION"
   install_packages
   install_mscore
+  install_fonts
   install_user
   install_uv
   setup_data_dir
   write_env_file
+  install_soundfont
   setup_database
   install_venv
 
