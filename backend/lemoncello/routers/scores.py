@@ -73,7 +73,14 @@ _MIME_FORMATS: dict[str, SourceFormat] = {
 # Formats whose container is a ZIP, distinguished by their content.
 _ZIP_FORMATS = {SourceFormat.mscz, SourceFormat.gpx}
 # Formats python-magic cannot identify: accepted only with a matching extension.
-_OPAQUE_FORMATS = {SourceFormat.gp: "gp", SourceFormat.gp5: "gp5"}
+# GP3/GP4 are the same binary family as GP ("gp"); GP5 and the ZIP-based GP6+ (.gp/.gpx)
+# have their own handling above.
+_OPAQUE_FORMATS = {
+    "gp": SourceFormat.gp,
+    "gp3": SourceFormat.gp,
+    "gp4": SourceFormat.gp,
+    "gp5": SourceFormat.gp5,
+}
 
 
 def detect_format(head: bytes, filename: str) -> SourceFormat | None:
@@ -87,9 +94,7 @@ def detect_format(head: bytes, filename: str) -> SourceFormat | None:
         return _detect_zip_format(head)
     if mime == "application/octet-stream":
         ext = Path(filename).suffix.lower().lstrip(".")
-        for fmt, fmt_ext in _OPAQUE_FORMATS.items():
-            if ext == fmt_ext:
-                return fmt
+        return _OPAQUE_FORMATS.get(ext)
     return None
 
 

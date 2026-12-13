@@ -17,6 +17,7 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ### Fixed
 
+- Upload: `.gp3` / `.gp4` files were rejected with 415 — the opaque-format fallback in `detect_format` only knew the `gp` and `gp5` extensions. `gp3`/`gp4` are now accepted (mapped to the `gp` format, converted by MuseScore like the other Guitar Pro versions). Regression test in `test_scores.py`.
 - M7 admin page empty in the UI: the `/admin` API prefix was missing from the Vite dev proxy (`frontend/vite.config.ts`) and from the nginx API regex in `scripts/install.sh`, so `/admin/users` was answered by the SPA shell (index.html) instead of the API and the users table rendered no rows. Both configs now route `/admin` to the API.
 
 ### Added
