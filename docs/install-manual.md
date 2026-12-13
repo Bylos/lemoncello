@@ -52,12 +52,12 @@ sudo bash /tmp/install.sh \
 ## After the install
 
 1. **Frontend**: `install.sh` deploys the SPA (the `frontend-dist.tgz` asset of the
-   release) behind **nginx on the LXC**, listening on `:8080` (flag `--web-port`).
+   release) behind **nginx**, listening on `:8080` (flag `--web-port`).
    The web UI is therefore reachable on the LAN in plain HTTP at
    `http://<host>:8080/`; the REST API itself stays on `127.0.0.1:8000` and is
    never exposed — nginx proxies the API paths to it on the same origin. For the
    public internet path, point your reverse proxy (e.g. Caddy on your OVH server)
-   at `http://<lxc-wireguard-ip>:8080` and set
+   at `http://<host>:8080` and set
    `BASE_URL=https://your-public-domain` (HTTPS must be added by your proxy, and is
    effectively required for OIDC).
 2. **First account**: open the site, register — the first **local** account becomes
