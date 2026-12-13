@@ -419,6 +419,29 @@ server {
     server_name _;
     root $FRONTEND_DIR;
     index index.html;
+    # Vite build assets: explicit MIME types — the stock mime.types has no 'mjs'
+    # entry, and browsers reject module scripts (pdf.worker.mjs, the alphaTab
+    # worker) unless served with a JavaScript MIME type. Content-hashed file
+    # names allow long caching.
+    location /assets/ {
+        types {
+            text/javascript            js mjs;
+            text/css                   css;
+            image/png                  png;
+            image/jpeg                 jpg jpeg;
+            image/svg+xml              svg;
+            image/webp                 webp;
+            image/gif                  gif;
+            image/x-icon               ico;
+            font/woff                  woff;
+            font/woff2                 woff2;
+            application/wasm           wasm;
+            application/json           json;
+            application/manifest+json  webmanifest;
+        }
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        try_files \$uri =404;
+    }
     # SPA: non-file paths fall back to index.html
     location / { try_files \$uri /index.html; }
     # REST API on the same origin (the SPA uses relative fetch paths).
