@@ -435,6 +435,7 @@ server {
             image/x-icon               ico;
             font/woff                  woff;
             font/woff2                 woff2;
+            font/otf                   otf;
             application/wasm           wasm;
             application/json           json;
             application/manifest+json  webmanifest;
