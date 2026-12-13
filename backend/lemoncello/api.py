@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from lemoncello import __version__
 from lemoncello.config import settings
 from lemoncello.health import health_report
-from lemoncello.routers import audio_tracks, auth, libraries, scores, soundfonts
+from lemoncello.routers import admin, audio_tracks, auth, libraries, scores, soundfonts
 
 logger = logging.getLogger("lemoncello")
 
@@ -37,6 +37,7 @@ app = FastAPI(
 )
 
 app.include_router(auth.router)
+app.include_router(admin.router)
 app.include_router(libraries.router)
 app.include_router(scores.router)
 app.include_router(audio_tracks.router)

@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from lemoncello import storage, worker
 from lemoncello.deps import get_current_user, get_db
-from lemoncello.models import AudioFormat, AudioTrack, LibraryRole, Score, SourceFormat, User
+from lemoncello.models import AudioFormat, AudioTrack, Score, SourceFormat, User, UserLevel
 from lemoncello.routers.scores import detect_format, get_score_with_access, save_upload
 from lemoncello.schemas import AudioTrackOut, AudioTrackUpdate
 
@@ -90,8 +90,8 @@ async def add_audio_track(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> AudioTrackOut:
-    """Attach an audio file (MP3/OGG/MIDI) to a score. Manager+ only."""
-    score = get_score_with_access(score_id, LibraryRole.manager, user, db)
+    """Attach an audio file (MP3/OGG/MIDI) to a score. Standard+ only."""
+    score = get_score_with_access(score_id, UserLevel.standard, user, db)
     if not file.filename:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Missing filename"
@@ -168,8 +168,8 @@ def update_audio_track(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> AudioTrackOut:
-    """Rename a track, set it as default (exclusive) or set its midi_channel_map. Manager+."""
-    score = get_score_with_access(score_id, LibraryRole.manager, user, db)
+    """Rename a track, set it as default (exclusive) or set its midi_channel_map. Standard+."""
+    score = get_score_with_access(score_id, UserLevel.standard, user, db)
     track = _get_track(score, track_id, db)
     data = payload.model_dump(exclude_unset=True)
     if (
@@ -197,7 +197,7 @@ def delete_audio_track(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> None:
-    score = get_score_with_access(score_id, LibraryRole.manager, user, db)
+    score = get_score_with_access(score_id, UserLevel.standard, user, db)
     track = _get_track(score, track_id, db)
     path = Path(track.storage_path)
     db.delete(track)
@@ -212,9 +212,9 @@ def retry_audio_track(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> AudioTrackOut:
-    """Re-queue the MIDI -> MP3 rendering of a track (manager+). Useful for tracks
+    """Re-queue the MIDI -> MP3 rendering of a track (standard+). Useful for tracks
     uploaded before the conversion was wired, or after a failed conversion."""
-    score = get_score_with_access(score_id, LibraryRole.manager, user, db)
+    score = get_score_with_access(score_id, UserLevel.standard, user, db)
     track = _get_track(score, track_id, db)
     if track.format != AudioFormat.midi:
         raise HTTPException(

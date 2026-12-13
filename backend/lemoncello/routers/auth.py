@@ -13,14 +13,14 @@ from sqlalchemy.orm import Session
 from lemoncello import oidc
 from lemoncello.config import settings
 from lemoncello.deps import get_current_user, get_db
-from lemoncello.models import User
+from lemoncello.models import User, UserLevel
 from lemoncello.schemas import (
     AuthConfig,
+    ProfileUpdate,
     Token,
     UserCreate,
     UserLogin,
     UserOut,
-    UserPreferencesUpdate,
 )
 from lemoncello.security import create_access_token, hash_password, verify_password
 
@@ -57,8 +57,9 @@ def register(payload: UserCreate, db: Session = Depends(get_db)) -> User:
     existing = db.execute(select(User).where(User.email == payload.email)).scalar_one_or_none()
     if existing is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
-    # Bootstrap: the first LOCAL account becomes the server admin. OIDC-provisioned
-    # accounts are always normal users (promotion happens from the admin page, M7).
+    # Bootstrap: the first LOCAL account becomes the server admin. Every other new
+    # account (local registration or OIDC auto-provisioning) starts as a guest and is
+    # promoted from the admin page (M7).
     is_first_local = (
         db.execute(
             select(func.count()).select_from(User).where(User.password_hash.is_not(None))
@@ -69,7 +70,7 @@ def register(payload: UserCreate, db: Session = Depends(get_db)) -> User:
         email=payload.email,
         password_hash=hash_password(payload.password),
         display_name=payload.display_name,
-        is_admin=is_first_local,
+        level=UserLevel.admin if is_first_local else UserLevel.guest,
     )
     db.add(user)
     db.commit()
@@ -168,7 +169,7 @@ def oidc_callback(request: Request, db: Session = Depends(get_db)) -> RedirectRe
             email=email,
             password_hash=None,
             display_name=display_name,
-            is_admin=False,
+            level=UserLevel.guest,
             oidc_subject=sub,
         )
         db.add(user)
@@ -193,12 +194,16 @@ def me(user: User = Depends(get_current_user)) -> User:
 
 @router.patch("/me", response_model=UserOut)
 def update_me(
-    payload: UserPreferencesUpdate,
+    payload: ProfileUpdate,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> User:
-    """Merge per-user UI preferences (e.g. {"soundfont": "GeneralUserGS.sf2"})."""
-    user.preferences = {**(user.preferences or {}), **payload.preferences}
+    """Profile page (M7): change the visible display name and merge per-user UI
+    preferences (e.g. {"soundfont": "GeneralUserGS.sf2"})."""
+    if payload.display_name is not None:
+        user.display_name = payload.display_name
+    if payload.preferences is not None:
+        user.preferences = {**(user.preferences or {}), **payload.preferences}
     db.commit()
     db.refresh(user)
     return user

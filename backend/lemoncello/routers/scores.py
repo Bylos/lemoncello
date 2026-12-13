@@ -33,14 +33,14 @@ from lemoncello.models import (
     DerivedFile,
     DerivedKind,
     Library,
-    LibraryMembership,
-    LibraryRole,
+    LibraryUserGrant,
     PlaybackSetting,
     Score,
     ScoreStatus,
     SourceFile,
     SourceFormat,
     User,
+    UserLevel,
 )
 from lemoncello.rescan import has_convertible_source, rescan_scores
 from lemoncello.schemas import (
@@ -176,7 +176,7 @@ async def upload_score(
     tags: str | None = Form(default=None),
     difficulty: int | None = Form(default=None),
     ctx: tuple[User, Session, Library] = Depends(
-        require_library_access(min_role=LibraryRole.manager)
+        require_library_access(min_level=UserLevel.standard)
     ),
 ) -> ScoreOut:
     user, db, library = ctx
@@ -289,7 +289,7 @@ async def add_source_file(
     if score is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Score not found")
     # Reuse the library access check with the score's library.
-    dep = require_library_access(min_role=LibraryRole.manager)
+    dep = require_library_access(min_level=UserLevel.standard)
     _, db, _library = dep(score.library_id, user, db)
 
     if not file.filename:
@@ -341,11 +341,24 @@ async def add_source_file(
 
 
 def _visible_library_ids(db: Session, user: User) -> list[uuid.UUID] | None:
-    """None means 'all libraries' (server admin)."""
-    if user.is_admin:
+    """None means 'all libraries' (admin). Others: unrestricted libraries plus
+    restricted libraries where the user holds an explicit grant (M7)."""
+    if user.level == UserLevel.admin:
         return None
     rows = (
-        db.execute(select(LibraryMembership.library_id).where(LibraryMembership.user_id == user.id))
+        db.execute(
+            select(Library.id).where(
+                or_(
+                    Library.is_restricted.is_(False),
+                    select(LibraryUserGrant.library_id)
+                    .where(
+                        LibraryUserGrant.library_id == Library.id,
+                        LibraryUserGrant.user_id == user.id,
+                    )
+                    .exists(),
+                )
+            )
+        )
         .scalars()
         .all()
     )
@@ -475,7 +488,7 @@ def update_score(
     score = db.get(Score, score_id)
     if score is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Score not found")
-    dep = require_library_access(min_role=LibraryRole.manager)
+    dep = require_library_access(min_level=UserLevel.standard)
     dep(score.library_id, user, db)
     data = payload.model_dump(exclude_unset=True)
     user_fields = set(score.metadata_json.get("user_fields") or [])
@@ -500,7 +513,7 @@ def delete_score(
     score = db.get(Score, score_id)
     if score is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Score not found")
-    dep = require_library_access(min_role=LibraryRole.manager)
+    dep = require_library_access(min_level=UserLevel.standard)
     dep(score.library_id, user, db)
     library_id = score.library_id
     db.delete(score)
@@ -509,12 +522,12 @@ def delete_score(
 
 
 def get_score_with_access(
-    score_id: uuid.UUID, min_role: LibraryRole | None, user: User, db: Session
+    score_id: uuid.UUID, min_level: UserLevel | None, user: User, db: Session
 ) -> Score:
     score = db.get(Score, score_id)
     if score is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Score not found")
-    dep = require_library_access(min_role=min_role)
+    dep = require_library_access(min_level=min_level)
     dep(score.library_id, user, db)
     return score
 
@@ -529,8 +542,8 @@ def retry_score(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ScoreOut:
-    """Manual retry of a failed (or interrupted) conversion. Manager+ only."""
-    score = get_score_with_access(score_id, LibraryRole.manager, user, db)
+    """Manual retry of a failed (or interrupted) conversion. Standard+ only."""
+    score = get_score_with_access(score_id, UserLevel.standard, user, db)
     if score.status == ScoreStatus.ready:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Score is already ready")
     score.status = ScoreStatus.pending
@@ -548,7 +561,7 @@ def retry_score(
 def rescan_library(
     library_id: uuid.UUID,
     ctx: tuple[User, Session, Library] = Depends(
-        require_library_access(min_role=LibraryRole.manager)
+        require_library_access(min_level=UserLevel.standard)
     ),
 ) -> RescanOut:
     """Library-wide regeneration: derived files are a cache, delete and rebuild them.
@@ -594,12 +607,12 @@ async def set_thumbnail(
     file: UploadFile | None = File(default=None),
     url: str | None = Form(default=None),
 ) -> ScoreOut:
-    """Replace the generated first-page thumbnail with a custom one (manager+).
+    """Replace the generated first-page thumbnail with a custom one (standard+).
 
     Multipart form: either an image `file` (PNG/JPEG/WebP/GIF) or an online image `url`
     fetched and validated server-side.
     """
-    score = get_score_with_access(score_id, LibraryRole.manager, user, db)
+    score = get_score_with_access(score_id, UserLevel.standard, user, db)
     # Swagger "send empty value" submits url="": treat blank strings as absent.
     url = url.strip() if url else None
     has_file = file is not None and bool(file.filename)
