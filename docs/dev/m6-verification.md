@@ -55,7 +55,7 @@ shell scripts; the package never performs system administration:
   `User=lemoncello`, `EnvironmentFile=/etc/lemoncello.env`, `Restart=always`,
   calling the CLI (`serve` / `worker`).
 - `docs/install-manual.md` — user-facing manual install doc (one command, post-install
-  config, edge requirements, day-2 CLI, upgrade, troubleshooting, layout).
+  config, edge requirements, operations CLI, upgrade, troubleshooting, layout).
 
 ### Tests
 

@@ -11,7 +11,7 @@
 [![Docker](https://img.shields.io/badge/Docker-not%20used-blue.svg)](docs/dev/architecture.md)
 
 > [!NOTE]
-> Issues and pull request are not enabled at that time. Forks are welcome, though: anyone is encouraged to fork the project, take ownership of it, and contribute improvements to it, in compliance with the terms of the license.
+> Issues and pull requests are not enabled at that time. Forks are welcome, though: anyone is encouraged to fork the project, take ownership of it, and contribute improvements to it, in compliance with the terms of the license.
 
 ## Description
 
@@ -27,7 +27,7 @@ browse it from any browser, and play it back with synchronized audio.
 - Notation player: alphaTab rendering with alphaSynth audio synthesized in the browser (per-track mute/solo/volume, playback cursor)
 - PDF player: PDF.js with manual page turning and optional associated audio tracks
 - Authentication: local accounts (argon2id) plus optional SSO through any external OIDC provider
-- Deployment: manual install, Proxmox community script, Docker; plain HTTP on a local port behind your own reverse proxy
+- Deployment: manual install (`install.sh` + systemd + bundled nginx serving the web UI on the LAN, API on loopback); Proxmox community script and Docker Compose planned (M9)
 
 **Stack**: FastAPI + PostgreSQL 16 + Celery/Redis backend, React 18 + TypeScript + Vite frontend.
 
@@ -57,14 +57,16 @@ account as bootstrap admin)
 
 ## Installation
 
-Lemoncello is firstly designed to run both directly on a Linux system (Debian 12+ / Ubuntu 24.04 LTS+),
+Lemoncello is firstly designed to run directly on a Linux system (Debian 12+ / Ubuntu 24.04 LTS+),
 each service is a standard systemd unit and the score storage
-lives on a dedicated `/data` mount. The application itself serves **plain HTTP on a local
-port** (default 8000). TLS, HTTPS, domain name and reverse proxy are **out of the
-application's scope** and left to you (Caddy, Nginx, Traefik, or an existing central reverse
-proxy). Edge requirements: proxy to the local port, upload limit ≥ 100 MB, HTTPS
-recommended (effectively required for OIDC), and `BASE_URL` set to the public URL.
-Future releases (> v1.0) will include Docker installation.
+lives on a dedicated `/data` mount. The manual install serves the **web UI on the LAN through
+a bundled nginx** (default port 8080), which also reverse-proxies the REST API on the same
+origin; the API itself binds **loopback only** (127.0.0.1:8000) and is never exposed directly.
+TLS, HTTPS, domain name and the public edge are **out of the application's scope** and left to
+your own reverse proxy in front (Caddy, Nginx, Traefik, or an existing central reverse proxy).
+Edge requirements: proxy to the LAN port, upload limit ≥ 100 MB, HTTPS recommended
+(effectively required for OIDC), and `BASE_URL` set to the public URL.
+The Docker Compose channel is planned (see the roadmap, M9).
 
 Three publication channels are planned, developed in this order:
 
@@ -85,10 +87,13 @@ troubleshooting) is documented in **[docs/dev/setup.md](docs/dev/setup.md)**.
 Quick start, once the environment is set up:
 
 ```bash
+# in a first terminal
 uv sync
 uv run alembic upgrade head
-uv run uvicorn lemoncello.api:app --reload --host 0.0.0.0 --port 8000   # API + Swagger at /docs
+uv run uvicorn lemoncello.api:app --reload --host 127.0.0.1 --port 8000   # API + Swagger at /docs
+# in a second terminal
 uv run celery -A lemoncello.worker worker --loglevel=info               # conversion worker
+# in a third terminal
 cd frontend && pnpm install && pnpm dev                                # frontend on :5173
 ```
 
@@ -96,7 +101,7 @@ cd frontend && pnpm install && pnpm dev                                # fronten
 
 This project is primarily vibe-coded with Mistral Large 4.
 
-Issues and pull request are not enabled at that time. Forks are welcome, though: anyone is encouraged to fork the project, take ownership of it, and contribute improvements to it, in compliance with the terms of the license.
+Issues and pull requests are not enabled at that time. Forks are welcome, though: anyone is encouraged to fork the project, take ownership of it, and contribute improvements to it, in compliance with the terms of the license.
 
 ## License
 
