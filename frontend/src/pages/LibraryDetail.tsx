@@ -18,6 +18,10 @@ type Sort = (typeof SORTS)[number];
  * they never go through the MuseScore conversion and are playable from the source file. */
 const ALPHATAB_NATIVE_FORMATS = new Set(["gp", "gpx", "gp5"]);
 
+/** Notation formats (.mscz + Guitar Pro): the file itself is rendered with audio in the
+ * notation player, so attaching audio tracks (a PDF-player feature) makes no sense. */
+const NOTATION_FORMATS = new Set(["mscz", ...ALPHATAB_NATIVE_FORMATS]);
+
 /** Ready scores with a derived .mxl (converted .mscz) or a native Guitar Pro source
  * file open in the notation player. */
 function isPlayable(s: Score): boolean {
@@ -292,7 +296,9 @@ function EditScoreDialog({
           />
         </label>
         {thumbFile && <p className="small muted">New thumbnail: {thumbFile.name}</p>}
-        {canManage && <AudioTracksEditor score={score} libraryId={libraryId} />}
+        {canManage && !NOTATION_FORMATS.has(score.source_files[0]?.format ?? "") && (
+          <AudioTracksEditor score={score} libraryId={libraryId} />
+        )}
         <div className="modal-actions">
           <button onClick={save} disabled={saving}>
             {saving ? "Saving…" : "Save"}
@@ -584,8 +590,9 @@ export default function LibraryDetail() {
   );
 }
 
-/** Manager+ editor for the audio tracks attached to a score (M4 PDF player):
- * upload MP3/OGG/MIDI, set the default track, delete. */
+/** Manager+ editor for the audio tracks attached to a PDF score (M4 PDF player):
+ * upload MP3/OGG/MIDI, set the default track, delete. Hidden for notation formats
+ * (.mscz / Guitar Pro), whose file is rendered with audio directly by alphaTab. */
 function AudioTracksEditor({ score, libraryId }: { score: Score; libraryId: string }) {
   const queryClient = useQueryClient();
   const [file, setFile] = useState<File | null>(null);

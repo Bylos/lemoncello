@@ -21,11 +21,11 @@ browse it from any browser, and play it back with synchronized audio.
 ## Features
 
 - Global permission levels (guest / standard / admin) with an admin page and per-library visibility grants (restricted libraries visible only to granted users)
-- Score formats: MuseScore (`.mscz`), Guitar Pro (`.gp` / `.gpx` / `.gp5`), PDF
-- Audio tracks: MIDI, MP3/OGG audio tracks
-- Automatic conversion of notation files to an internal compressed MusicXML (`.mxl`) via MuseScore 4 headless, run as an isolated subprocess (GPL containment); derived files (MusicXML, PDF export, thumbnail) are a regenerable cache of the originals
-- Notation player: alphaTab rendering with alphaSynth audio synthesized in the browser (per-track mute/solo/volume, playback cursor)
-- PDF player: PDF.js with manual page turning and optional associated audio tracks
+- Score formats: MuseScore (`.mscz`), Guitar Pro (`.gp` / `.gp3` / `.gp4` / `.gp5` / `.gpx`), PDF
+  - **MuseScore (`.mscz`)**: converted to an internal compressed MusicXML (`.mxl`) by MuseScore 4 headless, run as an isolated subprocess (GPL containment); the derived files (MusicXML, PDF export, thumbnail) are a regenerable cache of the original, with retry/rescan and custom thumbnails
+  - **Guitar Pro (GP3-GP8)**: read **directly** by alphaTab — never converted, so the tablature is preserved; playable immediately after upload, no conversion step
+  - **PDF**: displayed with PDF.js, manual page turning (keyboard, click, tap), with optional associated audio tracks (MP3/OGG, or MIDI rendered to MP3) and track switching during playback
+- Notation player: alphaTab rendering with alphaSynth audio synthesized in the browser from a soundfont served by the API (per-track mute/solo/volume, playback cursor, per-user playback settings); notation display modes (tablature / standard / both) and a layout selector (parchment with variable bar widths by default)
 - Authentication: local accounts (argon2id) plus optional SSO through any external OIDC provider
 - Deployment: manual install (`install.sh` + systemd + bundled nginx serving the web UI on the LAN, API on loopback); Proxmox community script and Docker Compose planned (M9)
 

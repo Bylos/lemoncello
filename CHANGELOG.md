@@ -14,6 +14,8 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 ### Changed
 
 - Notation player: layout selector (Page / Parchment), **Parchment now the default**. Page justifies every row to the full width (one very dense bar stretches the whole row); Parchment keeps page-style rows but sizes each bar from the file's own layout, giving variable bar widths.
+- Score edition dialog: the audio-track section no longer appears for MuseScore / Guitar Pro scores — the notation file itself is rendered with audio in the notation player; audio tracks only apply to PDF scores.
+- README features: per-format sub-sections (MuseScore conversion, native Guitar Pro, PDF + audio tracks); removed the stale "automatic conversion of notation files" bullet (only `.mscz` is converted since 0.7.1).
 
 ## [0.7.1] - 2026-12-13
 
