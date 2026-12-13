@@ -11,6 +11,8 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-13
+
 ### Changed
 
 - Images: doubled the **stored** resolution of score thumbnails (`THUMBNAIL_HEIGHT` 200 → 400) and library covers (`COVER_HEIGHT` 120 → 240) — the frontend display slots stay at 200/120 px, so images are stored at 2x and downscaled by the browser (crisper rendering, no visible pixelation). Existing stored images keep their resolution until re-uploaded / regenerated (rescan).
