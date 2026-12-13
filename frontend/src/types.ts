@@ -117,7 +117,8 @@ export interface ScorePlayerOut {
   status: string;
   source_format: string | null;
   playable: boolean;
-  musicxml_file_id: string | null;
+  /** File alphaTab loads: the derived .mxl (converted .mscz) or the Guitar Pro source. */
+  play_file_id: string | null;
   duration_seconds: number | null;
   library_id: string;
   library_name: string;

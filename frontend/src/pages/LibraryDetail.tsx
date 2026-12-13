@@ -14,9 +14,16 @@ function StatusBadge({ status }: { status: string }) {
 }
 type Sort = (typeof SORTS)[number];
 
-/** Only ready scores with a derived .mxl open in the notation player (M3). */
+/** Guitar Pro formats (GP3-GP8) are imported natively by alphaTab, tablature kept —
+ * they never go through the MuseScore conversion and are playable from the source file. */
+const ALPHATAB_NATIVE_FORMATS = new Set(["gp", "gpx", "gp5"]);
+
+/** Ready scores with a derived .mxl (converted .mscz) or a native Guitar Pro source
+ * file open in the notation player. */
 function isPlayable(s: Score): boolean {
-  return s.status === "ready" && s.derived_files.some((f) => f.kind === "musicxml");
+  if (s.status !== "ready") return false;
+  if (s.derived_files.some((f) => f.kind === "musicxml")) return true;
+  return ALPHATAB_NATIVE_FORMATS.has(s.source_files[0]?.format ?? "");
 }
 
 /** Routing by type (M3/M4): a PDF source opens the PDF player; a converted notation

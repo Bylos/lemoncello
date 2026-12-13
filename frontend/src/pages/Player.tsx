@@ -28,9 +28,56 @@ interface MixerRow {
   volume: number;
 }
 
-/** A score is playable in the notation player only with a derived .mxl (M2 pipeline). */
+/** Notation display mode: alphaTab exposes showTablature / showStandardNotation per
+ * stave (track.staves) — mutating them + api.render() switches the rendering live. */
+type DisplayMode = "tab" | "standard" | "both";
+
+/** Per-stave display capabilities, snapshotted from the flags the file itself declares:
+ * a MuseScore file without tablature cannot render tab (forcing the flag makes alphaTab
+ * throw), a pure-tab Guitar Pro stave cannot render standard notation. */
+interface StaveCaps {
+  tab: boolean;
+  std: boolean;
+}
+
+function applyDisplayMode(
+  score: model.Score,
+  mode: DisplayMode,
+  caps: WeakMap<object, StaveCaps>,
+) {
+  for (const t of score.tracks) {
+    for (const st of t.staves) {
+      const cap = caps.get(st) ?? { tab: st.showTablature, std: st.showStandardNotation };
+      if (mode === "both") {
+        // Each stave as authored by the file.
+        st.showTablature = cap.tab;
+        st.showStandardNotation = cap.std;
+      } else if (mode === "tab") {
+        // Tab-only where the stave supports it, standard notation otherwise.
+        st.showTablature = cap.tab;
+        st.showStandardNotation = !cap.tab;
+      } else {
+        // Standard-only where the stave supports it, tablature otherwise.
+        st.showStandardNotation = cap.std;
+        st.showTablature = !cap.std;
+      }
+    }
+  }
+}
+
+/** Fall back to an applicable mode when the requested one is not available. */
+function pickMode(mode: DisplayMode, avail: StaveCaps): DisplayMode {
+  const ok = (m: DisplayMode) =>
+    m === "tab" ? avail.tab : m === "standard" ? avail.std : avail.tab && avail.std;
+  if (ok(mode)) return mode;
+  if (ok("both")) return "both";
+  return avail.tab ? "tab" : "standard";
+}
+
+/** Playable in the notation player with a file alphaTab loads: the derived .mxl
+ * (converted .mscz) or a Guitar Pro source file (GP3-GP8, tablature preserved). */
 function playableInNotationPlayer(p: ScorePlayerOut | undefined): boolean {
-  return !!p?.playable && !!p.musicxml_file_id;
+  return !!p?.playable && !!p.play_file_id;
 }
 
 export default function Player() {
@@ -75,7 +122,7 @@ export default function Player() {
   const apiRef = useRef<AlphaTabApi | null>(null);
   const saveTimer = useRef<number | undefined>(undefined);
   const zoomTimer = useRef<number | undefined>(undefined);
-  const mxlBytesRef = useRef<Uint8Array | null>(null);
+  const scoreBytesRef = useRef<Uint8Array | null>(null);
   const soundfontBytesRef = useRef<Uint8Array | null>(null);
   // Refs mirror state so debounced saves always read the latest values.
   const tracksRef = useRef<MixerRow[]>([]);
@@ -96,7 +143,16 @@ export default function Player() {
   const [soundfontError, setSoundfontError] = useState<string | null>(null);
   const [trackFilter, setTrackFilter] = useState<number | "all">("all");
   const trackFilterRef = useRef<number | "all">("all");
+  // Default: both staves as authored by the file. "tab"/"standard" apply only to the
+  // staves that support them (see StaveCaps) and never raise an error.
+  const [displayMode, setDisplayMode] = useState<DisplayMode>("both");
+  const displayModeRef = useRef<DisplayMode>("both");
+  const staveCapsRef = useRef(new WeakMap<object, StaveCaps>());
+  const [staveAvail, setStaveAvail] = useState<StaveCaps>({ tab: true, std: true });
   const [fullscreen, setFullscreen] = useState(false);
+  // Collapsible second row of the transport bar (notation / instrument / soundfont),
+  // expanded by default.
+  const [showOptions, setShowOptions] = useState(true);
 
   useEffect(() => {
     const onFs = () => setFullscreen(!!document.fullscreenElement);
@@ -151,7 +207,7 @@ export default function Player() {
   // applied at construction is the reliable path; live updateSettings+render via
   // the worker renderer proved flaky in the browser).
   useEffect(() => {
-    if (!playable || !player?.musicxml_file_id || saved === undefined) return;
+    if (!playable || !player?.play_file_id || saved === undefined) return;
     if (!containerRef.current || !scrollRef.current) return;
     if (soundfonts !== undefined && !activeSoundfont) {
       setSoundfontMissing(true);
@@ -217,6 +273,27 @@ export default function Player() {
     at.midiLoaded.on((e: PositionChangedEventArgs) => setEnd(e.endTime));
     at.scoreLoaded.on((score) => {
       setLoaded(true);
+      // Snapshot the display capabilities each stave declares in the file BEFORE
+      // mutating anything (forcing tablature on a non-stringed MuseScore staff makes
+      // alphaTab throw), then apply the current display mode before the first render
+      // (re-applied after a zoom-triggered api recreation, since scoreLoaded fires
+      // again on the new instance).
+      const caps = new WeakMap<object, StaveCaps>();
+      const avail: StaveCaps = { tab: false, std: false };
+      for (const t of score.tracks) {
+        for (const st of t.staves) {
+          const c = {
+            tab: st.showTablature,
+            std: st.showStandardNotation || !st.showTablature,
+          };
+          caps.set(st, c);
+          avail.tab = avail.tab || c.tab;
+          avail.std = avail.std || c.std;
+        }
+      }
+      staveCapsRef.current = caps;
+      setStaveAvail(avail);
+      applyDisplayMode(score, pickMode(displayModeRef.current, avail), caps);
       // api.load() without track indexes renders only the FIRST track: always apply
       // the current instrument filter explicitly (also re-applied after a zoom-triggered
       // api recreation, since scoreLoaded fires again on the new instance).
@@ -252,11 +329,15 @@ export default function Player() {
     (async () => {
       try {
         // Cache the bytes: the api is recreated on zoom change and must not refetch.
-        if (!mxlBytesRef.current) {
-          const mxl = await apiBlob(`/scores/${id}/files/${player.musicxml_file_id}/download`);
-          mxlBytesRef.current = new Uint8Array(await mxl.arrayBuffer());
+        if (!scoreBytesRef.current) {
+          // .mxl (converted .mscz) or the Guitar Pro source file — alphaTab detects
+          // the format from the bytes and imports GP natively, tablature included.
+          const scoreFile = await apiBlob(
+            `/scores/${id}/files/${player.play_file_id}/download`,
+          );
+          scoreBytesRef.current = new Uint8Array(await scoreFile.arrayBuffer());
         }
-        at.load(mxlBytesRef.current);
+        at.load(scoreBytesRef.current);
       } catch (e) {
         setLoadError(e instanceof ApiError ? e.message : "Cannot load the score file");
       }
@@ -272,7 +353,7 @@ export default function Player() {
     };
     // activeSoundfont is read at creation time; later changes hot-swap via onSoundfont.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playable, player?.musicxml_file_id, saved, id, zoom]);
+  }, [playable, player?.play_file_id, saved, id, zoom]);
 
   const togglePlay = () => {
     const at = apiRef.current;
@@ -329,6 +410,15 @@ export default function Player() {
     }
   };
 
+  const onDisplayMode = (mode: DisplayMode) => {
+    setDisplayMode(mode);
+    displayModeRef.current = mode;
+    const at = apiRef.current;
+    if (!at?.score) return;
+    applyDisplayMode(at.score, pickMode(mode, staveAvail), staveCapsRef.current);
+    at.render();
+  };
+
   const onTrackFilter = (value: string) => {
     const v: number | "all" = value === "all" ? "all" : Number(value);
     setTrackFilter(v);
@@ -377,7 +467,7 @@ export default function Player() {
           ? "This score is still being converted — it becomes playable once ready."
           : player.status === "failed"
             ? "The conversion of this score failed — retry it from the library page."
-            : "Only converted notation scores (.mscz/.gp/.gpx/.gp5 → .mxl) open in the notation player.";
+            : "Only .mscz scores (converted to .mxl) and Guitar Pro files open in the notation player.";
     return (
       <main className="page">
         <div className="page-title">
@@ -465,6 +555,57 @@ export default function Player() {
           />
           <span>{Math.round(zoomInput * 100)}%</span>
         </label>
+        <span className="spacer" />
+        <button
+          className="icon-btn ghost"
+          onClick={() => setShowOptions((v) => !v)}
+          title={showOptions ? "Hide display options" : "Show display options"}
+          aria-label="Display options"
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16">
+            <path
+              d={showOptions ? "M4 10 L8 6 L12 10" : "M4 6 L8 10 L12 6"}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+            />
+          </svg>
+        </button>
+        <button
+          className="icon-btn ghost"
+          onClick={toggleFullscreen}
+          title={fullscreen ? "Exit full screen" : "Full screen"}
+        >
+          {fullscreen ? (
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-label="Exit full screen">
+              <path d="M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4" fill="none" stroke="currentColor" strokeWidth="1.6" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-label="Full screen">
+              <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" strokeWidth="1.6" />
+            </svg>
+          )}
+        </button>
+        {showOptions && (
+          <>
+            <div className="transport-break" />
+            <label className="small">
+          Notation
+          <select
+            value={pickMode(displayMode, staveAvail)}
+            onChange={(e) => onDisplayMode(e.target.value as DisplayMode)}
+          >
+            <option value="tab" disabled={!staveAvail.tab}>
+              Tablature
+            </option>
+            <option value="standard" disabled={!staveAvail.std}>
+              Standard
+            </option>
+            <option value="both" disabled={!(staveAvail.tab && staveAvail.std)}>
+              Both
+            </option>
+          </select>
+        </label>
         {tracks.length > 1 && (
           <label className="small">
             Instrument
@@ -494,22 +635,8 @@ export default function Player() {
             </select>
           </label>
         )}
-        <span className="spacer" />
-        <button
-          className="icon-btn ghost"
-          onClick={toggleFullscreen}
-          title={fullscreen ? "Exit full screen" : "Full screen"}
-        >
-          {fullscreen ? (
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-label="Exit full screen">
-              <path d="M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4" fill="none" stroke="currentColor" strokeWidth="1.6" />
-            </svg>
-          ) : (
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-label="Full screen">
-              <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" strokeWidth="1.6" />
-            </svg>
-          )}
-        </button>
+          </>
+        )}
       </div>
       <div className="player-body">
         <div className="player-scroll" ref={scrollRef}>
