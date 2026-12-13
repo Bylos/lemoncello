@@ -81,6 +81,11 @@ erDiagram
 
 #### `library_roles`
 
+> **Superseded by M7**: the per-library `guest/manager/owner` roles are replaced by a
+> global user level on `users` (`guest`/`standard`/`admin`) plus a library visibility
+> grant list (`library_user_grants`, `libraries.is_restricted`) — see
+> `docs/dev/roadmap.md` M7 and `docs/dev/m7-verification.md`.
+
 **Validated model: shared library, media-server style (Jellyfin/Kavita)**, no personal collections. `(library_id, user_id, role)` with:
 
 - `guest`: read-only (browsing, playback, personal playlists and favourites), **no upload, no modification**;

@@ -11,6 +11,22 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Fixed
+
+- M7 admin page empty in the UI: the `/admin` API prefix was missing from the Vite dev proxy (`frontend/vite.config.ts`) and from the nginx API regex in `scripts/install.sh`, so `/admin/users` was answered by the SPA shell (index.html) instead of the API and the users table rendered no rows. Both configs now route `/admin` to the API.
+
+### Added
+
+- M7 admin page, global permission levels & user profile:
+  - global user level on `users` (`guest` / `standard` / `admin`), migrated from the `is_admin` boolean (Alembic migration `c3d4e5f6a7b8`: `is_admin=true` → `admin`, others → `standard`; `is_admin` dropped). New accounts (local registration after the first, OIDC auto-provisioning) start as **guest**; the first local account still bootstraps as admin
+  - the per-library `guest/manager/owner` role model of M1 is **superseded**: `library_roles` table and the member-management endpoints removed; write actions (create library, upload, edit metadata, covers/thumbnails, audio tracks, retry/rescan, delete) require the **standard** level; **guest** is read-only (including downloads); **admin** adds the admin API and sees all libraries
+  - library visibility: `libraries.is_restricted` + `library_user_grants` (explicit grant list, composite PK, cascades). Default: every library visible to every user; a restricted library is hidden from `GET /libraries` and 403 on its endpoints unless the user holds a grant (admins always see all)
+  - admin API (`routers/admin.py`, admin only): `GET /admin/users`, `POST /admin/users` (create a local user at any level, 409 on duplicate email), `PATCH /admin/users/{id}` (promote/demote incl. admin; 409 demoting the last admin), `DELETE /admin/users/{id}` (204; grants + playback settings cascade; 409 self-delete), `GET /admin/libraries` (visibility matrix), `PATCH /admin/libraries/{id}/visibility`, `PUT`/`DELETE /admin/libraries/{id}/grants/{user_id}`
+  - profile: `GET /auth/me` exposes `level` (no more `is_admin`); `PATCH /auth/me` also changes `display_name` and still merges `preferences`
+  - frontend: top-bar user name is now a button with a contextual menu (Profile / Administration for admins / Sign out); new `/admin` page (user table with level editor + delete, create-local-user form, library × user visibility matrix; non-admin gets an explicit 403 page) and `/profile` page (level, display name, and a typed preferences form generated from the keys the code uses — `soundfont` select fed by `GET /soundfonts`; the stored JSON prefills the form on load and is regenerated from the form on save); Libraries/LibraryDetail write buttons gated on standard+
+  - tests: `backend/tests/test_admin.py` (admin API, visibility matrix, cascades, profile) and `test_permissions.py` rewritten as a level × endpoint matrix (guest/standard/admin × 18 actions); 226 tests pass
+  - `docs/dev/m7-verification.md`
+
 ## [0.6.0] - 2026-12-13
 
 ### Added

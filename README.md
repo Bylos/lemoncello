@@ -20,7 +20,7 @@ browse it from any browser, and play it back with synchronized audio.
 
 ## Features
 
-- Shared libraries with per-user roles (guest / manager / owner), media-server style
+- Global permission levels (guest / standard / admin) with an admin page and per-library visibility grants (restricted libraries visible only to granted users)
 - Score formats: MuseScore (`.mscz`), Guitar Pro (`.gp` / `.gpx` / `.gp5`), PDF
 - Audio tracks: MIDI, MP3/OGG audio tracks
 - Automatic conversion of notation files to an internal compressed MusicXML (`.mxl`) via MuseScore 4 headless, run as an isolated subprocess (GPL containment); derived files (MusicXML, PDF export, thumbnail) are a regenerable cache of the originals
@@ -50,7 +50,7 @@ wheel + sdist)
 auto-provisioning and account linking, `ALLOW_LOCAL_REGISTRATION` gate, first local
 account as bootstrap admin)
 - [X] M6 (manual install channel: `install.sh` + systemd + ops CLI + `doctor`)
-- [ ] M7 (admin page, permission levels)
+- [X] M7 (admin page, global permission levels guest/standard/admin, library visibility matrix, user profile)
 - [ ] M8 (download with format choice, automatic PDF page turning)
 - [ ] M9 (Proxmox community script and Docker publication channels)
 - [ ] M10 (metadata scrapping)

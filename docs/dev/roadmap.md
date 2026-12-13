@@ -151,7 +151,7 @@ Detailed directives in `publication_channels.md` (reference doc). The Python pac
 - [ ] The wheel installs outside the repository tree; `lemoncello doctor` diagnoses a broken prerequisite with an actionable message.
 - [ ] `docs/install-manual.md` followed by hand on a clean system.
 
-## M7: Admin page & global permission levels
+## M7: Admin page, global permission levels & user profile
 
 Depends only on M5 (not on M6) — can run in parallel with M6. **Supersedes the per-library `guest/manager/owner` role model of M1**: a global user level replaces per-library write roles, and library visibility becomes an explicit grant list (default: every library visible to every user).
 
@@ -160,15 +160,19 @@ Depends only on M5 (not on M6) — can run in parallel with M6. **Supersedes the
   - **guest**: read-only on the site, including PDF download.
   - **standard**: guest + create libraries, upload scores, edit library/score metadata.
   - **admin**: standard + access to the admin page; always sees all libraries.
-- Library visibility: by default every user sees every library; the admin page can restrict a library to an explicit list of users (admins always see all). Replaces the M1 rule "visibility = has a role on the library".
-- Admin API + page (`/admin`, admin only): list users, promote/demote level (including admin — the M5 rule that only the first local account bootstraps as admin stays), delete a user (cascades: visibility grants, playback settings, syncs — no orphans), and the library × user visibility matrix.
-- Frontend: `/admin` page with the user table (level editor, delete) and the visibility editor.
+- Library visibility: first local user is admin and sees all librarires. By default, every newly created user after that is a guest and sees every library at first; the admin page can restrict a library to an explicit list of users (admins always see all), and can promote users to standard or admin level. Replaces the M1 rule "visibility = has a role on the library".
+- Admin API + page (`/admin`, admin only): list users, promote/demote level (including admin — the M5 rule that only the first local account bootstraps as admin stays), delete a user (cascades: visibility grants, playback settings, syncs — no orphans), create a local user, and the library × user visibility matrix.
+- Profile API + page (`/profile`, all users): see user level, can change visible user name and preferences (list to be defined).
+- Frontend: `/admin` page with the user table (level editor, delete) and the visibility editor, `/profile` page with the user profile to change name and preferences.
+- Name of user at the top right of the page becomes a button which open a contextual menu. "Profile" and "Sign out" entries in this menu for guest / standard users. Additional entry "Administration" between "Profile" and "Sign out" only visible for admin to access admin page.
 
 **Validation criteria**
 - [ ] Role × endpoint matrix re-run on the 3 levels (pytest): guest read-only + download, 403 on create/upload/edit; standard creates libraries, uploads scores, edits metadata; admin-only endpoints 403 for guest/standard.
 - [ ] Visibility: a user without a grant does not see the library in `GET /libraries` and gets 403 on its scores; no grant = visible by default; admin sees all libraries regardless.
-- [ ] Admin page: promote a user to admin, demote, delete a user — rows and cascaded data gone, no orphans.
+- [ ] Admin page: promote a user to standard / admin, demote, delete a user — rows and cascaded data gone, no orphans, create a local user.
+- [ ] Profile page: change user name, change preferences.
 - [ ] Manual UI test of `/admin`; non-admin gets 403 on the page and on the admin API.
+- [ ] Manual UI test of `/profile`.
 
 ## M8: Download with format choice & Automatic page turning during PDF audio playback
 
