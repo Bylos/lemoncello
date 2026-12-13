@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from lemoncello import storage, worker
 from lemoncello.config import settings
 from lemoncello.conversion import (
+    ALPHATAB_NATIVE_FORMATS,
     CONVERTIBLE_FORMATS,
     CUSTOM_THUMBNAIL_PREFIX,
     extract_embedded_metadata,
@@ -725,19 +726,24 @@ def get_player_info(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ScorePlayerOut:
-    """Routing info for the player page. ``playable`` is True only when the score has a
-    derived MusicXML (.mxl) and is ready — PDF scores are routed to the PDF player (M4),
-    never to the notation player."""
+    """Routing info for the player page. ``playable`` is True for ready scores with a
+    derived MusicXML (.mxl, converted .mscz) or with a Guitar Pro source file that
+    alphaTab imports natively (tablature preserved — GP files are never converted via
+    MuseScore). ``play_file_id`` is the file the player loads: the .mxl when present,
+    otherwise the GP source file. PDF scores are routed to the PDF player (M4)."""
     score = get_score_with_access(score_id, None, user, db)
     musicxml = next((f for f in score.derived_files if f.kind == DerivedKind.musicxml), None)
     source_format = score.source_files[0].format if score.source_files else None
+    gp_source = next((f for f in score.source_files if f.format in ALPHATAB_NATIVE_FORMATS), None)
+    ready = score.status == ScoreStatus.ready
+    play_file = musicxml or gp_source
     return ScorePlayerOut(
         score_id=score.id,
         title=score.title,
         status=score.status,
         source_format=source_format,
-        playable=musicxml is not None and score.status == ScoreStatus.ready,
-        musicxml_file_id=musicxml.id if musicxml is not None else None,
+        playable=ready and play_file is not None,
+        play_file_id=play_file.id if play_file is not None else None,
         duration_seconds=score.duration_seconds,
         library_id=score.library_id,
         library_name=score.library.name,

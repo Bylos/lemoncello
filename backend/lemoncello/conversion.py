@@ -33,11 +33,15 @@ from lemoncello.models import (
 
 logger = logging.getLogger("lemoncello.conversion")
 
-# Formats converted through MuseScore. The others (pdf, midi, mp3, ogg) are natively
-# readable by the players and go straight to `ready` at upload time.
-CONVERTIBLE_FORMATS = frozenset(
-    {SourceFormat.mscz, SourceFormat.gpx, SourceFormat.gp, SourceFormat.gp5}
-)
+# Formats converted through MuseScore. Only .mscz needs it: converting Guitar Pro
+# files to MusicXML flattens the tablature into standard notation, while alphaTab
+# imports GP natively (see ALPHATAB_NATIVE_FORMATS). The other formats (gp/gpx/gp5,
+# pdf, midi, mp3, ogg) go straight to `ready` at upload time.
+CONVERTIBLE_FORMATS = frozenset({SourceFormat.mscz})
+
+# Guitar Pro formats (GP3-GP8: .gp/.gp3/.gp4 -> "gp", .gp5, .gpx) read directly by
+# alphaTab, tablature included — never converted through MuseScore.
+ALPHATAB_NATIVE_FORMATS = frozenset({SourceFormat.gp, SourceFormat.gpx, SourceFormat.gp5})
 
 CUSTOM_THUMBNAIL_PREFIX = "custom"
 

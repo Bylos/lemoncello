@@ -77,15 +77,16 @@ def test_upload_mscz_detected_even_if_magic_says_octet_stream(client, admin, lib
 
 def test_upload_gp3_gp4_detected_by_extension(client, admin, library, enqueued_conversions):
     """GP3/GP4 files are opaque binaries (magic says octet-stream): they are accepted
-    via their extension and queued for conversion like any notation format."""
+    via their extension. alphaTab imports Guitar Pro natively (tablature preserved),
+    so unlike .mscz they are ready immediately and never enqueued for conversion."""
     for name, fmt in [("song.gp3", "gp"), ("song.gp4", "gp"), ("song.gp5", "gp5")]:
         # Guitar Pro 3-5 binary header; unique content per file (checksum dedup would 409).
         data = b"\x18FICHIER" + uuid.uuid4().hex.encode() + b"\x00" * 100
         r = _upload(client, admin["headers"], library["id"], name, data)
         assert r.status_code == 201, r.text
         assert r.json()["source_files"][0]["format"] == fmt
-        assert r.json()["status"] == "pending"
-    assert len(enqueued_conversions) == 3
+        assert r.json()["status"] == "ready"
+    assert len(enqueued_conversions) == 0
 
 
 def test_duplicate_upload_detected_via_checksum(client, admin, library, uploaded_pdf):

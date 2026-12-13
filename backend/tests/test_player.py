@@ -69,7 +69,7 @@ def test_player_info_ready_mscz_is_playable(client, admin, library, uploaded_msc
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["playable"] is True
-    assert body["musicxml_file_id"] is not None
+    assert body["play_file_id"] is not None
     assert body["source_format"] == "mscz"
     assert body["status"] == "ready"
     assert body["title"] == "sonata"
@@ -82,7 +82,7 @@ def test_player_info_pending_mscz_not_playable(client, admin, library, uploaded_
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["playable"] is False
-    assert body["musicxml_file_id"] is None
+    assert body["play_file_id"] is None
     assert body["status"] == "pending"
 
 
@@ -91,9 +91,31 @@ def test_player_info_pdf_never_playable_in_notation_player(client, admin, librar
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["playable"] is False
-    assert body["musicxml_file_id"] is None
+    assert body["play_file_id"] is None
     assert body["source_format"] == "pdf"
     assert body["status"] == "ready"
+
+
+def test_player_info_guitar_pro_is_playable_from_source_file(
+    client, admin, library, enqueued_conversions
+):
+    """GP files are read directly by alphaTab (tablature kept): ready at upload, never
+    converted, and the player loads the source file (no derived .mxl)."""
+    data = b"\x18FICHIER" + uuid.uuid4().hex.encode() + b"\x00" * 100
+    r = _upload(client, admin["headers"], library["id"], "riff.gp5", data)
+    assert r.status_code == 201, r.text
+    score = r.json()
+    assert score["status"] == "ready"
+    assert enqueued_conversions == []
+    r = client.get(f"/scores/{score['id']}/player", headers=admin["headers"])
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["playable"] is True
+    assert body["source_format"] == "gp5"
+    assert body["status"] == "ready"
+    # The player loads the GP source file itself, not a derived file.
+    assert body["play_file_id"] == score["source_files"][0]["id"]
+    assert score["derived_files"] == []
 
 
 def test_player_info_forbidden_without_grant(client, admin, library, make_user, uploaded_pdf):

@@ -248,15 +248,17 @@ class PlaybackSettings(BaseModel):
 
 
 class ScorePlayerOut(BaseModel):
-    """Routing info for the player page: only scores with a derived .mxl are playable
-    in the notation player."""
+    """Routing info for the player page. ``playable`` is True for ready scores with
+    either a derived .mxl (converted .mscz) or a Guitar Pro source file that
+    alphaTab imports natively; ``play_file_id`` is the file the player must load
+    (the derived .mxl when present, otherwise the GP source file)."""
 
     score_id: uuid.UUID
     title: str
     status: ScoreStatus
     source_format: SourceFormat | None
     playable: bool
-    musicxml_file_id: uuid.UUID | None
+    play_file_id: uuid.UUID | None
     duration_seconds: int | None
     library_id: uuid.UUID
     library_name: str
