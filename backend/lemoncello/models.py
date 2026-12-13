@@ -30,10 +30,14 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-class LibraryRole(enum.StrEnum):
+class UserLevel(enum.StrEnum):
+    """Global permission level (M7), supersedes the per-library roles of M1:
+    guest = read-only, standard = guest + create/upload/edit, admin = standard +
+    access to the admin page and all libraries."""
+
     guest = "guest"
-    manager = "manager"
-    owner = "owner"
+    standard = "standard"
+    admin = "admin"
 
 
 class ScoreStatus(enum.StrEnum):
@@ -74,7 +78,9 @@ class User(Base):
     email: Mapped[str] = mapped_column(CITEXT, unique=True, nullable=False)
     password_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
     display_name: Mapped[str] = mapped_column(Text, nullable=False)
-    is_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    level: Mapped[UserLevel] = mapped_column(
+        Enum(UserLevel, name="user_level"), nullable=False, default=UserLevel.guest
+    )
     oidc_subject: Mapped[str | None] = mapped_column(Text, unique=True, nullable=True)
     preferences: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -82,7 +88,7 @@ class User(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=_now
     )
 
-    memberships: Mapped[list["LibraryMembership"]] = relationship(
+    grants: Mapped[list["LibraryUserGrant"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
 
@@ -94,12 +100,15 @@ class Library(Base):
     name: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     cover_file_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    # M7 visibility: when True, only users with an explicit grant row (and admins)
+    # see this library. Default False: every library is visible to every user.
+    is_restricted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=_now
     )
 
-    memberships: Mapped[list["LibraryMembership"]] = relationship(
+    grants: Mapped[list["LibraryUserGrant"]] = relationship(
         back_populates="library", cascade="all, delete-orphan"
     )
     scores: Mapped[list["Score"]] = relationship(
@@ -107,9 +116,12 @@ class Library(Base):
     )
 
 
-class LibraryMembership(Base):
-    __tablename__ = "library_roles"
-    __table_args__ = (Index("ix_library_roles_user", "user_id"),)
+class LibraryUserGrant(Base):
+    """Explicit visibility grant on a restricted library (M7). Composite PK
+    (library_id, user_id); cascades when the library or the user is deleted."""
+
+    __tablename__ = "library_user_grants"
+    __table_args__ = (Index("ix_library_user_grants_user", "user_id"),)
 
     library_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("libraries.id", ondelete="CASCADE"), primary_key=True
@@ -117,12 +129,9 @@ class LibraryMembership(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
-    role: Mapped[LibraryRole] = mapped_column(
-        Enum(LibraryRole, name="library_role"), nullable=False, default=LibraryRole.guest
-    )
 
-    library: Mapped[Library] = relationship(back_populates="memberships")
-    user: Mapped[User] = relationship(back_populates="memberships")
+    library: Mapped[Library] = relationship(back_populates="grants")
+    user: Mapped[User] = relationship(back_populates="grants")
 
 
 class Score(Base):

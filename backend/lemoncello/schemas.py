@@ -8,9 +8,9 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from lemoncello.models import (
     AudioFormat,
     DerivedKind,
-    LibraryRole,
     ScoreStatus,
     SourceFormat,
+    UserLevel,
 )
 
 # --- auth ---
@@ -33,14 +33,16 @@ class UserOut(BaseModel):
     id: uuid.UUID
     email: str
     display_name: str
-    is_admin: bool
+    level: UserLevel
     preferences: dict
 
 
-class UserPreferencesUpdate(BaseModel):
-    """Merged into users.preferences (per-user UI preferences, e.g. selected soundfont)."""
+class ProfileUpdate(BaseModel):
+    """Profile page (M7): change the visible display name and merge per-user UI
+    preferences (e.g. {"soundfont": "GeneralUserGS.sf2"}). Both fields optional."""
 
-    preferences: dict
+    display_name: str | None = Field(default=None, min_length=1, max_length=100)
+    preferences: dict | None = None
 
 
 class Token(BaseModel):
@@ -77,22 +79,56 @@ class LibraryOut(BaseModel):
     description: str | None
     created_at: datetime
     updated_at: datetime
-    role: LibraryRole | None = None  # caller's role, None for admins
+    is_restricted: bool = False  # M7: only granted users (and admins) see it
     score_count: int = 0
     has_cover: bool = False  # a cover image is stored in the library folder
 
 
-class MemberUpdate(BaseModel):
-    role: LibraryRole
+# --- admin (M7) ---
 
 
-class MemberOut(BaseModel):
+class AdminUserCreate(BaseModel):
+    """Create a local user from the admin page (any level)."""
+
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    display_name: str = Field(min_length=1, max_length=100)
+    level: UserLevel = UserLevel.guest
+
+
+class AdminUserUpdate(BaseModel):
+    level: UserLevel
+
+
+class AdminUserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
+    id: uuid.UUID
+    email: str
+    display_name: str
+    level: UserLevel
+    has_password: bool  # local account (NULL password_hash = 100% OIDC account)
+    has_oidc: bool  # linked to an OIDC identity
+    created_at: datetime
+
+
+class LibraryGrantOut(BaseModel):
     user_id: uuid.UUID
     email: str
     display_name: str
-    role: LibraryRole
+
+
+class LibraryVisibilityOut(BaseModel):
+    """One row of the admin library x user visibility matrix."""
+
+    library_id: uuid.UUID
+    name: str
+    is_restricted: bool
+    grants: list[LibraryGrantOut] = []
+
+
+class VisibilityUpdate(BaseModel):
+    is_restricted: bool
 
 
 # --- scores ---
