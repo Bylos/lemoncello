@@ -31,6 +31,7 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
+      "/admin": apiProxy,
       "/auth": apiProxy,
       "/libraries": apiProxy,
       "/scores": apiProxy,

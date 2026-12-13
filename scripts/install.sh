@@ -450,7 +450,7 @@ server {
     # /libraries/:id or /scores/:id/play would hit the API and return a blank
     # 401/404 page — send navigations to the SPA shell instead (same rule as the
     # Vite dev proxy).
-    location ~ ^/(auth|libraries|scores|soundfonts?|health|docs|openapi.json|redoc) {
+    location ~ ^/(admin|auth|libraries|scores|soundfonts?|health|docs|openapi.json|redoc) {
         if (\$is_navigation) {
             rewrite ^ /index.html last;
         }
