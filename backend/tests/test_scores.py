@@ -190,33 +190,44 @@ def test_listing_pagination_sorting_filters(client, admin, library):
     assert r.json()["items"][0]["title"] == "Alpha"
 
 
-def test_global_scores_listing_scoped_to_visible_libraries(client, admin, make_user, library):
-    other = make_user("other@example.com")
+def test_global_scores_listing_scoped_to_visible_libraries(
+    client, admin, make_user, set_level, library
+):
+    other = set_level(make_user("other@example.com"), "standard")
     other_lib = client.post(
         "/libraries", json={"name": "Other lib"}, headers=other["headers"]
     ).json()
     _upload(client, admin["headers"], library["id"], "a.pdf", PDF_BYTES)
     _upload(client, other["headers"], other_lib["id"], "b.pdf", PDF_BYTES + b"x")
 
+    # M7: unrestricted libraries are visible to everyone by default.
     r = client.get("/scores", headers=other["headers"])
-    assert r.json()["total"] == 1
-    assert r.json()["items"][0]["title"] == "b"
+    assert r.json()["total"] == 2
 
     r = client.get("/scores", headers=admin["headers"])
     assert r.json()["total"] == 2
 
-    # other cannot list scores of a library they have no role in
+    # Restrict the admin's library: `other` loses access to it (no grant) — M7.
+    r = client.patch(
+        f"/admin/libraries/{library['id']}/visibility",
+        json={"is_restricted": True},
+        headers=admin["headers"],
+    )
+    assert r.status_code == 200, r.text
+    r = client.get("/scores", headers=other["headers"])
+    assert r.json()["total"] == 1
+    assert r.json()["items"][0]["title"] == "b"
     r = client.get("/scores", headers=other["headers"], params={"library_id": library["id"]})
     assert r.status_code == 403
+    # the admin still sees everything
+    r = client.get("/scores", headers=admin["headers"], params={"library_id": library["id"]})
+    assert r.status_code == 200
 
 
 def test_download_source_file(client, admin, make_user, library, uploaded_pdf):
+    # any user can read (and download) an unrestricted library by default — M7
     member = make_user("member@example.com")
-    client.put(
-        f"/libraries/{library['id']}/members/{member['id']}",
-        json={"role": "guest"},
-        headers=admin["headers"],
-    )
+    assert member["level"] == "guest"
     file_id = uploaded_pdf["source_files"][0]["id"]
     r = client.get(
         f"/scores/{uploaded_pdf['id']}/files/{file_id}/download", headers=member["headers"]

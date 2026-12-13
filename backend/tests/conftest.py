@@ -122,14 +122,30 @@ def make_user(client):
         token = r.json()["access_token"]
         headers = {"Authorization": f"Bearer {token}"}
         me = client.get("/auth/me", headers=headers).json()
-        return {"id": me["id"], "email": email, "headers": headers, "is_admin": me["is_admin"]}
+        return {"id": me["id"], "email": email, "headers": headers, "level": me["level"]}
 
     return _make
 
 
 @pytest.fixture
 def admin(make_user):
+    """The first registered local account bootstraps as level=admin (M7)."""
     return make_user("admin@example.com")
+
+
+@pytest.fixture
+def set_level(client, admin):
+    """Promote/demote a user through the admin API (M7)."""
+
+    def _set(user: dict, level: str) -> dict:
+        r = client.patch(
+            f"/admin/users/{user['id']}", json={"level": level}, headers=admin["headers"]
+        )
+        assert r.status_code == 200, r.text
+        user["level"] = r.json()["level"]
+        return user
+
+    return _set
 
 
 @pytest.fixture

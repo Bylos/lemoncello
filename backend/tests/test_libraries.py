@@ -1,16 +1,26 @@
-"""Libraries CRUD, roles, visibility, cover images."""
+"""Libraries CRUD, M7 default visibility (every user sees unrestricted libraries),
+cover images, and level-based write permissions."""
 
 import uuid
 
 from test_conversion import PNG_1PX
 
 
-def test_create_library_creator_is_owner(client, admin):
-    r = client.post("/libraries", json={"name": "Piano"}, headers=admin["headers"])
+def test_create_library_standard_and_admin_only(client, admin, make_user, set_level):
+    guest = make_user("guest@example.com")
+    r = client.post("/libraries", json={"name": "Piano"}, headers=guest["headers"])
+    assert r.status_code == 403  # guest: read-only (M7)
+
+    standard = set_level(make_user("standard@example.com"), "standard")
+    r = client.post("/libraries", json={"name": "Piano"}, headers=standard["headers"])
     assert r.status_code == 201
     body = r.json()
-    assert body["role"] == "owner"
+    assert body["is_restricted"] is False
     assert body["score_count"] == 0
+    assert "role" not in body  # the per-library role model is gone (M7)
+
+    r = client.post("/libraries", json={"name": "Orchestra"}, headers=admin["headers"])
+    assert r.status_code == 201
 
 
 def test_duplicate_library_name_rejected(client, admin):
@@ -19,38 +29,35 @@ def test_duplicate_library_name_rejected(client, admin):
     assert r.status_code == 409
 
 
-def test_user_sees_only_own_libraries(client, admin, make_user, library):
+def test_every_user_sees_unrestricted_libraries_by_default(client, admin, make_user, library):
+    # M7: no grant needed — every library is visible to every user unless restricted.
     other = make_user("other@example.com")
+    assert other["level"] == "guest"
     r = client.get("/libraries", headers=other["headers"])
     assert r.status_code == 200
-    assert r.json() == []
+    assert [lib["id"] for lib in r.json()] == [library["id"]]
 
     r = client.get("/libraries", headers=admin["headers"])
     assert [lib["id"] for lib in r.json()] == [library["id"]]
 
 
-def test_get_update_delete_library(client, admin, make_user, library):
-    other = make_user("other@example.com")
-    # non-member cannot even read
-    assert client.get(f"/libraries/{library['id']}", headers=other["headers"]).status_code == 403
-    # member (guest) can read but not update/delete
-    client.put(
-        f"/libraries/{library['id']}/members/{other['id']}",
-        json={"role": "guest"},
-        headers=admin["headers"],
-    )
+def test_get_update_delete_library(client, admin, make_user, set_level, library):
+    guest = make_user("guest@example.com")
+    # guest can read (default visibility) but not update/delete
+    assert client.get(f"/libraries/{library['id']}", headers=guest["headers"]).status_code == 200
     assert (
         client.patch(
-            f"/libraries/{library['id']}", json={"name": "New"}, headers=other["headers"]
+            f"/libraries/{library['id']}", json={"name": "New"}, headers=guest["headers"]
         ).status_code
         == 403
     )
-    assert client.delete(f"/libraries/{library['id']}", headers=other["headers"]).status_code == 403
-    # owner can update and delete
+    assert client.delete(f"/libraries/{library['id']}", headers=guest["headers"]).status_code == 403
+
+    standard = set_level(make_user("standard@example.com"), "standard")
     r = client.patch(
         f"/libraries/{library['id']}",
         json={"name": "Piano renamed", "description": "d"},
-        headers=admin["headers"],
+        headers=standard["headers"],
     )
     assert r.status_code == 200
     assert r.json()["name"] == "Piano renamed"
@@ -59,55 +66,15 @@ def test_get_update_delete_library(client, admin, make_user, library):
     assert client.get(f"/libraries/{library['id']}", headers=admin["headers"]).status_code == 404
 
 
-def test_list_members(client, admin, make_user, library):
-    member = make_user("member@example.com")
-    r = client.put(
-        f"/libraries/{library['id']}/members/{member['id']}",
-        json={"role": "manager"},
-        headers=admin["headers"],
-    )
-    assert r.status_code == 200
-    assert r.json()["role"] == "manager"
-
-    r = client.get(f"/libraries/{library['id']}/members", headers=admin["headers"])
-    assert r.status_code == 200
-    roles = {m["email"]: m["role"] for m in r.json()}
-    assert roles == {"admin@example.com": "owner", "member@example.com": "manager"}
-
-    # non-owner cannot manage members
-    r = client.put(
-        f"/libraries/{library['id']}/members/{admin['id']}",
-        json={"role": "guest"},
-        headers=member["headers"],
-    )
-    assert r.status_code == 403
-
-
-def test_last_owner_cannot_be_removed(client, admin, make_user, library):
-    other = make_user("other@example.com")
-    client.put(
-        f"/libraries/{library['id']}/members/{other['id']}",
-        json={"role": "owner"},
-        headers=admin["headers"],
-    )
-    # admin and other are both owners: removing admin is allowed (one owner remains)
-    r = client.delete(f"/libraries/{library['id']}/members/{admin['id']}", headers=other["headers"])
-    assert r.status_code == 204
-    # other is now the last owner: cannot remove himself
-    r = client.delete(f"/libraries/{library['id']}/members/{other['id']}", headers=other["headers"])
-    assert r.status_code == 409
-
-
-def test_admin_sees_all_libraries(client, admin, make_user, library):
-    # a second user creates their own library; the server admin sees both
-    other = make_user("other@example.com")
+def test_admin_sees_all_libraries(client, admin, make_user, set_level, library):
+    # a standard user creates their own library; everyone sees both (unrestricted)
+    other = set_level(make_user("other@example.com"), "standard")
     client.post("/libraries", json={"name": f"Other-{uuid.uuid4()}"}, headers=other["headers"])
     r = client.get("/libraries", headers=admin["headers"])
     assert r.status_code == 200
     assert len(r.json()) == 2
-    # the non-admin user still sees only their own
     r = client.get("/libraries", headers=other["headers"])
-    assert len(r.json()) == 1
+    assert len(r.json()) == 2
 
 
 def test_cover_upload_get_and_flag(client, admin, library):
@@ -151,53 +118,31 @@ def test_cover_upload_rejects_non_image(client, admin, library):
     assert r.status_code == 415
 
 
-def test_cover_permissions(client, admin, make_user, library):
+def test_cover_permissions(client, admin, make_user, set_level, library):
     lib_id = library["id"]
     client.put(
         f"/libraries/{lib_id}/cover",
         files={"file": ("cover.png", PNG_1PX, "image/png")},
         headers=admin["headers"],
     )
-    other = make_user("other@example.com")
-    # non-member: no read, no upload
-    assert client.get(f"/libraries/{lib_id}/cover", headers=other["headers"]).status_code == 403
+    guest = make_user("guest@example.com")
+    # guest can read the cover (default visibility) but not replace it
+    assert client.get(f"/libraries/{lib_id}/cover", headers=guest["headers"]).status_code == 200
     assert (
         client.put(
             f"/libraries/{lib_id}/cover",
             files={"file": ("c.png", PNG_1PX, "image/png")},
-            headers=other["headers"],
+            headers=guest["headers"],
         ).status_code
         == 403
     )
-    # guest member can read the cover but not replace it; manager neither
-    client.put(
-        f"/libraries/{lib_id}/members/{other['id']}",
-        json={"role": "guest"},
-        headers=admin["headers"],
+    standard = set_level(make_user("standard@example.com"), "standard")
+    r = client.put(
+        f"/libraries/{lib_id}/cover",
+        files={"file": ("c.png", PNG_1PX, "image/png")},
+        headers=standard["headers"],
     )
-    assert client.get(f"/libraries/{lib_id}/cover", headers=other["headers"]).status_code == 200
-    assert (
-        client.put(
-            f"/libraries/{lib_id}/cover",
-            files={"file": ("c.png", PNG_1PX, "image/png")},
-            headers=other["headers"],
-        ).status_code
-        == 403
-    )
-    manager = make_user("manager@example.com")
-    client.put(
-        f"/libraries/{lib_id}/members/{manager['id']}",
-        json={"role": "manager"},
-        headers=admin["headers"],
-    )
-    assert (
-        client.put(
-            f"/libraries/{lib_id}/cover",
-            files={"file": ("c.png", PNG_1PX, "image/png")},
-            headers=manager["headers"],
-        ).status_code
-        == 403
-    )
+    assert r.status_code == 200
 
 
 def test_delete_library_removes_cover_file(client, admin, library):

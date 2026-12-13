@@ -123,14 +123,8 @@ def _get_score(client, headers, score_id):
 
 
 def _add_guest(client, admin, library, make_user):
-    guest = make_user()
-    r = client.put(
-        f"/libraries/{library['id']}/members/{guest['id']}",
-        json={"role": "guest"},
-        headers=admin["headers"],
-    )
-    assert r.status_code == 200, r.text
-    return guest
+    # M7: a freshly registered user is already a guest and sees unrestricted libraries.
+    return make_user()
 
 
 # --- enqueue on upload ---

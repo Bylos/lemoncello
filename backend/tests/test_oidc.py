@@ -114,14 +114,14 @@ def test_first_local_account_is_admin_even_after_an_oidc_user(client, oidc_on, m
     token = run_sso_login(client)
     me = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"}).json()
     assert me["email"] == "sso@example.com"
-    assert me["is_admin"] is False  # OIDC-provisioned accounts are never admin
+    assert me["level"] == "guest"  # OIDC-provisioned accounts are never admin (M7: guest)
 
     r = client.post(
         "/auth/register",
         json={"email": "local@example.com", "password": PASSWORD, "display_name": "Local"},
     )
     assert r.status_code == 201
-    assert r.json()["is_admin"] is True  # first LOCAL account bootstraps as admin
+    assert r.json()["level"] == "admin"  # first LOCAL account bootstraps as admin
 
 
 # --- SSO flow: provisioning, reuse, linking ---
@@ -135,7 +135,7 @@ def test_oidc_provision_then_second_login_reuses_account(client, oidc_on, monkey
     me1 = client.get("/auth/me", headers={"Authorization": f"Bearer {token1}"}).json()
     assert me1["email"] == "jane@example.com"
     assert me1["display_name"] == "Jane Doe"
-    assert me1["is_admin"] is False
+    assert me1["level"] == "guest"
 
     token2 = run_sso_login(client)
     me2 = client.get("/auth/me", headers={"Authorization": f"Bearer {token2}"}).json()

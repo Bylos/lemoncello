@@ -18,14 +18,8 @@ def _upload(client, headers, library_id, filename, content):
 
 
 def _add_guest(client, admin, library, make_user):
-    guest = make_user()
-    r = client.put(
-        f"/libraries/{library['id']}/members/{guest['id']}",
-        json={"role": "guest"},
-        headers=admin["headers"],
-    )
-    assert r.status_code == 200, r.text
-    return guest
+    # M7: a freshly registered user is already a guest and sees unrestricted libraries.
+    return make_user()
 
 
 @pytest.fixture
@@ -102,7 +96,14 @@ def test_player_info_pdf_never_playable_in_notation_player(client, admin, librar
     assert body["status"] == "ready"
 
 
-def test_player_info_forbidden_for_non_member(client, admin, library, make_user, uploaded_pdf):
+def test_player_info_forbidden_without_grant(client, admin, library, make_user, uploaded_pdf):
+    # M7: reads are open on unrestricted libraries; 403 comes from a restricted
+    # library without an explicit grant.
+    client.patch(
+        f"/admin/libraries/{library['id']}/visibility",
+        json={"is_restricted": True},
+        headers=admin["headers"],
+    )
     stranger = make_user()
     r = client.get(f"/scores/{uploaded_pdf['id']}/player", headers=stranger["headers"])
     assert r.status_code == 403
@@ -187,9 +188,13 @@ def test_playback_settings_guest_member_can_write(client, admin, library, make_u
     assert r.json()["tracks"]["0"]["solo"] is True
 
 
-def test_playback_settings_forbidden_for_non_member(
-    client, admin, library, make_user, uploaded_pdf
-):
+def test_playback_settings_forbidden_without_grant(client, admin, library, make_user, uploaded_pdf):
+    # M7: restricted library without a grant -> 403 even for reads/writes of own settings
+    client.patch(
+        f"/admin/libraries/{library['id']}/visibility",
+        json={"is_restricted": True},
+        headers=admin["headers"],
+    )
     stranger = make_user()
     assert (
         client.get(

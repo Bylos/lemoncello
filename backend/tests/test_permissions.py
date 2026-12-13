@@ -1,28 +1,21 @@
-"""Parametrized permission matrix: role x endpoint (roadmap risk mitigation)."""
+"""Parametrized permission matrix on the M7 global user levels: level x endpoint
+(guest = read-only, standard = create/upload/edit, admin = everything + admin API)."""
 
 import uuid
 
 import pytest
 from conftest import PDF_BYTES
 
-ROLES = ["guest", "manager", "owner"]
+LEVELS = ["guest", "standard", "admin"]
 
 
 @pytest.fixture
-def setup(client, admin, make_user, library):
-    """A library owned by admin, one member per role, plus one user with no role."""
+def setup(client, admin, make_user, set_level, library):
+    """A library owned (created) by admin, one user per level, plus an upload by admin."""
     members = {}
-    for role in ROLES:
-        user = make_user(f"{role}-{uuid.uuid4()}@example.com")
-        r = client.put(
-            f"/libraries/{library['id']}/members/{user['id']}",
-            json={"role": role},
-            headers=admin["headers"],
-        )
-        assert r.status_code == 200
-        members[role] = user
-    outsider = make_user("outsider@example.com")
-    # one score uploaded by admin to act upon
+    for level in LEVELS:
+        user = set_level(make_user(f"{level}-{uuid.uuid4()}@example.com"), level)
+        members[level] = user
     r = client.post(
         f"/libraries/{library['id']}/scores/upload",
         files={"file": ("etude.pdf", PDF_BYTES, "application/octet-stream")},
@@ -30,7 +23,7 @@ def setup(client, admin, make_user, library):
     )
     assert r.status_code == 201
     score = r.json()
-    return {"library": library, "members": members, "outsider": outsider, "score": score}
+    return {"library": library, "members": members, "score": score}
 
 
 def _upload(client, headers, library_id):
@@ -43,77 +36,100 @@ def _upload(client, headers, library_id):
     )
 
 
-# (action, allowed roles) — admin always allowed, outsider never
+# (action, allowed levels) — admin always allowed via its level
 CASES = [
-    ("upload", {"manager", "owner"}),
-    ("patch_score", {"manager", "owner"}),
-    ("delete_score", {"manager", "owner"}),
-    ("patch_library", {"owner"}),
-    ("set_member_role", {"owner"}),
-    ("read_scores", {"guest", "manager", "owner"}),
-    ("read_library", {"guest", "manager", "owner"}),
+    ("create_library", {"standard", "admin"}),
+    ("upload", {"standard", "admin"}),
+    ("patch_score", {"standard", "admin"}),
+    ("delete_score", {"standard", "admin"}),
+    ("patch_library", {"standard", "admin"}),
+    ("delete_library", {"standard", "admin"}),
+    ("set_cover", {"standard", "admin"}),
+    ("add_audio_track", {"standard", "admin"}),
+    ("retry_score", {"standard", "admin"}),
+    ("rescan_library", {"standard", "admin"}),
+    ("read_libraries", {"guest", "standard", "admin"}),
+    ("read_library", {"guest", "standard", "admin"}),
+    ("read_scores", {"guest", "standard", "admin"}),
+    ("read_score", {"guest", "standard", "admin"}),
+    ("download_file", {"guest", "standard", "admin"}),
+    ("playback_settings", {"guest", "standard", "admin"}),
+    ("admin_api", {"admin"}),
 ]
 
 
+def _do(client, action, library, score, headers, admin_headers):
+    lib_id = library["id"]
+    score_id = score["id"]
+    if action == "create_library":
+        return client.post("/libraries", json={"name": f"L-{uuid.uuid4()}"}, headers=headers)
+    if action == "upload":
+        return _upload(client, headers, lib_id)
+    if action == "patch_score":
+        return client.patch(f"/scores/{score_id}", json={"title": "x"}, headers=headers)
+    if action == "delete_score":
+        return client.delete(f"/scores/{score_id}", headers=headers)
+    if action == "patch_library":
+        return client.patch(f"/libraries/{lib_id}", json={"description": "x"}, headers=headers)
+    if action == "delete_library":
+        return client.delete(f"/libraries/{lib_id}", headers=headers)
+    if action == "set_cover":
+        from test_conversion import PNG_1PX
+
+        return client.put(
+            f"/libraries/{lib_id}/cover",
+            files={"file": ("c.png", PNG_1PX, "image/png")},
+            headers=headers,
+        )
+    if action == "add_audio_track":
+        from conftest import MP3_BYTES
+
+        return client.post(
+            f"/scores/{score_id}/audio-tracks",
+            files={"file": ("t.mp3", MP3_BYTES, "audio/mpeg")},
+            headers=headers,
+        )
+    if action == "retry_score":
+        return client.post(f"/scores/{score_id}/retry", headers=headers)
+    if action == "rescan_library":
+        return client.post(f"/libraries/{lib_id}/rescan", headers=headers)
+    if action == "read_libraries":
+        return client.get("/libraries", headers=headers)
+    if action == "read_library":
+        return client.get(f"/libraries/{lib_id}", headers=headers)
+    if action == "read_scores":
+        return client.get(f"/libraries/{lib_id}/scores", headers=headers)
+    if action == "read_score":
+        return client.get(f"/scores/{score_id}", headers=headers)
+    if action == "download_file":
+        file_id = score["source_files"][0]["id"]
+        return client.get(f"/scores/{score_id}/files/{file_id}/download", headers=headers)
+    if action == "playback_settings":
+        r = client.get(f"/scores/{score_id}/playback-settings", headers=headers)
+        if r.status_code == 200:
+            return client.put(
+                f"/scores/{score_id}/playback-settings",
+                json={"tracks": {}, "tempo": 1.0, "zoom": 1.0},
+                headers=headers,
+            )
+        return r
+    if action == "admin_api":
+        return client.get("/admin/users", headers=headers)
+    raise AssertionError(action)  # pragma: no cover
+
+
 @pytest.mark.parametrize("action,allowed", CASES)
-@pytest.mark.parametrize("role", ROLES + ["outsider"])
-def test_role_matrix(client, admin, setup, action, allowed, role):
+@pytest.mark.parametrize("level", LEVELS)
+def test_level_matrix(client, setup, action, allowed, level):
     library = setup["library"]
     score = setup["score"]
-    user = setup["outsider"] if role == "outsider" else setup["members"][role]
-    h = user["headers"]
-
-    if action == "upload":
-        r = _upload(client, h, library["id"])
-    elif action == "patch_score":
-        r = client.patch(f"/scores/{score['id']}", json={"title": "x"}, headers=h)
-    elif action == "delete_score":
-        r = client.delete(f"/scores/{score['id']}", headers=h)
-    elif action == "patch_library":
-        r = client.patch(f"/libraries/{library['id']}", json={"description": "x"}, headers=h)
-    elif action == "set_member_role":
-        r = client.put(
-            f"/libraries/{library['id']}/members/{setup['members']['guest']['id']}",
-            json={"role": "manager"},
-            headers=h,
-        )
-    elif action == "read_scores":
-        r = client.get(f"/libraries/{library['id']}/scores", headers=h)
-    elif action == "read_library":
-        r = client.get(f"/libraries/{library['id']}", headers=h)
-    else:  # pragma: no cover
-        raise AssertionError(action)
-
-    if role in allowed:
-        assert r.status_code < 400, f"{role} should be allowed {action}: {r.status_code} {r.text}"
+    user = setup["members"][level]
+    r = _do(client, action, library, score, user["headers"], None)
+    if level in allowed:
+        # allowed at the permission level (business rules may still answer 4xx, e.g. 409)
+        assert r.status_code != 403, f"{level} should be allowed {action}: {r.status_code} {r.text}"
     else:
-        assert r.status_code == 403, f"{role} should be forbidden {action}: {r.status_code}"
-
-
-@pytest.mark.parametrize("action,allowed", CASES)
-def test_admin_bypasses_roles(client, admin, setup, action, allowed):
-    library = setup["library"]
-    score = setup["score"]
-    h = admin["headers"]
-    if action == "upload":
-        r = _upload(client, h, library["id"])
-    elif action == "patch_score":
-        r = client.patch(f"/scores/{score['id']}", json={"title": "admin edit"}, headers=h)
-    elif action == "delete_score":
-        r = client.delete(f"/scores/{score['id']}", headers=h)
-    elif action == "patch_library":
-        r = client.patch(f"/libraries/{library['id']}", json={"description": "admin"}, headers=h)
-    elif action == "set_member_role":
-        r = client.put(
-            f"/libraries/{library['id']}/members/{setup['members']['guest']['id']}",
-            json={"role": "owner"},
-            headers=h,
-        )
-    elif action == "read_scores":
-        r = client.get(f"/libraries/{library['id']}/scores", headers=h)
-    else:
-        r = client.get(f"/libraries/{library['id']}", headers=h)
-    assert r.status_code < 400
+        assert r.status_code == 403, f"{level} should be forbidden {action}: {r.status_code}"
 
 
 def test_unauthenticated_requests_rejected(client, setup):
@@ -123,6 +139,7 @@ def test_unauthenticated_requests_rejected(client, setup):
     assert client.get(f"/libraries/{library['id']}").status_code == 401
     assert client.get(f"/libraries/{library['id']}/scores").status_code == 401
     assert client.get(f"/scores/{score['id']}").status_code == 401
+    assert client.get("/admin/users").status_code == 401
     assert (
         client.post(
             f"/libraries/{library['id']}/scores/upload",

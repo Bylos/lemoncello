@@ -16,14 +16,8 @@ def _upload(client, headers, library_id, filename, content, mime="application/oc
 
 
 def _add_guest(client, admin, library, make_user):
-    guest = make_user()
-    r = client.put(
-        f"/libraries/{library['id']}/members/{guest['id']}",
-        json={"role": "guest"},
-        headers=admin["headers"],
-    )
-    assert r.status_code == 200, r.text
-    return guest
+    # M7: a freshly registered user is already a guest and sees unrestricted libraries.
+    return make_user()
 
 
 @pytest.fixture
@@ -209,6 +203,12 @@ def test_download_audio_track(client, admin, library, pdf_score, make_user):
     assert r.content == MP3_BYTES
     r = client.get(f"/scores/{pdf_score['id']}/audio-tracks/{track['id']}/download")
     assert r.status_code == 401, r.text
+    # M7: a restricted library without a grant -> 403 for a stranger
+    client.patch(
+        f"/admin/libraries/{library['id']}/visibility",
+        json={"is_restricted": True},
+        headers=admin["headers"],
+    )
     stranger = make_user()
     r = client.get(
         f"/scores/{pdf_score['id']}/audio-tracks/{track['id']}/download",
@@ -281,6 +281,12 @@ def test_pdf_player_includes_audio_tracks_and_permissions(
     guest = _add_guest(client, admin, library, make_user)
     body = client.get(f"/scores/{pdf_score['id']}/pdf-player", headers=guest["headers"]).json()
     assert [t["label"] for t in body["audio_tracks"]] == ["Mix"]
+    # M7: a restricted library without a grant -> 403 for a stranger
+    client.patch(
+        f"/admin/libraries/{library['id']}/visibility",
+        json={"is_restricted": True},
+        headers=admin["headers"],
+    )
     stranger = make_user()
     r = client.get(f"/scores/{pdf_score['id']}/pdf-player", headers=stranger["headers"])
     assert r.status_code == 403, r.text

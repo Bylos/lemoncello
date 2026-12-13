@@ -12,7 +12,7 @@ def test_register_login_me(client):
     body = r.json()
     assert body["email"] == "alice@example.com"
     assert body["display_name"] == "Alice"
-    assert body["is_admin"] is True  # first registered user becomes admin
+    assert body["level"] == "admin"  # first registered user becomes admin (M7)
     assert "password" not in body and "password_hash" not in body
 
     r = client.post("/auth/login", json={"email": "alice@example.com", "password": PASSWORD})
@@ -25,7 +25,7 @@ def test_register_login_me(client):
     assert r.json()["email"] == "alice@example.com"
 
 
-def test_second_user_is_not_admin(client):
+def test_second_user_is_guest_by_default(client):
     client.post(
         "/auth/register",
         json={"email": "first@example.com", "password": PASSWORD, "display_name": "First"},
@@ -34,7 +34,9 @@ def test_second_user_is_not_admin(client):
         "/auth/register",
         json={"email": "second@example.com", "password": PASSWORD, "display_name": "Second"},
     )
-    assert r.json()["is_admin"] is False
+    assert (
+        r.json()["level"] == "guest"
+    )  # new users start as guests (M7), promoted from the admin page
 
 
 def test_duplicate_email_rejected(client):
