@@ -69,10 +69,24 @@ jobs:
           assert (migrations_dir() / "versions").is_dir()
           print("wheel ships the CLI + migrations")
           PY
+      - name: Extract this version's CHANGELOG section as the release notes
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          {
+            echo "## $GITHUB_REF_NAME"
+            echo
+            echo "Self-hosted score library and playback server."
+            echo
+            awk -v ver="$VER" 'index($0, "## [" ver "]") == 1 {found=1; next} /^## \[/{if (found) exit} found' CHANGELOG.md
+            echo
+            echo "---"
+            echo "Install the wheel in a dedicated venv (uv/pipx) — wheels are distributed via GitHub Releases only; see docs/install-manual.md and docs/dev/release.md."
+          } > release-notes.md
+          cat release-notes.md
       - name: Create the GitHub Release with the artifacts
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "$GITHUB_REF_NAME" dist/*.whl dist/*.tar.gz frontend-dist.tgz \
             --title "$GITHUB_REF_NAME" \
-            --notes "Self-hosted score library and playback server. See CHANGELOG.md for the changes in this release. Install the wheel in a dedicated venv (uv/pipx); see docs/dev/release.md."
+            --notes-file release-notes.md

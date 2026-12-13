@@ -49,7 +49,9 @@ the channel strategy: [publication_channels.md](publication_channels.md); milest
    - builds the wheel + sdist with `uv build`;
    - smoke-tests the wheel in a throwaway venv outside the repository tree
      (import + `app.version`);
-   - creates the GitHub Release `vX.Y.Z` and attaches `dist/*.whl` and `dist/*.tar.gz`.
+   - creates the GitHub Release `vX.Y.Z` and attaches `dist/*.whl` and `dist/*.tar.gz`
+     (+ `frontend-dist.tgz`); the **release notes are the version's `CHANGELOG.md` section**,
+     extracted automatically by the workflow (no manual copy).
 6. Check the run on
    <https://github.com/Bylos/lemoncello/actions/workflows/release.yml> and the release on
    <https://github.com/Bylos/lemoncello/releases>.
