@@ -156,16 +156,19 @@ export default function Libraries() {
     onError: (err) => setError(err instanceof ApiError ? err.message : "Delete failed"),
   });
 
-  const canOwner = (lib: Library) => lib.role === "owner" || (user?.is_admin && !lib.role);
+  // M7: write actions on libraries require the standard level or above.
+  const canManage = user?.level === "standard" || user?.level === "admin";
 
   return (
     <main className="page">
       <div className="page-head">
         <div className="page-title">
           <h2>Libraries</h2>
-          <button className="ghost add-btn" title="New library" onClick={() => setDialog("new")}>
-            +
-          </button>
+          {canManage && (
+            <button className="ghost add-btn" title="New library" onClick={() => setDialog("new")}>
+              +
+            </button>
+          )}
         </div>
       </div>
       {error && <p className="error">{error}</p>}
@@ -177,7 +180,7 @@ export default function Libraries() {
               <Link to={`/libraries/${lib.id}`} className="lib-title-link">
                 <h3>{lib.name}</h3>
               </Link>
-              {canOwner(lib) && (
+              {canManage && (
                 <span className="menu-anchor">
                   <button
                     className="ghost menu-btn"
@@ -219,8 +222,7 @@ export default function Libraries() {
             <p className="muted">{lib.description ?? ""}</p>
             <p className="muted small">
               {lib.score_count} score{lib.score_count === 1 ? "" : "s"}
-              {lib.role ? ` · role: ${lib.role}` : ""}
-              {user?.is_admin && !lib.role ? " · admin" : ""}
+              {lib.is_restricted ? " · restricted" : ""}
             </p>
           </div>
         ))}

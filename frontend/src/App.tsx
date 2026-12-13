@@ -1,5 +1,5 @@
-import type { ReactElement } from "react";
-import { Link, Navigate, Route, Routes } from "react-router-dom";
+import { useState, type ReactElement } from "react";
+import { Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { useAuth } from "./auth";
 import Login from "./pages/Login";
 import OidcCallback from "./pages/OidcCallback";
@@ -7,6 +7,8 @@ import Libraries from "./pages/Libraries";
 import LibraryDetail from "./pages/LibraryDetail";
 import Player from "./pages/Player";
 import PdfPlayer from "./pages/PdfPlayer";
+import Admin from "./pages/Admin";
+import Profile from "./pages/Profile";
 
 function RequireAuth({ children }: { children: ReactElement }) {
   const { user, loading } = useAuth();
@@ -15,8 +17,69 @@ function RequireAuth({ children }: { children: ReactElement }) {
   return children;
 }
 
-export default function App() {
+/** Admin-only route (M7): a non-admin gets an explicit 403 page, not a redirect. */
+function RequireAdmin({ children }: { children: ReactElement }) {
+  const { user, loading } = useAuth();
+  if (loading) return <p className="center">Loading…</p>;
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.level !== "admin")
+    return (
+      <main className="page">
+        <p className="error">403 — Administration is reserved for admin users.</p>
+      </main>
+    );
+  return children;
+}
+
+/** The user name in the top bar is a button opening a contextual menu (M7):
+ * Profile, Administration (admin only), Sign out. */
+function UserMenu() {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  if (!user) return null;
+  return (
+    <span className="menu-anchor">
+      <button className="ghost user" onClick={() => setOpen((o) => !o)}>
+        {user.display_name} ▾
+      </button>
+      {open && (
+        <span className="menu">
+          <button
+            onClick={() => {
+              setOpen(false);
+              navigate("/profile");
+            }}
+          >
+            Profile
+          </button>
+          {user.level === "admin" && (
+            <button
+              onClick={() => {
+                setOpen(false);
+                navigate("/admin");
+              }}
+            >
+              Administration
+            </button>
+          )}
+          <button
+            onClick={() => {
+              setOpen(false);
+              logout();
+            }}
+          >
+            Sign out
+          </button>
+        </span>
+      )}
+      {open && <div className="menu-backdrop" onClick={() => setOpen(false)} />}
+    </span>
+  );
+}
+
+export default function App() {
+  const { user } = useAuth();
   return (
     <div className="app">
       {user && (
@@ -26,10 +89,7 @@ export default function App() {
             Lemoncello
           </Link>
           <span className="spacer" />
-          <span className="user">{user.display_name}</span>
-          <button className="ghost" onClick={logout}>
-            Sign out
-          </button>
+          <UserMenu />
         </header>
       )}
       <Routes>
@@ -64,6 +124,22 @@ export default function App() {
           element={
             <RequireAuth>
               <PdfPlayer />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <RequireAdmin>
+              <Admin />
+            </RequireAdmin>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <RequireAuth>
+              <Profile />
             </RequireAuth>
           }
         />

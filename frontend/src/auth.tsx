@@ -17,6 +17,8 @@ interface AuthContextValue {
   register: (email: string, password: string, displayName: string) => Promise<void>;
   /** Complete an OIDC sign-in: the API handed us a JWT in the URL fragment. */
   loginWithToken: (token: string) => Promise<void>;
+  /** Re-fetch /auth/me (e.g. after the profile page changed the display name). */
+  refreshUser: () => Promise<void>;
   logout: () => void;
 }
 
@@ -64,14 +66,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(await api<User>("/auth/me"));
   }, []);
 
+  const refreshUser = useCallback(async () => {
+    setUser(await api<User>("/auth/me"));
+  }, []);
+
   const logout = useCallback(() => {
     setToken(null);
     setUser(null);
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, login, register, loginWithToken, logout }),
-    [user, loading, login, register, loginWithToken, logout],
+    () => ({ user, loading, login, register, loginWithToken, refreshUser, logout }),
+    [user, loading, login, register, loginWithToken, refreshUser, logout],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

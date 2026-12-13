@@ -1,8 +1,12 @@
+export type UserLevel = "guest" | "standard" | "admin";
+
 export interface User {
   id: string;
   email: string;
   display_name: string;
-  is_admin: boolean;
+  /** Global permission level (M7): guest read-only, standard + create/upload/edit,
+   * admin + admin page and all libraries. */
+  level: UserLevel;
   preferences: Record<string, unknown>;
 }
 
@@ -19,9 +23,35 @@ export interface Library {
   description: string | null;
   created_at: string;
   updated_at: string;
-  role: string | null;
+  /** M7: when true, only users with an explicit grant (and admins) see the library. */
+  is_restricted: boolean;
   score_count: number;
   has_cover: boolean;
+}
+
+/** Admin page (M7): one row of GET /admin/users. */
+export interface AdminUser {
+  id: string;
+  email: string;
+  display_name: string;
+  level: UserLevel;
+  has_password: boolean;
+  has_oidc: boolean;
+  created_at: string;
+}
+
+export interface GrantUser {
+  user_id: string;
+  email: string;
+  display_name: string;
+}
+
+/** Admin page (M7): one row of GET /admin/libraries — the visibility matrix. */
+export interface LibraryVisibility {
+  library_id: string;
+  name: string;
+  is_restricted: boolean;
+  grants: GrantUser[];
 }
 
 export interface SourceFile {

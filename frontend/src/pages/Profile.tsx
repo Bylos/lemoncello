@@ -1,0 +1,164 @@
+import { useEffect, useState, type FormEvent } from "react";
+
+import { useMutation, useQuery } from "@tanstack/react-query";
+
+import { api, ApiError } from "../api";
+
+import { useAuth } from "../auth";
+
+import type { SoundfontInfo, User } from "../types";
+
+/** Read the typed preference keys out of the raw preferences JSON. Only keys the code
+ * actually consumes are editable here (see Player.tsx): `soundfont`. */
+function readPreferences(prefs: Record<string, unknown>): { soundfont: string } {
+  const sf = prefs?.soundfont;
+  return { soundfont: typeof sf === "string" && sf ? sf : "" };
+}
+
+/** Build the preferences JSON from the form state (the single source of truth on save). */
+function buildPreferences(soundfont: string): Record<string, unknown> {
+  // "" = "use the server default": stored as null, which the player treats as absent.
+  return { soundfont: soundfont || null };
+}
+
+/** Profile page (M7): every authenticated user sees their level and can change their
+ * visible display name and preferences. Preferences are a typed form generated from
+ * the keys the code actually uses — on load the user's JSON is parsed to prefill the
+ * form, on save the JSON is generated from the form. */
+export default function Profile() {
+  const { user, refreshUser } = useAuth();
+  const [displayName, setDisplayName] = useState(user?.display_name ?? "");
+  const [soundfont, setSoundfont] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  // Prefill the form from the user's preferences JSON once the user is loaded.
+  useEffect(() => {
+    if (!user) return;
+    setDisplayName(user.display_name);
+    setSoundfont(readPreferences(user.preferences).soundfont);
+  }, [user]);
+
+  // The soundfont choices are the files detected in SOUNDFONTS_DIR (404 when none).
+  const soundfontsQuery = useQuery({
+    queryKey: ["soundfonts"],
+    queryFn: () => api<SoundfontInfo[]>("/soundfonts"),
+    retry: false,
+  });
+  const soundfonts = soundfontsQuery.data ?? [];
+  const soundfontsAvailable = soundfontsQuery.isSuccess && soundfonts.length > 0;
+
+  const save = useMutation({
+    mutationFn: async (payload: { display_name?: string; preferences?: Record<string, unknown> }) =>
+      api<User>("/auth/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: async () => {
+      setError(null);
+      setSaved(true);
+      await refreshUser(); // top bar shows the new display name immediately
+      setTimeout(() => setSaved(false), 2500);
+    },
+    onError: (err) => {
+      setSaved(false);
+      setError(err instanceof ApiError ? err.message : "Save failed");
+    },
+  });
+
+  const submitName = (e: FormEvent) => {
+    e.preventDefault();
+    save.mutate({ display_name: displayName });
+  };
+
+  const submitPrefs = (e: FormEvent) => {
+    e.preventDefault();
+    save.mutate({ preferences: buildPreferences(soundfont) });
+  };
+
+  if (!user) return null;
+  return (
+    <main className="page">
+      <div className="page-head">
+        <div className="page-title">
+          <h2>Profile</h2>
+        </div>
+      </div>
+      {error && <p className="error">{error}</p>}
+      {saved && <p className="small">Saved.</p>}
+      <div className="card profile-card">
+        <p>
+          <span className="muted">Email:</span> {user.email}
+        </p>
+        <p>
+          <span className="muted">Level:</span>{" "}
+          <span className="badge">{user.level}</span>
+        </p>
+        <form onSubmit={submitName}>
+          <table className="form-table">
+            <tbody>
+              <tr>
+                <td>
+                  <label htmlFor="profile-name">Display name</label>
+                </td>
+                <td>
+                  <input
+                    id="profile-name"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                  />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div className="modal-actions">
+            <button type="submit" disabled={save.isPending}>
+              Save name
+            </button>
+          </div>
+        </form>
+        <form onSubmit={submitPrefs}>
+          <table className="form-table">
+            <tbody>
+              <tr>
+                <td>
+                  <label htmlFor="profile-soundfont">Soundfont (player)</label>
+                </td>
+                <td>
+                  {soundfontsAvailable ? (
+                    <select
+                      id="profile-soundfont"
+                      value={soundfont}
+                      onChange={(e) => setSoundfont(e.target.value)}
+                    >
+                      <option value="">
+                        Default ({soundfonts.find((s) => s.is_default)?.name ?? soundfonts[0].name})
+                      </option>
+                      {soundfonts.map((s) => (
+                        <option key={s.name} value={s.name}>
+                          {s.name}
+                          {s.is_default ? " (default)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <p className="muted small">
+                      No soundfont configured on the server (SOUNDFONTS_DIR is empty) — the
+                      player will stay silent until one is installed.
+                    </p>
+                  )}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div className="modal-actions">
+            <button type="submit" disabled={save.isPending || !soundfontsAvailable}>
+              Save preferences
+            </button>
+          </div>
+        </form>
+      </div>
+    </main>
+  );
+}

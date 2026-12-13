@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError, getToken } from "../api";
+import { useAuth } from "../auth";
 import type { Library, PaginatedScores, Score } from "../types";
 
 const SORTS = ["title", "composer", "created_at", "status"] as const;
@@ -369,7 +370,9 @@ export default function LibraryDetail() {
     onError: (err) => setError(err instanceof ApiError ? err.message : "Delete failed"),
   });
 
-  const canManage = library?.role === "manager" || library?.role === "owner" || !library?.role;
+  // M7: write actions (upload/edit/delete/rescan) require the standard level or above.
+  const { user } = useAuth();
+  const canManage = user?.level === "standard" || user?.level === "admin";
   const canUpload = canManage;
   const total = scores?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / pageSize));
