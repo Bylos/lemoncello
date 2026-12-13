@@ -11,6 +11,11 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Changed
+
+- Guitar Pro files (`.gp`/`.gp3`/`.gp4`/`.gp5`/`.gpx`, GP3-GP8) are no longer converted through MuseScore: that conversion flattened the tablature into standard notation. alphaTab imports Guitar Pro natively, so GP scores are now `ready` immediately at upload (never enqueued on the conversion worker) and the notation player loads the source file directly, tablature preserved. `GET /scores/{id}/player` exposes it as `play_file_id` (the derived `.mxl` when present, otherwise the GP source file) instead of `musicxml_file_id`. Only `.mscz` still goes through the MuseScore pipeline. Consequence: GP scores have no generated PDF export / first-page thumbnail until a custom thumbnail is uploaded.
+- Notation player: display-mode selector (tablature / standard / both, default "both") applied live via the alphaTab stave flags. Modes are capability-aware per stave (from the flags the file declares): "tab" renders tablature only where the stave supports it and leaves the others in standard notation (and vice versa), so no rendering error can occur; inapplicable choices are disabled in the dropdown. The notation / instrument / soundfont selectors sit on a collapsible second row of the transport bar (expanded by default); the time slider keeps the full first row next to play/options/full-screen.
+
 ## [0.7.0] - 2026-12-13
 
 ### Changed

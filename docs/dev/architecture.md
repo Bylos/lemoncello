@@ -2,7 +2,7 @@
 
 **Validated scope**: sheet music libraries, authentication, PDF/MuseScore/Guitar Pro reader, synchronized audio playback. Score editing is out of scope.
 
-**Validated pipeline**: systematic conversion of `.mscz`, `.gp`, `.gpx` to internal MusicXML (original file kept, on-demand full library regeneration supported); on-the-fly audio rendering via alphaTab/alphaSynth (MuseScore, Guitar Pro, MIDI); direct MP3 playback for PDFs.
+**Validated pipeline**: `.mscz` converted to internal MusicXML via MuseScore (original file kept, on-demand full library regeneration supported); Guitar Pro files (`.gp`/`.gpx`/`.gp5`, GP3-GP8) read **directly** by alphaTab — never converted, because the MuseScore conversion flattens tablature into standard notation; on-the-fly audio rendering via alphaTab/alphaSynth (MuseScore, Guitar Pro, MIDI); direct MP3 playback for PDFs.
 
 ## 1. Architecture overview
 
@@ -223,7 +223,7 @@ Python is the right choice here: the backend is orchestration; all audio/notatio
 
 ### 3.2. Conversion: MuseScore 4 headless
 
-- Dedicated environment: `mscore4` + `xvfb-run` + Leland/Bravura engraving fonts. Conversion in a subprocess: `xvfb-run -a mscore4 -o score.mxl original.mscz` (and `.gp`/`.gpx` to `.mxl`, `.pdf`, `.mp3` if needed).
+- Dedicated environment: `mscore4` + `xvfb-run` + Leland/Bravura engraving fonts. Conversion in a subprocess: `xvfb-run -a mscore4 -o score.mxl original.mscz` (only `.mscz` is converted — Guitar Pro files are read natively by alphaTab; `.gp`/`.gpx` to `.pdf`/`.mp3` only for MIDI audio tracks).
 - Qt-free alternative: webmscore (WASM), lighter but less faithful to v4.
 - **License**: MuseScore is GPL; calling it as a subprocess does not contaminate your code. Never link it as a library.
 - Store `generator_version` on each derived file: upgrading the converter invalidates and regenerates the whole library on demand (Jellyfin-style "rescan").
