@@ -407,6 +407,13 @@ install_frontend() {
   mkdir -p "$FRONTEND_DIR"
   tar -xzf "$dist" -C "$FRONTEND_DIR"
   cat >"$NGINX_SITE" <<EOF
+# A browser navigation sends Accept: text/html; XHR/fetch from the SPA does not.
+# SPA routes collide with API prefixes (/libraries/:id, /scores/:id/play|pdf are
+# both SPA routes and API paths), so navigations must get the SPA shell, never the API.
+map \$http_accept \$is_navigation {
+    default        0;
+    "~*text/html"  1;
+}
 server {
     listen $WEB_PORT default_server;
     server_name _;
@@ -414,8 +421,15 @@ server {
     index index.html;
     # SPA: non-file paths fall back to index.html
     location / { try_files \$uri /index.html; }
-    # REST API on the same origin (the SPA uses relative fetch paths)
+    # REST API on the same origin (the SPA uses relative fetch paths).
+    # Regex locations win over the prefix location above, so a refresh on
+    # /libraries/:id or /scores/:id/play would hit the API and return a blank
+    # 401/404 page — send navigations to the SPA shell instead (same rule as the
+    # Vite dev proxy).
     location ~ ^/(auth|libraries|scores|soundfonts?|health|docs|openapi.json|redoc) {
+        if (\$is_navigation) {
+            rewrite ^ /index.html last;
+        }
         proxy_pass http://127.0.0.1:$API_PORT;
         proxy_set_header Host \$host;
         client_max_body_size 100m;
