@@ -76,7 +76,7 @@ def test_resize_static_gif_stays_gif():
     out = resize_to_height(buf.getvalue(), "image/gif", COVER_HEIGHT)
     with Image.open(io.BytesIO(out)) as im:
         assert im.format == "GIF"
-        assert im.size == (60, COVER_HEIGHT)
+        assert im.size == (round(200 * COVER_HEIGHT / 400), COVER_HEIGHT)
 
 
 def test_resize_unknown_mime_returns_input():

@@ -23,8 +23,10 @@ IMAGE_MIME_EXT = {
 }
 
 # Fixed display heights in the frontend (styles.css: .score-thumb / .lib-cover).
-THUMBNAIL_HEIGHT = 200
-COVER_HEIGHT = 120
+# Stored at 2x the frontend display slot (styles.css: .score-thumb 200px / .lib-cover 120px)
+# so images stay crisp when downscaled to the slot (no visible pixelation).
+THUMBNAIL_HEIGHT = 400
+COVER_HEIGHT = 240
 
 SNIFF_BYTES = 1024 * 1024
 

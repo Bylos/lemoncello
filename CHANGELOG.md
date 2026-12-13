@@ -11,6 +11,10 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Changed
+
+- Images: doubled the **stored** resolution of score thumbnails (`THUMBNAIL_HEIGHT` 200 → 400) and library covers (`COVER_HEIGHT` 120 → 240) — the frontend display slots stay at 200/120 px, so images are stored at 2x and downscaled by the browser (crisper rendering, no visible pixelation). Existing stored images keep their resolution until re-uploaded / regenerated (rescan).
+
 ### Fixed
 
 - M7 admin page empty in the UI: the `/admin` API prefix was missing from the Vite dev proxy (`frontend/vite.config.ts`) and from the nginx API regex in `scripts/install.sh`, so `/admin/users` was answered by the SPA shell (index.html) instead of the API and the users table rendered no rows. Both configs now route `/admin` to the API.
