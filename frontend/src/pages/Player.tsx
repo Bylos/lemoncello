@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
-import { AlphaTabApi, model, PlayerMode, ScrollMode, Settings, synth } from "@coderline/alphatab";
+import { AlphaTabApi, LayoutMode, model, PlayerMode, ScrollMode, Settings, synth } from "@coderline/alphatab";
 
 type Track = model.Track;
 type PositionChangedEventArgs = synth.PositionChangedEventArgs;
@@ -153,6 +153,10 @@ export default function Player() {
   // Collapsible second row of the transport bar (notation / instrument / soundfont),
   // expanded by default.
   const [showOptions, setShowOptions] = useState(true);
+  // Layout engine: "page" justifies every system (row) to the full width — one very
+  // dense bar stretches the whole row; "parchment" (default) keeps page-style rows but
+  // sizes each bar by the file's own layout (variable widths, ragged right edge).
+  const [layoutMode, setLayoutMode] = useState<"page" | "parchment">("parchment");
 
   useEffect(() => {
     const onFs = () => setFullscreen(!!document.fullscreenElement);
@@ -228,6 +232,8 @@ export default function Player() {
     // Click on the score seeks playback to the start of the clicked beat.
     settings.player.enableSeekToClick = true;
     settings.display.scale = zoomRef.current;
+    settings.display.layoutMode =
+      layoutMode === "parchment" ? LayoutMode.Parchment : LayoutMode.Page;
 
     const at = new AlphaTabApi(containerRef.current, settings);
     apiRef.current = at;
@@ -353,7 +359,7 @@ export default function Player() {
     };
     // activeSoundfont is read at creation time; later changes hot-swap via onSoundfont.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playable, player?.play_file_id, saved, id, zoom]);
+  }, [playable, player?.play_file_id, saved, id, zoom, layoutMode]);
 
   const togglePlay = () => {
     const at = apiRef.current;
@@ -589,6 +595,16 @@ export default function Player() {
         {showOptions && (
           <>
             <div className="transport-break" />
+            <label className="small">
+          Layout
+          <select
+            value={layoutMode}
+            onChange={(e) => setLayoutMode(e.target.value as "page" | "parchment")}
+          >
+            <option value="page">Page (justified rows)</option>
+            <option value="parchment">Parchment (variable bar widths)</option>
+          </select>
+        </label>
             <label className="small">
           Notation
           <select

@@ -11,6 +11,10 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Changed
+
+- Notation player: layout selector (Page / Parchment), **Parchment now the default**. Page justifies every row to the full width (one very dense bar stretches the whole row); Parchment keeps page-style rows but sizes each bar from the file's own layout, giving variable bar widths.
+
 ## [0.7.1] - 2026-12-13
 
 ### Changed
