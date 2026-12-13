@@ -22,7 +22,8 @@ and upload limit are your responsibility).
 
 ## One command install
 
-> [!Note] Ensure `sudo` and `curl` packages are installed (most probable). If on a light
+> [!Note]
+> Ensure `sudo` and `curl` packages are installed (most probable). If on a light
 > image such as a fresh Proxmox LXC template, first run:
 > ```bash
 > apt update && apt upgrade -y && apt install -y sudo curl
