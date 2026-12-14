@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { AlphaTabApi, LayoutMode, model, PlayerMode, ScrollMode, Settings, synth } from "@coderline/alphatab";
+import { applyDisplayMode, pickMode, type DisplayMode, type StaveCaps } from "../alphatabDisplay";
+
+import { drawPageSeparators, printScoreToPdf } from "../printScore";
 
 type Track = model.Track;
 type PositionChangedEventArgs = synth.PositionChangedEventArgs;
@@ -26,52 +29,6 @@ interface MixerRow {
   mute: boolean;
   solo: boolean;
   volume: number;
-}
-
-/** Notation display mode: alphaTab exposes showTablature / showStandardNotation per
- * stave (track.staves) — mutating them + api.render() switches the rendering live. */
-type DisplayMode = "tab" | "standard" | "both";
-
-/** Per-stave display capabilities, snapshotted from the flags the file itself declares:
- * a MuseScore file without tablature cannot render tab (forcing the flag makes alphaTab
- * throw), a pure-tab Guitar Pro stave cannot render standard notation. */
-interface StaveCaps {
-  tab: boolean;
-  std: boolean;
-}
-
-function applyDisplayMode(
-  score: model.Score,
-  mode: DisplayMode,
-  caps: WeakMap<object, StaveCaps>,
-) {
-  for (const t of score.tracks) {
-    for (const st of t.staves) {
-      const cap = caps.get(st) ?? { tab: st.showTablature, std: st.showStandardNotation };
-      if (mode === "both") {
-        // Each stave as authored by the file.
-        st.showTablature = cap.tab;
-        st.showStandardNotation = cap.std;
-      } else if (mode === "tab") {
-        // Tab-only where the stave supports it, standard notation otherwise.
-        st.showTablature = cap.tab;
-        st.showStandardNotation = !cap.tab;
-      } else {
-        // Standard-only where the stave supports it, tablature otherwise.
-        st.showStandardNotation = cap.std;
-        st.showTablature = !cap.std;
-      }
-    }
-  }
-}
-
-/** Fall back to an applicable mode when the requested one is not available. */
-function pickMode(mode: DisplayMode, avail: StaveCaps): DisplayMode {
-  const ok = (m: DisplayMode) =>
-    m === "tab" ? avail.tab : m === "standard" ? avail.std : avail.tab && avail.std;
-  if (ok(mode)) return mode;
-  if (ok("both")) return "both";
-  return avail.tab ? "tab" : "standard";
 }
 
 /** Playable in the notation player with a file alphaTab loads: the derived .mxl
@@ -242,6 +199,11 @@ export default function Player() {
     // null until the alphaSynth worker is up — wire it from playerReady.
     at.playerStateChanged.on((e) => setPlaying(e.state === PlayerState.Playing));
     at.error.on((e) => setLoadError(String((e as Error)?.message ?? e)));
+    // Show A4 page boundaries in the preview after every render (the print clone
+    // built by printScoreToPdf cuts between systems only, never inside one).
+    at.renderFinished.on(() => {
+      if (containerRef.current) drawPageSeparators(containerRef.current);
+    });
     // In alphaTab 1.9 api.playerReady is actually readyForPlayback (fires only once
     // soundfont AND midi are loaded) — waiting for it to load the soundfont would
     // deadlock. Instead, poll until api.player exists (worker up), then wire the
@@ -564,16 +526,20 @@ export default function Player() {
         <span className="spacer" />
         <button
           className="icon-btn ghost"
-          onClick={() => setShowOptions((v) => !v)}
-          title={showOptions ? "Hide display options" : "Show display options"}
-          aria-label="Display options"
+          onClick={() => {
+            if (containerRef.current) void printScoreToPdf(containerRef.current, apiRef.current);
+          }}
+          disabled={!loaded}
+          title="Print to PDF (browser print dialog, A4 pages cut between staves)"
+          aria-label="Print to PDF"
         >
           <svg viewBox="0 0 16 16" width="16" height="16">
             <path
-              d={showOptions ? "M4 10 L8 6 L12 10" : "M4 6 L8 10 L12 6"}
+              d="M4 6V2h8v4M4 13H2V7h12v6h-2M4 11h8v3H4z"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1.6"
+              strokeWidth="1.4"
+              strokeLinejoin="round"
             />
           </svg>
         </button>
@@ -591,6 +557,21 @@ export default function Player() {
               <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" strokeWidth="1.6" />
             </svg>
           )}
+        </button>
+        <button
+          className="icon-btn ghost"
+          onClick={() => setShowOptions((v) => !v)}
+          title={showOptions ? "Hide display options" : "Show display options"}
+          aria-label="Display options"
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16">
+            <path
+              d={showOptions ? "M4 10 L8 6 L12 10" : "M4 6 L8 10 L12 6"}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+            />
+          </svg>
         </button>
         {showOptions && (
           <>
