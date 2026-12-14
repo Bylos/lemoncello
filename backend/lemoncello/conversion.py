@@ -1,4 +1,9 @@
-"""Conversion pipeline: MuseScore 4 headless subprocess -> .mxl, PDF export, thumbnail.
+"""Conversion pipeline: MuseScore 4 headless subprocess -> .mxl + first-page thumbnail.
+
+No PDF export is stored anymore (M8: downloads offer the source file, the .mxl and
+the custom alphaTab PDF export — a MuseScore PDF cannot be configured per instrument /
+notation mode and would flatten Guitar Pro tablature). A PDF is still rendered to a
+temporary file solely to produce the thumbnail, then deleted.
 
 MuseScore always runs as a subprocess (GPL containment), never linked as a library.
 The MuseScore 4 CLI fails silently on unreadable input (no output file, sometimes
@@ -11,6 +16,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import uuid
 import xml.etree.ElementTree as ET
 import zipfile
@@ -42,6 +48,11 @@ CONVERTIBLE_FORMATS = frozenset({SourceFormat.mscz})
 # Guitar Pro formats (GP3-GP8: .gp/.gp3/.gp4 -> "gp", .gp5, .gpx) read directly by
 # alphaTab, tablature included — never converted through MuseScore.
 ALPHATAB_NATIVE_FORMATS = frozenset({SourceFormat.gp, SourceFormat.gpx, SourceFormat.gp5})
+
+# Source formats MuseScore can render to PDF on demand (M8 export). PDF/audio sources
+# have no notation to export. Note: a Guitar Pro source exported through MuseScore
+# loses its tablature (flattened to standard notation) — alphaTab playback keeps it.
+PDF_EXPORTABLE_FORMATS = CONVERTIBLE_FORMATS | ALPHATAB_NATIVE_FORMATS
 
 CUSTOM_THUMBNAIL_PREFIX = "custom"
 
@@ -209,7 +220,7 @@ def _render_thumbnail(pdf: Path, out: Path) -> None:
     out.write_bytes(resize_to_height(out.read_bytes(), "image/png", THUMBNAIL_HEIGHT))
 
 
-def _replace_derived(
+def replace_derived(
     db, score: Score, kind: DerivedKind, path: Path, version: str, protect_custom: bool = False
 ) -> DerivedFile:
     """Replace the derived file of `kind`: remove old rows/files, insert the new one."""
@@ -218,7 +229,11 @@ def _replace_derived(
             continue
         if protect_custom and (old.generator_version or "").startswith(CUSTOM_THUMBNAIL_PREFIX):
             return old
-        Path(old.storage_path).unlink(missing_ok=True)
+        # Same-path replacement (e.g. re-export overwriting score.pdf): never delete
+        # the new file that was just written to the same path.
+        old_path = Path(old.storage_path)
+        if old_path != path:
+            old_path.unlink(missing_ok=True)
         db.delete(old)
     row = DerivedFile(
         score_id=score.id, kind=kind, storage_path=str(path), generator_version=version
@@ -292,16 +307,18 @@ def _run_conversion(db, score: Score, source: SourceFile) -> None:
     version = generator_version() or "unknown"
 
     mxl = out_dir / "score.mxl"
-    pdf = out_dir / "score.pdf"
     thumb = out_dir / "thumb.png"
     _run_mscore(src, mxl)
-    _run_mscore(src, pdf)
-    _render_thumbnail(pdf, thumb)
+    # No stored PDF export (M8): render one to a temp file only to build the
+    # first-page thumbnail, then let the temp dir remove it.
+    with tempfile.TemporaryDirectory(prefix="lemoncello-thumb-") as tmp:
+        tmp_pdf = Path(tmp) / "score.pdf"
+        _run_mscore(src, tmp_pdf)
+        _render_thumbnail(tmp_pdf, thumb)
 
     meta = _extract_metadata(mxl)
-    _replace_derived(db, score, DerivedKind.musicxml, mxl, version)
-    _replace_derived(db, score, DerivedKind.pdf_export, pdf, version)
-    thumb_row = _replace_derived(
+    replace_derived(db, score, DerivedKind.musicxml, mxl, version)
+    thumb_row = replace_derived(
         db, score, DerivedKind.thumbnail, thumb, version, protect_custom=True
     )
 
@@ -353,6 +370,54 @@ def convert_score(score_id: uuid.UUID) -> None:
             score.metadata_json = metadata
             db.commit()
             logger.exception("conversion of score %s crashed", score_id)
+    finally:
+        db.close()
+
+
+def export_pdf(score_id: uuid.UUID) -> None:
+    """Render the primary source file to a PDF with MuseScore headless (subprocess,
+    GPL containment) and store it as the ``pdf_export`` derived file — the M8
+    on-demand PDF export, directly downloadable through the files endpoint. Runs in
+    the Celery worker (own session). A failure is recorded in
+    ``metadata.pdf_export_error`` without touching the score status."""
+
+    db = SessionLocal()
+    try:
+        score = db.get(Score, score_id)
+        if score is None:
+            logger.error("export_pdf: score %s not found", score_id)
+            return
+        source = _primary_source_file(db, score)
+
+        def _fail(msg: str) -> None:
+            metadata = dict(score.metadata_json)
+            metadata["pdf_export_error"] = msg
+            score.metadata_json = metadata
+            db.commit()
+            logger.warning("PDF export of score %s failed: %s", score_id, msg)
+
+        if source is None or SourceFormat(source.format) not in PDF_EXPORTABLE_FORMATS:
+            fmt = source.format.value if source else None
+            _fail(f"PDF export is only available for notation sources, not {fmt!r}")
+            return
+        src = Path(source.storage_path)
+        if not src.is_file():
+            _fail(f"source file missing on disk: {src}")
+            return
+        out_dir = storage.score_dir(score.library_id, score.id)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        pdf = out_dir / "score.pdf"
+        version = generator_version() or "unknown"
+        try:
+            _run_mscore(src, pdf)
+        except ConversionError as e:
+            _fail(str(e))
+            return
+        replace_derived(db, score, DerivedKind.pdf_export, pdf, version)
+        metadata = dict(score.metadata_json)
+        metadata.pop("pdf_export_error", None)
+        score.metadata_json = metadata
+        db.commit()
     finally:
         db.close()
 

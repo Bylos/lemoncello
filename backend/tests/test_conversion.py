@@ -9,91 +9,7 @@ import uuid
 import zipfile
 
 import pytest
-from conftest import PDF_BYTES, mscz_bytes
-
-PNG_1PX = bytes.fromhex(
-    "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
-    "1f15c4890000000d4944415478da63fcffff3f030005fe02fea72d994d"
-    "0000000049454e44ae426082"
-)
-
-MUSICXML = """<?xml version="1.0" encoding="UTF-8"?>
-<score-partwise version="4.0">
-  <work><work-title>Test Sonata</work-title></work>
-  <identification><creator type="composer">Jane Doe</creator></identification>
-  <part-list><score-part id="P1"><part-name>Part 1</part-name></score-part></part-list>
-  <part id="P1">
-    <measure number="1">
-      <attributes><divisions>1</divisions></attributes>
-      <direction><sound tempo="120"/></direction>
-      <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration></note>
-    </measure>
-  </part>
-</score-partwise>
-"""
-
-FAKE_MSCORE = f"""#!/usr/bin/env python3
-import sys, zipfile
-args = sys.argv[1:]
-if args and args[0] == "--version":
-    print("MuseScore4 4.7.7-fake")
-    sys.exit(0)
-out = args[args.index("-o") + 1]
-inp = args[-1]
-try:
-    names = zipfile.ZipFile(inp).namelist()
-except Exception:
-    names = []
-if "corrupt" in names:
-    sys.exit(0)  # MuseScore 4 CLI fails silently: exit 0, no output file
-if out.endswith(".mxl"):
-    with zipfile.ZipFile(out, "w") as zf:
-        zf.writestr("score.musicxml", {MUSICXML!r})
-elif out.endswith(".pdf"):
-    with open(out, "wb") as f:
-        f.write(b"%PDF-1.4 fake\\n%%EOF")
-sys.exit(0)
-"""
-
-FAKE_PDFTOPPM = f"""#!/usr/bin/env python3
-import sys
-with open(sys.argv[-1] + ".png", "wb") as f:
-    f.write(bytes.fromhex({PNG_1PX.hex()!r}))
-"""
-
-
-@pytest.fixture
-def fake_toolchain(tmp_path, monkeypatch):
-    """Fake mscore4 + pdftoppm binaries; settings point at them."""
-    from lemoncello.config import settings
-
-    mscore = tmp_path / "fake-mscore"
-    mscore.write_text(FAKE_MSCORE)
-    mscore.chmod(0o755)
-    pdftoppm = tmp_path / "fake-pdftoppm"
-    pdftoppm.write_text(FAKE_PDFTOPPM)
-    pdftoppm.chmod(0o755)
-    monkeypatch.setattr(settings, "mscore_path", str(mscore))
-    monkeypatch.setattr(settings, "pdftoppm_path", str(pdftoppm))
-    return tmp_path
-
-
-def _upload(client, headers, library_id, filename, content):
-    return client.post(
-        f"/libraries/{library_id}/scores/upload",
-        files={"file": (filename, content, "application/octet-stream")},
-        headers=headers,
-    )
-
-
-def corrupt_mscz_bytes() -> bytes:
-    """A valid .mscz container the (fake) converter cannot read."""
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as zf:
-        zf.writestr("META-INF/container.xml", "<container/>")
-        zf.writestr("score.mscx", "<Score/>")
-        zf.writestr("corrupt", "")
-    return buf.getvalue()
+from conftest import PDF_BYTES, PNG_1PX, corrupt_mscz_bytes, mscz_bytes
 
 
 @pytest.fixture
@@ -108,6 +24,14 @@ def uploaded_mscz(client, admin, library):
     r = _upload(client, admin["headers"], library["id"], "sonata.mscz", mscz_bytes())
     assert r.status_code == 201, r.text
     return r.json()
+
+
+def _upload(client, headers, library_id, filename, content):
+    return client.post(
+        f"/libraries/{library_id}/scores/upload",
+        files={"file": (filename, content, "application/octet-stream")},
+        headers=headers,
+    )
 
 
 def _convert(score_id):
@@ -191,13 +115,14 @@ def test_convert_mscz_success(client, admin, library, uploaded_mscz, fake_toolch
     assert score["metadata"]["extracted"]["title"] == "Test Sonata"
 
     kinds = {d["kind"]: d for d in score["derived_files"]}
-    assert set(kinds) == {"musicxml", "pdf_export", "thumbnail"}
+    # No stored PDF export (M8): the conversion produces .mxl + thumbnail only.
+    assert set(kinds) == {"musicxml", "thumbnail"}
     for d in kinds.values():
         assert d["generator_version"] == "MuseScore4 4.7.7-fake"
     assert score["thumbnail_file_id"] == kinds["thumbnail"]["id"]
     score_dir = data_dir / "libraries" / library["id"] / "scores" / uploaded_mscz["id"]
     assert (score_dir / "score.mxl").is_file()
-    assert (score_dir / "score.pdf").is_file()
+    assert not (score_dir / "score.pdf").exists()
     assert (score_dir / "thumb.png").is_file()
 
 
@@ -302,7 +227,7 @@ def test_rescan_regenerates_derived_files_and_keeps_tags(
     _convert(uploaded_mscz["id"])
     score = _get_score(client, admin["headers"], uploaded_mscz["id"])
     assert score["status"] == "ready"
-    assert {d["kind"] for d in score["derived_files"]} == {"musicxml", "pdf_export", "thumbnail"}
+    assert {d["kind"] for d in score["derived_files"]} == {"musicxml", "thumbnail"}
     assert score["tags"] == ["sonata", "classical"]
 
 

@@ -44,10 +44,12 @@ def test_real_mscz_conversion(client, admin, library, data_dir):
     score = r.json()
     assert score["status"] == "ready", score["metadata"]
     kinds = {d["kind"]: d for d in score["derived_files"]}
-    assert set(kinds) == {"musicxml", "pdf_export", "thumbnail"}
+    # No stored PDF export (M8): the conversion produces .mxl + thumbnail only.
+    assert set(kinds) == {"musicxml", "thumbnail"}
     score_dir = data_dir / "libraries" / library["id"] / "scores" / score_id
-    for name in ("score.mxl", "score.pdf", "thumb.png"):
+    for name in ("score.mxl", "thumb.png"):
         assert (score_dir / name).is_file(), name
+    assert not (score_dir / "score.pdf").exists()
     # The minimal fixture carries workTitle/composer metaTags.
     assert score["title"] == "Test Sonata"
     assert score["composer"] == "Jane Doe"
