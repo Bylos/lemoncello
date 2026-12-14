@@ -61,6 +61,15 @@ h4 {
   display: block;
 }
 
+/* App version next to the site title, inline in the same line box so it shares the
+   title's baseline: white, normal weight (not bold like the brand). */
+.brand-version {
+  color: #fff;
+  font-weight: 400;
+  font-size: 0.85rem;
+  margin-left: 0.35rem;
+}
+
 .spacer {
   flex: 1;
 }
@@ -656,6 +665,23 @@ button.tab.active {
   color-scheme: light;
 }
 
+/* A4 page boundary separators in the notation preview (drawPageSeparators in
+   printScore.ts). The preview itself stays continuous; only the print clone is
+   paginated. */
+.a4-sep {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed var(--accent);
+  pointer-events: none;
+}
+
+/* Print-only clone built by printScoreToPdf (printScore.ts): hidden on screen,
+   shown alone when body.printing-score is set during window.print(). */
+.at-print-root {
+  display: none;
+}
+
 /* alphaTab creates the playback cursor divs (.at-cursor-bar / .at-cursor-beat) but
    ships no visual styling for them — without this they are 1px transparent and
    the cursor is invisible. */
@@ -884,4 +910,61 @@ button.tab.active {
 .visibility-grants p {
   flex-basis: 100%;
   margin: 0.2rem 0 0;
+}
+
+
+/* M8 download submenu: wide enough for the format labels + sizes, no wrapping and
+   no overflow past the menu box (the menu is right-anchored on the narrow ⋮ button,
+   so an over-wide nowrap item would stick out to the left of the menu). The menu
+   sizes itself to its content (capped), and each item clips with an ellipsis. */
+.menu.menu-wide {
+  min-width: 240px;
+  width: max-content;
+  max-width: 320px;
+}
+.menu.menu-wide button {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+
+/* Print to PDF from the notation player: while
+   window.print() runs, the body gets the `printing-score` class and only the
+   print-only clone (.at-print-root, paginated into A4 pages between systems) is
+   printed — the browser's own print-to-PDF stays faithful to the on-screen preview. */
+@page {
+  size: A4;
+  margin: 10mm;
+}
+
+@media print {
+  body.printing-score * {
+    visibility: hidden;
+  }
+
+  body.printing-score .at-print-root,
+  body.printing-score .at-print-root * {
+    visibility: visible;
+  }
+
+  body.printing-score .at-print-root {
+    display: block;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: #fff;
+  }
+
+  body.printing-score .at-print-root svg {
+    display: block;
+    max-width: 100%;
+    height: auto;
+  }
+
+  /* One A4 page per .a4-page group (systems are never split — see buildPrintRoot). */
+  body.printing-score .a4-page {
+    break-after: page;
+  }
 }

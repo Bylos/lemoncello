@@ -1,5 +1,7 @@
-import { useState, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { api } from "./api";
+
 import { useAuth } from "./auth";
 import Login from "./pages/Login";
 import OidcCallback from "./pages/OidcCallback";
@@ -7,6 +9,7 @@ import Libraries from "./pages/Libraries";
 import LibraryDetail from "./pages/LibraryDetail";
 import Player from "./pages/Player";
 import PdfPlayer from "./pages/PdfPlayer";
+
 import Admin from "./pages/Admin";
 import Profile from "./pages/Profile";
 
@@ -78,6 +81,19 @@ function UserMenu() {
   );
 }
 
+/** App version from the public GET /health (single source on the backend:
+ * importlib.metadata), shown in white, normal weight, right after the site title. */
+function BrandVersion() {
+  const [version, setVersion] = useState<string | null>(null);
+  useEffect(() => {
+    api<{ version: string }>("/health")
+      .then((r) => setVersion(r.version))
+      .catch(() => setVersion(null));
+  }, []);
+  if (!version) return null;
+  return <span className="brand-version">v{version}</span>;
+}
+
 export default function App() {
   const { user } = useAuth();
   return (
@@ -86,7 +102,10 @@ export default function App() {
         <header className="topbar">
           <Link to="/" className="brand" title="Lemoncello — home">
             <img className="brand-logo" src="/logo.svg" alt="" />
-            Lemoncello
+            <span>
+              Lemoncello
+              <BrandVersion />
+            </span>
           </Link>
           <span className="spacer" />
           <UserMenu />

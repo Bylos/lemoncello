@@ -153,3 +153,31 @@ export interface SoundfontInfo {
   size_bytes: number;
   is_default: boolean;
 }
+
+/** M8 download with format choice: one downloadable file of a score (a source
+ * file or a derived .mxl / PDF export), fetched via download-options. */
+export interface DownloadOption {
+  file_id: string;
+  kind: "source" | "derived";
+  format: string;
+  label: string;
+  filename: string;
+  size_bytes: number | null;
+}
+
+/** M8: GET /scores/{id}/download-options. */
+export interface DownloadOptions {
+  score_id: string;
+  title: string;
+  options: DownloadOption[];
+  /** Source PDF when the score is a PDF, otherwise the derived PDF export —
+   * the target of the one-click "PDF" download button. */
+  pdf_file_id: string | null;
+}
+
+/** M8: POST /scores/{id}/export-pdf — "ready" when a pdf_export already exists,
+ * "queued" when the server-side generation task was just enqueued. */
+export interface PdfExportOut {
+  status: "ready" | "queued";
+  file_id: string | null;
+}

@@ -33,6 +33,7 @@ export default defineConfig({
     proxy: {
       "/admin": apiProxy,
       "/auth": apiProxy,
+      "/health": apiProxy,
       "/libraries": apiProxy,
       "/scores": apiProxy,
       "/soundfont": apiProxy,
