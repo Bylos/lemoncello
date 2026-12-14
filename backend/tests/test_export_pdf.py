@@ -62,7 +62,6 @@ def test_export_pdf_queues_task_and_then_produces_downloadable_pdf(
         f"/scores/{mscz_score['id']}/download-options", headers=admin["headers"]
     ).json()
     assert any(o["format"] == "pdf_export" and o["file_id"] == file_id for o in opts["options"])
-    assert opts["pdf_file_id"] == file_id
     r = client.get(f"/scores/{mscz_score['id']}/files/{file_id}/download", headers=admin["headers"])
     assert r.status_code == 200 and r.content.startswith(b"%PDF")
 

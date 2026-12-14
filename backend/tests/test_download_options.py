@@ -84,9 +84,7 @@ def test_pdf_score_has_single_pdf_option(client, admin, library, pdf_score):
     assert opt["label"] == "PDF"
     assert opt["filename"] == "etude.pdf"
     assert opt["size_bytes"] == len(PDF_BYTES)
-    # one-click PDF download targets the source PDF
     source_file_id = pdf_score["source_files"][0]["id"]
-    assert body["pdf_file_id"] == source_file_id
     assert opt["file_id"] == source_file_id
 
 
@@ -113,8 +111,6 @@ def test_mscz_lists_source_and_derived_files_when_present(
     assert by_format["musicxml"]["filename"] == "score.mxl"
     assert by_format["musicxml"]["size_bytes"] == len(b"PK fake")
     assert by_format["pdf_export"]["label"] == "PDF export"
-    # no source PDF: the one-click PDF button targets the derived PDF export
-    assert body["pdf_file_id"] == by_format["pdf_export"]["file_id"]
 
 
 def test_gp_score_lists_only_its_source(client, admin, library):
@@ -129,7 +125,6 @@ def test_gp_score_lists_only_its_source(client, admin, library):
     assert opt["format"] == "gp"
     assert opt["label"] == "Guitar Pro (.gp)"
     # a native Guitar Pro score has no PDF export yet
-    assert body["pdf_file_id"] is None
 
 
 def test_thumbnail_is_not_a_download_option(client, admin, library, pdf_score, data_dir):

@@ -763,8 +763,7 @@ def get_download_options(
     """List every file available for download of this score (any library member,
     guest included): the source file(s) and the derived score formats (.mxl,
     PDF export), each with a human-readable label. The download itself goes through
-    GET /scores/{score_id}/files/{file_id}/download. ``pdf_file_id`` is the source
-    PDF when the score is a PDF, otherwise the derived PDF export."""
+    GET /scores/{score_id}/files/{file_id}/download."""
     score = get_score_with_access(score_id, None, user, db)
 
     options: list[DownloadOption] = []
@@ -795,14 +794,10 @@ def get_download_options(
             )
         )
 
-    source_pdf = next((f for f in score.source_files if f.format == SourceFormat.pdf), None)
-    pdf_export = next((f for f in score.derived_files if f.kind == DerivedKind.pdf_export), None)
-    pdf_file = source_pdf or pdf_export
     return DownloadOptionsOut(
         score_id=score.id,
         title=score.title,
         options=options,
-        pdf_file_id=pdf_file.id if pdf_file is not None else None,
     )
 
 

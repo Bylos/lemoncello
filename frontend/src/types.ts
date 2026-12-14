@@ -170,14 +170,4 @@ export interface DownloadOptions {
   score_id: string;
   title: string;
   options: DownloadOption[];
-  /** Source PDF when the score is a PDF, otherwise the derived PDF export —
-   * the target of the one-click "PDF" download button. */
-  pdf_file_id: string | null;
-}
-
-/** M8: POST /scores/{id}/export-pdf — "ready" when a pdf_export already exists,
- * "queued" when the server-side generation task was just enqueued. */
-export interface PdfExportOut {
-  status: "ready" | "queued";
-  file_id: string | null;
 }

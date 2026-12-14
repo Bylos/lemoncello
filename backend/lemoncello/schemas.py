@@ -248,15 +248,11 @@ class DownloadOption(BaseModel):
 
 
 class DownloadOptionsOut(BaseModel):
-    """GET /scores/{id}/download-options: every file available for the score.
-    ``pdf_file_id`` is the source PDF when the score is a PDF, otherwise the
-    derived PDF export — the target of the one-click "Download PDF" button."""
+    """GET /scores/{id}/download-options: every file available for the score."""
 
     score_id: uuid.UUID
     title: str
     options: list[DownloadOption] = []
-    # Source PDF when the score is a PDF, otherwise the derived PDF export.
-    pdf_file_id: uuid.UUID | None = None
 
 
 class PdfExportOut(BaseModel):

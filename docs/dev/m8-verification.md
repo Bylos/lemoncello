@@ -19,9 +19,6 @@ and is not covered here yet.
     (`source`/`derived`), `format`, a human-readable `label` ("MuseScore (.mscz)",
     "Guitar Pro (.gp)", "PDF", "MusicXML (.mxl)", "PDF export", …), the download
     `filename` (original name for sources) and `size_bytes`.
-  - `pdf_file_id`: the source PDF when the score is a PDF, otherwise the derived
-    PDF export — the target of the one-click "PDF" button. `null` when neither exists
-    (e.g. a native Guitar Pro score, which has no PDF export until one is generated).
 - The download itself is unchanged: the authenticated
   `GET /scores/{score_id}/files/{file_id}/download` serves source and derived files.
 
@@ -59,9 +56,8 @@ and is not covered here yet.
 ### Tests
 
 - `backend/tests/test_download_options.py` (9 tests): option listing per score
-  type (PDF-only score → single PDF option with `pdf_file_id` = source; converted
-  `.mscz` → source + `.mxl` + PDF export with `pdf_file_id` = derived export; `.gp`
-  → source only, `pdf_file_id` null), thumbnail excluded, 401/403 (restricted library
+  type (PDF-only score → single PDF option; converted `.mscz` → source + `.mxl` +
+  legacy PDF export; `.gp` → source only), thumbnail excluded, 401/403 (restricted library
   without grant, admin unaffected, grant restores access)/404, guest and standard
   allowed, and a download round-trip of every option through
   `files/{file_id}/download`.
@@ -84,14 +80,14 @@ uv run uvicorn lemoncello.api:app --host 127.0.0.1 --port 8000   # Swagger at /d
 ```
 
 1. Upload a PDF → `GET /scores/{id}/download-options` → one option
-   (`format: "pdf"`, `label: "PDF"`, `filename` = original name) and
-   `pdf_file_id` = the source file id. `GET /scores/{id}/files/{pdf_file_id}/download`
-   → 200 with the PDF bytes.
+   (`format: "pdf"`, `label: "PDF"`, `filename` = original name, `file_id` = the
+   source file id). `GET /scores/{id}/files/{file_id}/download` → 200 with the PDF
+   bytes.
 2. Upload a `.mscz` and let the worker convert it (or retry until `ready`) →
    options = `mscz` (source) + `musicxml` (derived `.mxl`); **no `pdf_export`**
    (the conversion no longer stores a default PDF — a temp PDF is only used to build
    the thumbnail). Each option downloads correctly.
-3. Upload a `.gp`/`.gp5` → a single `gp` option, `pdf_file_id` = null.
+3. Upload a `.gp`/`.gp5` → a single `gp` option.
 4. Unauthenticated → 401. On a restricted library without a grant → 403
    (admin still 200); add a grant via `PUT /admin/libraries/{id}/grants/{user_id}`
    → 200 again. Unknown score id → 404.
