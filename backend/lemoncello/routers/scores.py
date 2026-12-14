@@ -10,7 +10,17 @@ from pathlib import Path
 from typing import Literal
 
 import magic
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+    status,
+)
 from fastapi.responses import FileResponse
 from pydantic import ValidationError
 from sqlalchemy import func, or_, select
@@ -22,7 +32,9 @@ from lemoncello.conversion import (
     ALPHATAB_NATIVE_FORMATS,
     CONVERTIBLE_FORMATS,
     CUSTOM_THUMBNAIL_PREFIX,
+    PDF_EXPORTABLE_FORMATS,
     extract_embedded_metadata,
+    replace_derived,
 )
 from lemoncello.deps import (
     get_current_user,
@@ -46,7 +58,10 @@ from lemoncello.models import (
 from lemoncello.rescan import has_convertible_source, rescan_scores
 from lemoncello.schemas import (
     AudioTrackOut,
+    DownloadOption,
+    DownloadOptionsOut,
     PaginatedScores,
+    PdfExportOut,
     PlaybackSettings,
     RescanOut,
     ScoreOut,
@@ -715,6 +730,150 @@ def download_source_file(
     if not path.is_file():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File missing on disk")
     return FileResponse(path, filename=filename)
+
+
+# --- download with format choice (M8) ---
+
+# Human-readable label per source format, shown in the download menu.
+_SOURCE_FORMAT_LABELS: dict[str, str] = {
+    SourceFormat.mscz.value: "MuseScore (.mscz)",
+    SourceFormat.gp.value: "Guitar Pro (.gp)",
+    SourceFormat.gpx.value: "Guitar Pro (.gpx)",
+    SourceFormat.gp5.value: "Guitar Pro 5 (.gp5)",
+    SourceFormat.pdf.value: "PDF",
+    SourceFormat.midi.value: "MIDI (.mid)",
+    SourceFormat.mp3.value: "MP3 audio",
+    SourceFormat.ogg.value: "OGG audio",
+}
+
+# Only these derived files are score formats offered for download (a thumbnail is
+# not a score format; the waveform kind is unused).
+_DERIVED_FORMAT_LABELS: dict[DerivedKind, str] = {
+    DerivedKind.musicxml: "MusicXML (.mxl)",
+    DerivedKind.pdf_export: "PDF export",
+}
+
+
+@router.get("/scores/{score_id}/download-options", response_model=DownloadOptionsOut)
+def get_download_options(
+    score_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> DownloadOptionsOut:
+    """List every file available for download of this score (any library member,
+    guest included): the source file(s) and the derived score formats (.mxl,
+    PDF export), each with a human-readable label. The download itself goes through
+    GET /scores/{score_id}/files/{file_id}/download. ``pdf_file_id`` is the source
+    PDF when the score is a PDF, otherwise the derived PDF export."""
+    score = get_score_with_access(score_id, None, user, db)
+
+    options: list[DownloadOption] = []
+    for sf in score.source_files:
+        options.append(
+            DownloadOption(
+                file_id=sf.id,
+                kind="source",
+                format=sf.format.value,
+                label=_SOURCE_FORMAT_LABELS.get(sf.format.value, sf.format.value),
+                filename=sf.filename_original,
+                size_bytes=sf.size_bytes,
+            )
+        )
+    for df in score.derived_files:
+        label = _DERIVED_FORMAT_LABELS.get(df.kind)
+        if label is None:
+            continue
+        path = Path(df.storage_path)
+        options.append(
+            DownloadOption(
+                file_id=df.id,
+                kind="derived",
+                format=df.kind.value,
+                label=label,
+                filename=path.name,
+                size_bytes=path.stat().st_size if path.is_file() else None,
+            )
+        )
+
+    source_pdf = next((f for f in score.source_files if f.format == SourceFormat.pdf), None)
+    pdf_export = next((f for f in score.derived_files if f.kind == DerivedKind.pdf_export), None)
+    pdf_file = source_pdf or pdf_export
+    return DownloadOptionsOut(
+        score_id=score.id,
+        title=score.title,
+        options=options,
+        pdf_file_id=pdf_file.id if pdf_file is not None else None,
+    )
+
+
+@router.post("/scores/{score_id}/export-pdf", response_model=PdfExportOut)
+def export_pdf(
+    score_id: uuid.UUID,
+    response: Response,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> PdfExportOut:
+    """On-demand PDF export of a notation score (M8): renders the source file to
+    PDF with MuseScore headless on the worker and stores it as the ``pdf_export``
+    derived file (overwriting any previous one), directly downloadable via
+    ``GET /scores/{id}/files/{file_id}/download``.
+
+    Any library member may trigger it (a derived file is a cache of files they can
+    already read). Always re-queues (202 ``queued``) so each click regenerates and
+    overwrites the cached PDF. 409 when the source is not a notation format
+    (PDF/MIDI/audio).
+    """
+    score = get_score_with_access(score_id, None, user, db)
+    source = score.source_files[0] if score.source_files else None
+    if source is None or SourceFormat(source.format) not in PDF_EXPORTABLE_FORMATS:
+        fmt = source.format.value if source is not None else None
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"PDF export is only available for notation sources, not {fmt!r}",
+        )
+    worker.enqueue_pdf_export(score.id)
+    response.status_code = status.HTTP_202_ACCEPTED
+    return PdfExportOut(status="queued", file_id=None)
+
+
+@router.put("/scores/{score_id}/pdf-export", response_model=ScoreOut)
+async def cache_pdf_export(
+    score_id: uuid.UUID,
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ScoreOut:
+    """Cache a client-rendered PDF (M8 render window: the browser renders the score
+    with alphaTab using the chosen layout / notation / instruments, converts it to PDF
+    and uploads it here) as the score's ``pdf_export`` derived file, overwriting any
+    previous one. Any library member may upload (the render window is open to all
+    members); python-magic validated, upload-size limited."""
+    score = get_score_with_access(score_id, None, user, db)
+    if not file.filename:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Missing filename"
+        )
+    data = await file.read(settings.max_upload_bytes + 1)
+    if len(data) > settings.max_upload_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=f"File exceeds the {settings.max_upload_bytes} bytes limit",
+        )
+    if magic.from_buffer(data, mime=True) != "application/pdf":
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="Not a PDF file"
+        )
+    score_path = storage.score_dir(score.library_id, score.id)
+    _ensure_score_dir(score_path)
+    dest = score_path / "score.pdf"
+    dest.write_bytes(data)
+    replace_derived(db, score, DerivedKind.pdf_export, dest, "client-render")
+    metadata = dict(score.metadata_json)
+    metadata.pop("pdf_export_error", None)
+    score.metadata_json = metadata
+    db.commit()
+    db.refresh(score)
+    return _score_out(score)
 
 
 # --- player (M3): routing info + per-user playback settings ---

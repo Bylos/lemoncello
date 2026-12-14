@@ -106,6 +106,9 @@ def enqueued_conversions(monkeypatch):
     monkeypatch.setattr(
         worker, "enqueue_audio_conversion", lambda track_id: calls.append(f"audio:{track_id}")
     )
+    monkeypatch.setattr(
+        worker, "enqueue_pdf_export", lambda score_id: calls.append(f"pdf:{score_id}")
+    )
     return calls
 
 
@@ -157,6 +160,86 @@ def library(client, admin):
     )
     assert r.status_code == 201, r.text
     return r.json()
+
+
+PNG_1PX = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+    "1f15c4890000000d4944415478da63fcffff3f030005fe02fea72d994d"
+    "0000000049454e44ae426082"
+)
+
+MUSICXML = """<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <work><work-title>Test Sonata</work-title></work>
+  <identification><creator type="composer">Jane Doe</creator></identification>
+  <part-list><score-part id="P1"><part-name>Part 1</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>1</divisions></attributes>
+      <direction><sound tempo="120"/></direction>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration></note>
+    </measure>
+  </part>
+</score-partwise>
+"""
+
+FAKE_MSCORE = f"""#!/usr/bin/env python3
+import sys, zipfile
+args = sys.argv[1:]
+if args and args[0] == "--version":
+    print("MuseScore4 4.7.7-fake")
+    sys.exit(0)
+out = args[args.index("-o") + 1]
+inp = args[-1]
+try:
+    names = zipfile.ZipFile(inp).namelist()
+except Exception:
+    names = []
+if "corrupt" in names:
+    sys.exit(0)  # MuseScore 4 CLI fails silently: exit 0, no output file
+if out.endswith(".mxl"):
+    with zipfile.ZipFile(out, "w") as zf:
+        zf.writestr("score.musicxml", {MUSICXML!r})
+elif out.endswith(".pdf"):
+    with open(out, "wb") as f:
+        f.write(b"%PDF-1.4 fake\\n%%EOF")
+sys.exit(0)
+"""
+
+FAKE_PDFTOPPM = f"""#!/usr/bin/env python3
+import sys
+with open(sys.argv[-1] + ".png", "wb") as f:
+    f.write(bytes.fromhex({PNG_1PX.hex()!r}))
+"""
+
+
+def corrupt_mscz_bytes() -> bytes:
+    """A valid .mscz container the (fake) converter cannot read."""
+    import io as _io
+    import zipfile
+
+    buf = _io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("META-INF/container.xml", "<container/>")
+        zf.writestr("score.mscx", "<Score/>")
+        zf.writestr("corrupt", "")
+    return buf.getvalue()
+
+
+@pytest.fixture
+def fake_toolchain(tmp_path, monkeypatch):
+    """Fake mscore4 + pdftoppm binaries; settings point at them."""
+    from lemoncello.config import settings
+
+    mscore = tmp_path / "fake-mscore"
+    mscore.write_text(FAKE_MSCORE)
+    mscore.chmod(0o755)
+    pdftoppm = tmp_path / "fake-pdftoppm"
+    pdftoppm.write_text(FAKE_PDFTOPPM)
+    pdftoppm.chmod(0o755)
+    monkeypatch.setattr(settings, "mscore_path", str(mscore))
+    monkeypatch.setattr(settings, "pdftoppm_path", str(pdftoppm))
+    return tmp_path
 
 
 def auth_headers(user: dict) -> dict:

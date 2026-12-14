@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -226,6 +227,44 @@ class ScoreOut(BaseModel):
 class RescanOut(BaseModel):
     scores: int
     enqueued: int
+
+
+# --- download with format choice (M8) ---
+
+
+class DownloadOption(BaseModel):
+    """One downloadable file of a score: a source file or a derived file (.mxl,
+    PDF export). Downloaded through GET /scores/{id}/files/{file_id}/download."""
+
+    file_id: uuid.UUID
+    kind: Literal["source", "derived"]
+    # Source format (.mscz/.gp/…) or derived kind (musicxml/pdf_export).
+    format: str
+    # Human-readable format label, e.g. "MuseScore (.mscz)", "PDF export".
+    label: str
+    # Filename proposed for the download (original name for sources).
+    filename: str
+    size_bytes: int | None = None
+
+
+class DownloadOptionsOut(BaseModel):
+    """GET /scores/{id}/download-options: every file available for the score.
+    ``pdf_file_id`` is the source PDF when the score is a PDF, otherwise the
+    derived PDF export — the target of the one-click "Download PDF" button."""
+
+    score_id: uuid.UUID
+    title: str
+    options: list[DownloadOption] = []
+    # Source PDF when the score is a PDF, otherwise the derived PDF export.
+    pdf_file_id: uuid.UUID | None = None
+
+
+class PdfExportOut(BaseModel):
+    """POST /scores/{id}/export-pdf (M8 on-demand PDF export): always ``queued`` —
+    the Celery task regenerates the PDF and overwrites any cached ``pdf_export``."""
+
+    status: Literal["queued"]
+    file_id: uuid.UUID | None = None
 
 
 # --- player (M3) ---
