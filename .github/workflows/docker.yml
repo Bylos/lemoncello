@@ -61,6 +61,15 @@ jobs:
             done
           done
 
+      # Each stage is built as its own named step so a failure pinpoints the stage
+      # (the logs need admin rights to download, the step name is the signal), and
+      # the GHA cache is warmed for the full build below.
+      - name: Build the wheel stage
+        run: docker buildx build --target wheel --load --cache-from type=gha --cache-to type=gha,mode=max -t lemoncello-wheel:ci .
+
+      - name: Build the SPA stage
+        run: docker buildx build --target spa --load --cache-from type=gha --cache-to type=gha,mode=max -t lemoncello-spa:ci .
+
       - name: Build the image
         uses: docker/build-push-action@v6
         with:

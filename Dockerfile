@@ -18,8 +18,8 @@ WORKDIR /build
 COPY pyproject.toml README.md LICENSE ./
 COPY backend/lemoncello backend/lemoncello
 COPY migrations migrations
-RUN pip install --quiet --no-cache-dir build \
- && python -m build --wheel --outdir /wheels
+# pip's own PEP 517 builder (installs hatchling in an isolated env) — no extra tool.
+RUN pip wheel --no-deps --no-cache-dir -w /wheels .
 
 # ------------------------------------------------------------------ stage: SPA
 FROM node:22-bookworm-slim AS spa

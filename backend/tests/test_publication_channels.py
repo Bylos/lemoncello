@@ -27,7 +27,7 @@ def test_channel3_scripts_syntax():
 def test_dockerfile_is_wheel_based_and_pins_musescore():
     text = DOCKERFILE.read_text()
     assert "ARG MSCORE_VERSION=" in text  # pinned MuseScore, downloaded at build time
-    assert "python -m build --wheel" in text  # the wheel is built in a builder stage
+    assert "pip wheel --no-deps" in text  # the wheel is built in a builder stage
     assert "COPY --from=wheel" in text  # the runtime stage installs the wheel, not the source
     assert "pip install --quiet /tmp/lemoncello-*.whl" in text
     # MuseScore stays a subprocess (GPL containment): installed as an AppImage binary.
