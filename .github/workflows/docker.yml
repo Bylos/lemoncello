@@ -107,10 +107,11 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: End-to-end test — compose up, /health, real .mscz conversion
+        # test-compose.sh derives the postgres companion image from IMAGE
+        # (ghcr.io/bylos/lemoncello:TAG -> ghcr.io/bylos/lemoncello-postgres:TAG).
         run: bash scripts/test-compose.sh "${IMAGE}:${GITHUB_SHA::7}"
         env:
           WEB_PORT: "8080"
-          LEMONCELLO_POSTGRES_IMAGE: "ghcr.io/bylos/lemoncello-postgres:${GITHUB_SHA::7}"
 
       - name: Image size report
         if: always()
