@@ -18,6 +18,44 @@ function StatusBadge({ status }: { status: string }) {
   if (status !== "pending" && status !== "processing") return null;
   return <span className={`badge badge-${status}`}>{status}</span>;
 }
+
+/** Automatic source-type badge: brand color of the matching app — Adobe (Acrobat)
+ * red for PDF, MuseScore blue, Guitar Pro orange. Always shown, never removable:
+ * it is derived from the source file, not stored in the score's tags. A small music
+ * note is added next to the PDF badge while the score has audio tracks. */
+const SOURCE_BADGES: Record<string, { label: string; color: string }> = {
+  mscz: { label: "MuseScore", color: "#0065bf" },
+  gp: { label: "Guitar Pro", color: "#f58220" },
+  gpx: { label: "Guitar Pro", color: "#f58220" },
+  gp5: { label: "Guitar Pro", color: "#f58220" },
+  pdf: { label: "PDF", color: "#fa0f00" },
+};
+
+function SourceBadges({ score }: { score: Score }) {
+  const fmt = score.source_files[0]?.format ?? "";
+  const badge = SOURCE_BADGES[fmt];
+  if (!badge) return null;
+  return (
+    <span className="source-badges">
+      <span
+        className="chip source-chip"
+        style={{ background: badge.color }}
+        title={`Source: ${badge.label} (automatic tag)`}
+      >
+        {badge.label}
+      </span>
+      {fmt === "pdf" && score.audio_tracks.length > 0 && (
+        <span
+          className="chip source-chip source-chip-audio"
+          style={{ background: badge.color }}
+          title="Audio track attached"
+        >
+          ♪
+        </span>
+      )}
+    </span>
+  );
+}
 type Sort = (typeof SORTS)[number];
 
 /** Guitar Pro formats (GP3-GP8) are imported natively by alphaTab, tablature kept —
@@ -617,11 +655,14 @@ export default function LibraryDetail() {
                   }}
                 />
               </div>
-              <p className="muted small">
-                {s.composer ?? "—"}
-                {(s.status === "pending" || s.status === "processing") && (
-                  <> · <StatusBadge status={s.status} /></>
-                )}
+              <p className="muted small composer-line">
+                <span>
+                  {s.composer ?? "—"}
+                  {(s.status === "pending" || s.status === "processing") && (
+                    <> · <StatusBadge status={s.status} /></>
+                  )}
+                </span>
+                <SourceBadges score={s} />
               </p>
               {s.status === "failed" && typeof s.metadata.error === "string" && (
                 <p className="error small">{s.metadata.error}</p>
@@ -667,7 +708,12 @@ export default function LibraryDetail() {
                     s.title
                   )}
                 </td>
-                <td>{s.composer ?? "—"}</td>
+                <td>
+                  <span className="composer-line">
+                    <span>{s.composer ?? "—"}</span>
+                    <SourceBadges score={s} />
+                  </span>
+                </td>
                 <td>
                   <StatusBadge status={s.status} />
                   {canManage && (s.status === "failed" || s.status === "processing") && (

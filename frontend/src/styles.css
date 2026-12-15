@@ -340,6 +340,31 @@ button.tab.active {
   padding: 0.1rem 0.5rem;
 }
 
+/* Composer line: name on the left, automatic source badges right-aligned. */
+.composer-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.source-badges {
+  display: inline-flex;
+  flex: none;
+  gap: 0.25rem;
+}
+
+.source-chip {
+  margin-right: 0;
+  border: none;
+  color: #fff;
+  font-weight: 600;
+}
+
+.source-chip-audio {
+  padding: 0.1rem 0.4rem;
+}
+
 .pager {
   display: flex;
   align-items: center;
