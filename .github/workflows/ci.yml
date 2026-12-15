@@ -42,6 +42,11 @@ jobs:
         run: uv run pytest
       - name: CLI smoke test (M6 operations entry point)
         run: uv run lemoncello --help
+      - name: Publication-channel scripts (M9) — syntax + smoke
+        run: |
+          bash -n scripts/install.sh scripts/proxmox-ct.sh
+          bash scripts/proxmox-ct.sh --help >/dev/null
+          bash scripts/proxmox-ct.sh --vmid 9100 --dry-run
 
   frontend-build:
     runs-on: ubuntu-latest
