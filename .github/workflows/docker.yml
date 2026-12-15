@@ -51,6 +51,16 @@ jobs:
           fi
           echo "image tags: ${{ steps.tags.outputs.tags }}"
 
+      - name: Pre-pull the base images (with retries — Docker Hub rate limits happen)
+        run: |
+          for img in python:3.12-slim-bookworm node:22-bookworm-slim; do
+            for attempt in 1 2 3; do
+              if docker pull "$img"; then break; fi
+              [ "$attempt" -eq 3 ] && exit 1
+              sleep 20
+            done
+          done
+
       - name: Build the image
         uses: docker/build-push-action@v6
         with:
