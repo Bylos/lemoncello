@@ -939,20 +939,20 @@ button.tab.active {
 }
 
 @media print {
-  body.printing-score * {
-    visibility: hidden;
+  /* Hide the whole app (display:none, not visibility, so it takes no space) and
+  let the print clone flow normally from the top margin edge: @page margins stay
+  symmetric (an absolutely-positioned clone would start at the page-box top and
+  eat the top margin). */
+  body.printing-score {
+    margin: 0;
   }
 
-  body.printing-score .at-print-root,
-  body.printing-score .at-print-root * {
-    visibility: visible;
+  body.printing-score > *:not(.at-print-root) {
+    display: none !important;
   }
 
   body.printing-score .at-print-root {
     display: block;
-    position: absolute;
-    left: 0;
-    top: 0;
     width: 100%;
     background: #fff;
   }

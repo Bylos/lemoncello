@@ -70,14 +70,22 @@ export function drawPageSeparators(container: HTMLElement): void {
   }
 }
 
+/** Printable A4 width in px at 96dpi (210mm page with 10mm margins -> 190mm). */
+const A4_PRINTABLE_WIDTH_PX = (190 / 25.4) * 96;
+
 /** Build the print-only rendering: a clone of the alphaTab surface where the
  * absolutely-positioned partials are stacked statically and grouped into
- * `.a4-page` divs (one per printed A4 page, cut between systems only). */
+ * `.a4-page` divs (one per printed A4 page, cut between systems only). Every
+ * partial is normalized to the printable A4 width (via a viewBox), so the
+ * printed page uses the full width whatever the live canvas width was (mixer
+ * open on a tablet, fullscreen, …). */
 function buildPrintRoot(container: HTMLElement): HTMLElement | null {
   const partials = a4Partials(container);
   if (partials.length === 0) return null;
   const capacity = a4Capacity(container);
   if (!capacity) return null;
+  const surfaceW = capacity / A4_PRINTABLE_ASPECT;
+  const scale = A4_PRINTABLE_WIDTH_PX / surfaceW;
   const root = document.createElement("div");
   root.className = "at-print-root";
   const inner = document.createElement("div");
@@ -102,6 +110,18 @@ function buildPrintRoot(container: HTMLElement): HTMLElement | null {
     clone.style.top = "";
     clone.style.left = "";
     clone.style.margin = "0";
+    // Normalize to the printable A4 width so the page is full-width whatever
+    // the live canvas width was. The svg gets a viewBox so its content scales.
+    const svg = clone.querySelector("svg.at-surface-svg");
+    if (svg) {
+      const w = parseFloat(svg.getAttribute("width") || "") || p.el.clientWidth || surfaceW;
+      const h = parseFloat(svg.getAttribute("height") || "") || p.h;
+      svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+      svg.setAttribute("width", String(Math.round(A4_PRINTABLE_WIDTH_PX)));
+      svg.setAttribute("height", String(Math.round(h * scale)));
+    }
+    clone.style.width = `${Math.round(A4_PRINTABLE_WIDTH_PX)}px`;
+    clone.style.height = `${Math.round(p.h * scale)}px`;
     page.appendChild(clone);
   }
   return root;
