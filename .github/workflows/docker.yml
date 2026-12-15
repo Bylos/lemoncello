@@ -81,7 +81,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: End-to-end test — compose up, /health, real .mscz conversion
-        run: scripts/test-compose.sh "${IMAGE}:${GITHUB_SHA::7}"
+        run: bash scripts/test-compose.sh "${IMAGE}:${GITHUB_SHA::7}"
         env:
           WEB_PORT: "8080"
 
