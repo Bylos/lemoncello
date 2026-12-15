@@ -1,0 +1,92 @@
+# Lemoncello — Docker Compose channel (M9, channel 3). The whole stack from the single
+# ghcr.io/bylos/lemoncello image (api / worker / web differ only by their command).
+#
+# The layout mirrors the LXC install: ./data is mounted at /data (score storage) and
+# ./lemoncello.env at /etc/lemoncello.env (single configuration file — copy
+# lemoncello.env.example and set JWT_SECRET). Only the web port is published; the API
+# stays internal and is proxied by nginx on the same origin, plain HTTP, no TLS —
+# the public edge (HTTPS, domain) stays with your own reverse proxy in front.
+#
+#   cp lemoncello.env.example lemoncello.env   # then edit JWT_SECRET / BASE_URL
+#   docker compose up -d
+#   open http://localhost:8080
+#
+# See docs/install-docker.md.
+name: lemoncello
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lemoncello
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lemoncello}
+      POSTGRES_DB: lemoncello
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lemoncello -d lemoncello"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    image: ${LEMONCELLO_IMAGE:-ghcr.io/bylos/lemoncello:latest}
+    restart: unless-stopped
+    # Inside the container the API binds 0.0.0.0 so the web service can reach it; the
+    # port is NOT published to the host — only `web` is.
+    command: ["serve", "--host", "0.0.0.0", "--port", "8000"]
+    volumes:
+      - ./data:/data
+      - ./lemoncello.env:/etc/lemoncello.env:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 30s
+
+  worker:
+    image: ${LEMONCELLO_IMAGE:-ghcr.io/bylos/lemoncello:latest}
+    restart: unless-stopped
+    command: ["worker", "--loglevel", "info", "--concurrency", "1"]
+    volumes:
+      - ./data:/data
+      - ./lemoncello.env:/etc/lemoncello.env:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+
+  web:
+    image: ${LEMONCELLO_IMAGE:-ghcr.io/bylos/lemoncello:latest}
+    restart: unless-stopped
+    # nginx master writes /run/nginx.pid and /var/log/nginx — run as root in its own
+    # container (the SPA is read-only, no app data is touched).
+    user: "0:0"
+    command: ["nginx", "-g", "daemon off;"]
+    ports:
+      - "${WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres-data:

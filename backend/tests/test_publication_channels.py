@@ -1,0 +1,68 @@
+"""Static tests for the M9 Docker Compose channel (Dockerfile / compose.yaml / scripts).
+
+None of these need a Docker daemon: they check the image definition (wheel-based,
+pinned MuseScore, subprocess containment), the compose topology and the shell scripts.
+The real end-to-end run is `scripts/test-compose.sh`, executed by docker.yml in CI.
+"""
+
+import subprocess
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DOCKERFILE = REPO_ROOT / "Dockerfile"
+COMPOSE = REPO_ROOT / "compose.yaml"
+ENTRYPOINT = REPO_ROOT / "scripts" / "docker-entrypoint.sh"
+TEST_COMPOSE = REPO_ROOT / "scripts" / "test-compose.sh"
+NGINX_SITE = REPO_ROOT / "scripts" / "docker-nginx-site.conf"
+
+
+def test_channel3_scripts_syntax():
+    for script in (ENTRYPOINT, TEST_COMPOSE):
+        result = subprocess.run(
+            ["bash", "-n", str(script)], capture_output=True, text=True, timeout=30
+        )
+        assert result.returncode == 0, f"{script.name}: {result.stderr}"
+
+
+def test_dockerfile_is_wheel_based_and_pins_musescore():
+    text = DOCKERFILE.read_text()
+    assert "ARG MSCORE_VERSION=" in text  # pinned MuseScore, downloaded at build time
+    assert "python -m build --wheel" in text  # the wheel is built in a builder stage
+    assert "COPY --from=wheel" in text  # the runtime stage installs the wheel, not the source
+    assert "pip install --quiet /tmp/lemoncello-*.whl" in text
+    # MuseScore stays a subprocess (GPL containment): installed as an AppImage binary.
+    assert "mscore4.AppImage" in text
+    assert "subprocess" in text
+
+
+def test_compose_yaml_structure():
+    import yaml
+
+    compose = yaml.safe_load(COMPOSE.read_text())
+    services = compose["services"]
+    assert set(services) == {"api", "worker", "web", "postgres", "redis"}
+    for svc in ("api", "worker", "web"):
+        assert "lemoncello" in services[svc]["image"]
+    # The LXC layout is mirrored: /data bind mount + the env file at /etc/lemoncello.env.
+    for svc in ("api", "worker"):
+        assert "./data:/data" in services[svc]["volumes"]
+        assert "./lemoncello.env:/etc/lemoncello.env:ro" in services[svc]["volumes"]
+    # Healthchecks go through /health; the api port is never published.
+    assert "/health" in services["api"]["healthcheck"]["test"][-1]
+    assert "ports" not in services["api"]
+    assert services["web"]["ports"] == ["${WEB_PORT:-8080}:8080"]
+    assert services["api"]["depends_on"]["postgres"]["condition"] == "service_healthy"
+
+
+def test_nginx_site_proxies_api_and_serves_spa():
+    text = NGINX_SITE.read_text()
+    assert "listen 8080" in text
+    assert "proxy_pass http://api:8000" in text
+    assert "root /opt/lemoncello/frontend" in text
+    assert "text/javascript            js mjs" in text  # .mjs workers must load
+
+
+def test_entrypoint_migrates_then_execs():
+    text = ENTRYPOINT.read_text()
+    assert "migrate" in text
+    assert 'exec "$@"' in text

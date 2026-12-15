@@ -276,9 +276,9 @@ List/grid/carousel views are layouts over the same paginated query (`GET /scores
 
 Transport bar identical in both modes; the per-track mixer applies to the notation player.
 
-### 3.6. Deployment: native LXC, no Docker
+### 3.6. Deployment: native LXC (channels 1-2) or Docker Compose (channel 3), plain HTTP
 
-**Validated decision**: no Docker. The application runs directly in an LXC container (Debian 12/13 or Ubuntu LTS), each service being a standard systemd unit. Dependency installation steps (PostgreSQL, Redis, MuseScore headless, fonts) are part of the project setup procedure (`docs/install-lxc.md`).
+**Validated decision**: the application serves plain HTTP on a local port, with no embedded reverse proxy or TLS (the user's own proxy goes in front). It runs either **natively in an LXC container** (Debian 12/13 or Ubuntu LTS, each service a standard systemd unit — manual install `install.sh`, or one-command Proxmox CT via `scripts/proxmox-ct.sh`) or via the **Docker Compose channel** (`compose.yaml`, single `ghcr.io/bylos/lemoncello` image — the v1 "no Docker" decision was deliberately reopened in M9 as a publication channel; the app itself stays proxy-agnostic). In both layouts the config is `/etc/lemoncello.env` and the score storage `/data`. Dependency installation steps (PostgreSQL, Redis, MuseScore headless, fonts) are part of the project setup procedure (`docs/install-manual.md`, `docs/install-lxc.md`, `docs/install-docker.md`).
 
 #### Service layout (systemd units)
 
@@ -309,7 +309,7 @@ Transport bar identical in both modes; the per-track mixer applies to the notati
 
 #### LXC notes
 
-- Do not enable Docker nesting in the LXC: all services run natively, by design.
+- Do not enable Docker nesting in the LXC: all services run natively, by design (the Docker Compose channel is a separate host-level deployment, not nesting).
 - Score storage (`/data`) outside the container (LXC bind mount) simplifies backups and application migrations.
 - MuseScore as a subprocess keeps the GPL license isolated (external execution, no linking).
 

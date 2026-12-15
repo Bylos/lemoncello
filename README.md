@@ -8,7 +8,7 @@
 [![Python](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](pyproject.toml)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-blue.svg)](docs/dev/architecture.md)
 [![React](https://img.shields.io/badge/React-18-blue.svg)](frontend/package.json)
-[![Docker](https://img.shields.io/badge/Docker-not%20used-blue.svg)](docs/dev/architecture.md)
+[![Docker](https://img.shields.io/badge/Docker%20image-ghcr.io%2Fbylos%2Flemoncello-blue.svg)](docs/install-docker.md)
 
 > [!NOTE]
 > Issues and pull requests are not enabled at that time. Forks are welcome, though: anyone is encouraged to fork the project, take ownership of it, and contribute improvements to it, in compliance with the terms of the license.
@@ -29,7 +29,7 @@ browse it from any browser, and play it back with synchronized audio.
 - Download from the score's context menu: file submenu (original MuseScore / Guitar Pro / MIDI / audio, MusicXML `.mxl`; a PDF source's item is **Download PDF** and downloads the file directly)
 - Print to PDF from the notation player toolbar: For MuseScore and GuitarPro files, browser print dialog on the current rendering (layout / notation / instruments honored), paginated into A4 pages cut between staves
 - Authentication: local accounts (argon2id) plus optional SSO through any external OIDC provider
-- Deployment: manual install (`install.sh` + systemd + bundled nginx serving the web UI on the LAN, API on loopback); Proxmox community script and Docker Compose planned
+- Deployment: manual install (`install.sh` + systemd + bundled nginx serving the web UI on the LAN, API on loopback), one-command Proxmox LXC install (`proxmox-ct.sh`), Docker Compose (`ghcr.io/bylos/lemoncello`)
 
 **Stack**: FastAPI + PostgreSQL 16 + Celery/Redis backend, React 18 + TypeScript + Vite frontend.
 
@@ -54,31 +54,34 @@ account as bootstrap admin)
 - [X] M6 (manual install channel: `install.sh` + systemd + ops CLI + `doctor`)
 - [X] M7 (admin page, global permission levels guest/standard/admin, library visibility matrix, user profile)
 - [X] M8 (download with format choice & automatic PDF page turning during audio playback)
-- [ ] M9 (Proxmox community script and Docker publication channels)
+- [X] M9 (Proxmox LXC script and Docker Compose publication channels)
 - [ ] M10 (metadata scrapping)
 
 ## Installation
 
 Lemoncello can be installed in three ways, from the most automated to the most hands-on:
 
-- **Docker Compose** (`Dockerfile` + `compose.yaml`, image published on GHCR on each release
-  tag) — planned, see below.
-- **Proxmox community script** (one command creates the LXC container and installs Lemoncello
-  unattended) — planned, see below.
+- **Docker Compose** (`compose.yaml`, image `ghcr.io/bylos/lemoncello` published on GHCR on
+  each release tag) — see [docs/install-docker.md](docs/install-docker.md).
+- **Proxmox LXC script** (one command creates the LXC container and installs Lemoncello
+  unattended) — see [docs/install-lxc.md](docs/install-lxc.md).
 - **Manual install** (`install.sh` + systemd units on a clean Debian 12+ / Ubuntu 24.04+
   system) — the first functional channel; see [docs/install-manual.md](docs/install-manual.md).
 
-### Docker Compose (planned)
+### Docker Compose
 
-`docker compose up` from the repo's `compose.yaml` runs the whole stack from the image
-published on GHCR (tagged on each release). MuseScore still runs as a subprocess inside the
-image — the GPL containment rule is unchanged. Future documentation: `docs/install-docker.md`.
+`docker compose up` from the repo's `compose.yaml` runs the whole stack (`api`, `worker`,
+`web`, `postgres`, `redis`) from the single image published on GHCR (tagged `latest`,
+`X.Y`, `X.Y.Z` on each release). Only the web port is published, in plain HTTP; the API
+stays internal behind nginx. MuseScore still runs as a subprocess inside the image — the
+GPL containment rule is unchanged. Full procedure: [docs/install-docker.md](docs/install-docker.md).
 
-### Proxmox community script (planned)
+### Proxmox LXC
 
-A single command creates the LXC container and runs the manual installation unattended
-(wrapper over `install.sh`, published via the community-scripts catalog or shipped in-repo).
-Future documentation: `docs/install-lxc.md`.
+On a Proxmox VE host, a single command creates the LXC container (Debian 12+ template,
+`/data` bind-mounted from the host) and runs the manual installation unattended inside it
+— a thin wrapper over `install.sh`, no duplicated install logic. Full procedure:
+[docs/install-lxc.md](docs/install-lxc.md).
 
 ### Manual install
 

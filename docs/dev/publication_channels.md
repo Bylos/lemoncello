@@ -109,8 +109,9 @@ A thin wrapper over channel 1 — never duplicate install logic.
 
 ### Deliverables
 
-- [ ] `scripts/proxmox-ct.sh` (or catalog PR) calling `install.sh` unattended.
-- [ ] User-facing doc: "install on Proxmox in 1 command".
+- [x] `scripts/proxmox-ct.sh` (in-repo script; catalog submission deferred until the
+  `lemoncello.env` format is frozen after the alpha) calling `install.sh` unattended.
+- [x] User-facing doc: "install on Proxmox in 1 command" — `docs/install-lxc.md`.
 
 ## 6. Channel 3 — Docker Compose — milestone M9
 
@@ -133,9 +134,10 @@ Start only once the foundation and channels 1-2 are stable.
 
 ### Deliverables
 
-- [ ] `Dockerfile` + `compose.yaml` + `.github/workflows/docker.yml`.
-- [ ] `docs/install-docker.md`.
-- [ ] End-to-end test: compose up → healthcheck → score upload → conversion OK.
+- [x] `Dockerfile` + `compose.yaml` + `.github/workflows/docker.yml` (GHCR publish on
+  tags `latest` / `X.Y` / `X.Y.Z` / short SHA, compose e2e in CI via `scripts/test-compose.sh`).
+- [x] `docs/install-docker.md` (+ `lemoncello.env.example`).
+- [x] End-to-end test: `scripts/test-compose.sh` — compose up → healthcheck → score upload → conversion OK (runs in `docker.yml` on every push/PR/tag).
 
 ## 7. Testing and CI
 

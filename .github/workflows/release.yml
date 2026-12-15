@@ -1,8 +1,8 @@
 name: Release
 
 # SemVer tag -> GitHub Release with the wheel + sdist (from M4 on, every tag produces
-# all artifacts of the active publication channels; the Docker image joins from V2).
-# See docs/dev/release.md for the procedure.
+# all artifacts of the active publication channels; the Docker image is pushed to GHCR
+# by docker.yml on the same tag). See docs/dev/release.md for the procedure.
 
 on:
   push:

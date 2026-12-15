@@ -11,6 +11,12 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Added
+
+- M9 channel 2 (Proxmox VE): `scripts/proxmox-ct.sh` — a thin wrapper over `install.sh` run on the Proxmox host as root. It only creates the LXC container (newest Debian 12+ template from the cache or `--template`, 2 vCPU / 2 GB / 20 GB by default, `/data` bind-mounted from a host dir via `--data-mount`, no nesting) and then calls `install.sh` unattended inside the CT (`pct exec`, version/base-url/web-port forwarded, `BASE_URL` defaulting to `http://<ct-ip>:<web-port>`). Idempotent (an existing VMID only re-runs `install.sh` inside), `--force` destroys the CT first, `--dry-run` prints every command without executing. User doc `docs/install-lxc.md` (one-command install, after-install, upgrade via `--upgrade`, layout). Tests: `backend/tests/test_publication_channels.py` (syntax of both scripts, `--help`, argument validation, dry-run command generation) + a CI smoke step (`bash -n`, `--help`, `--dry-run`).
+
+- M9 channel 3 (Docker Compose): `Dockerfile` (multi-stage, wheel-based: builder stages build the wheel and the SPA, the runtime stage installs only system packages + the artifacts; MuseScore 4 pinned via `ARG MSCORE_VERSION`, Leland fonts and the GeneralUser GS soundfont downloaded at build time — nothing at container startup; MuseScore stays a subprocess, GPL containment unchanged), `compose.yaml` (`api` / `worker` / `web` / `postgres` / `redis` from the single `ghcr.io/bylos/lemoncello` image; `./data` → `/data` and `./lemoncello.env` → `/etc/lemoncello.env` mirror the LXC layout; healthchecks via `/health`; only the web port `8080` is published, plain HTTP, no embedded proxy/TLS), `lemoncello.env.example`, `scripts/docker-entrypoint.sh` (runs `lemoncello migrate` at container start, then execs the command), `scripts/docker-nginx-site.conf` (SPA on :8080, API proxied to the `api` service, navigations get the SPA shell), and `.github/workflows/docker.yml`: build + compose end-to-end test on every push/PR, GHCR publish on `v*` tags (`latest`, `X.Y`, `X.Y.Z`, short SHA). End-to-end test `scripts/test-compose.sh`: compose up → green `/health` → register → create library → upload a real `.mscz` → conversion `ready` → derived `.mxl` downloadable. User doc `docs/install-docker.md`.
+
 ## [0.8.0] - 2026-12-15
 
 ### Added
