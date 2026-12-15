@@ -9,6 +9,7 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     Enum,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -173,6 +174,9 @@ class Score(Base):
     audio_tracks: Mapped[list["AudioTrack"]] = relationship(
         back_populates="score", cascade="all, delete-orphan"
     )
+    page_syncs: Mapped[list["PageSync"]] = relationship(
+        back_populates="score", cascade="all, delete-orphan"
+    )
 
 
 class SourceFile(Base):
@@ -265,3 +269,36 @@ class AudioTrack(Base):
     midi_channel_map: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
     score: Mapped[Score] = relationship(back_populates="audio_tracks")
+    page_syncs: Mapped[list["PageSync"]] = relationship(
+        back_populates="audio_track", cascade="all, delete-orphan"
+    )
+
+
+class PageSync(Base):
+    """Audio <-> PDF page sync markers (M8): for a score and an audio track, which PDF
+    page starts at which audio position. Composite PK (score_id, page_number,
+    audio_track_id): one marker per page per track, always replaceable. Rows cascade
+    when the score or the audio track is deleted, so removing a track never leaves
+    orphan markers behind."""
+
+    __tablename__ = "page_syncs"
+    __table_args__ = (Index("ix_page_syncs_track", "audio_track_id"),)
+
+    score_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("scores.id", ondelete="CASCADE"), primary_key=True
+    )
+    page_number: Mapped[int] = mapped_column(Integer, primary_key=True)
+    audio_track_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("audio_tracks.id", ondelete="CASCADE"), primary_key=True
+    )
+    time_seconds: Mapped[float] = mapped_column(Float, nullable=False)
+    set_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=_now
+    )
+
+    score: Mapped[Score] = relationship(back_populates="page_syncs")
+    audio_track: Mapped[AudioTrack] = relationship(back_populates="page_syncs")

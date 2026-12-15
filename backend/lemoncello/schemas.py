@@ -190,6 +190,27 @@ class AudioTrackUpdate(BaseModel):
     midi_channel_map: dict | None = None
 
 
+class PageSyncOut(BaseModel):
+    """One audio <-> PDF page sync marker (M8)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    page_number: int
+    audio_track_id: uuid.UUID
+    time_seconds: float
+    set_by: uuid.UUID | None
+    updated_at: datetime
+
+
+class PageSyncUpsert(BaseModel):
+    """PUT body for a sync marker: the marker is keyed by (audio_track_id, page_number);
+    an existing marker for the same key is replaced (moved to the new time)."""
+
+    audio_track_id: uuid.UUID
+    page_number: int = Field(ge=1)
+    time_seconds: float = Field(ge=0)
+
+
 class ScoreUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=300)
     composer: str | None = None
