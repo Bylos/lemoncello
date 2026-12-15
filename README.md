@@ -22,14 +22,14 @@ browse it from any browser, and play it back with synchronized audio.
 
 - Global permission levels (guest / standard / admin) with an admin page and per-library visibility grants (restricted libraries visible only to granted users)
 - Score formats: MuseScore (`.mscz`), Guitar Pro (`.gp` / `.gp3` / `.gp4` / `.gp5` / `.gpx`), PDF
-  - **MuseScore (`.mscz`)**: converted to an internal compressed MusicXML (`.mxl`) by MuseScore 4 headless, run as an isolated subprocess (GPL containment); the derived files (MusicXML, thumbnail) are a regenerable cache of the original, with retry/rescan and custom thumbnails — no default PDF export (use the customizable PDF export instead)
+  - **MuseScore (`.mscz`)**: converted to an internal compressed MusicXML (`.mxl`) by MuseScore 4 headless, run as an isolated subprocess (GPL containment); the derived files (MusicXML, thumbnail) are a regenerable cache of the original, with retry/rescan and custom thumbnails — no default PDF export (print to PDF from the notation player instead)
   - **Guitar Pro (GP3-GP8)**: read **directly** by alphaTab — never converted, so the tablature is preserved; playable immediately after upload, no conversion step
-  - **PDF**: displayed with PDF.js, manual page turning (keyboard, click, tap), with optional associated audio tracks (MP3/OGG, or MIDI rendered to MP3) and track switching during playback; **automatic page turning** synchronized on the audio track via per-track page markers ("this page starts here" button during playback; a marker can anchor 0:00 to any page, e.g. one track per movement) (M8)
+  - **PDF**: displayed with PDF.js, manual page turning (keyboard, click, tap), with optional associated audio tracks (MP3/OGG, or MIDI rendered to MP3) and track switching during playback; **automatic page turning** synchronized on the audio track via per-track page markers ("this page starts here" button during playback; a marker can anchor 0:00 to any page, e.g. one track per movement)
 - Notation player: alphaTab rendering with alphaSynth audio synthesized in the browser from a soundfont served by the API (per-track mute/solo/volume, playback cursor, per-user playback settings); notation display modes (tablature / standard / both) and a layout selector (parchment with variable bar widths by default)
-- Download from the score's context menu: file submenu (original MuseScore / Guitar Pro / MIDI / audio, MusicXML `.mxl`; a PDF source's item is **Download PDF** and downloads the file directly) (M8)
-- Print to PDF from the notation player toolbar: browser print dialog on the current rendering (layout / notation / instruments honored), paginated into A4 pages cut between staves — never mid-staff (M8)
+- Download from the score's context menu: file submenu (original MuseScore / Guitar Pro / MIDI / audio, MusicXML `.mxl`; a PDF source's item is **Download PDF** and downloads the file directly)
+- Print to PDF from the notation player toolbar: browser print dialog on the current rendering (layout / notation / instruments honored), paginated into A4 pages cut between staves — never mid-staff
 - Authentication: local accounts (argon2id) plus optional SSO through any external OIDC provider
-- Deployment: manual install (`install.sh` + systemd + bundled nginx serving the web UI on the LAN, API on loopback); Proxmox community script and Docker Compose planned (M9)
+- Deployment: manual install (`install.sh` + systemd + bundled nginx serving the web UI on the LAN, API on loopback); Proxmox community script and Docker Compose planned
 
 **Stack**: FastAPI + PostgreSQL 16 + Celery/Redis backend, React 18 + TypeScript + Vite frontend.
 
@@ -68,7 +68,7 @@ TLS, HTTPS, domain name and the public edge are **out of the application's scope
 your own reverse proxy in front (Caddy, Nginx, Traefik, or an existing central reverse proxy).
 Edge requirements: proxy to the LAN port, upload limit ≥ 100 MB, HTTPS recommended
 (effectively required for OIDC), and `BASE_URL` set to the public URL.
-The Docker Compose channel is planned (see the roadmap, M9).
+The Docker Compose channel is planned (see the roadmap).
 
 Three publication channels are planned, developed in this order:
 

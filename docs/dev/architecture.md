@@ -81,10 +81,10 @@ erDiagram
 
 #### `library_roles`
 
-> **Superseded by M7**: the per-library `guest/manager/owner` roles are replaced by a
+> **Superseded**: the per-library `guest/manager/owner` roles are replaced by a
 > global user level on `users` (`guest`/`standard`/`admin`) plus a library visibility
 > grant list (`library_user_grants`, `libraries.is_restricted`) — see
-> `docs/dev/roadmap.md` M7 and `docs/dev/m7-verification.md`.
+> `docs/dev/m7-verification.md`.
 
 **Validated model: shared library, media-server style (Jellyfin/Kavita)**, no personal collections. `(library_id, user_id, role)` with:
 
@@ -258,7 +258,7 @@ List/grid/carousel views are layouts over the same paginated query (`GET /scores
 
 ### 3.5. Player: two modes, one component
 
-#### "Notation" mode (ex-MuseScore, ex-Guitar Pro, MIDI)
+#### "Notation" mode (MuseScore, Guitar Pro)
 
 | Component | Choice | Justification |
 |---|---|---|
@@ -271,10 +271,10 @@ List/grid/carousel views are layouts over the same paginated query (`GET /scores
 |---|---|---|
 | Display | **PDF.js** (react-pdf) | page by page, zoom, rotation |
 | MP3/OGG audio | native `<audio>` element | |
-| MIDI audio | alphaTab loaded with the MIDI file | gives MIDI per-track mute/solo for free |
-| Page turning | keyboard (Space/arrows), click, tap | manual in v1; automatic via `page_syncs` in M8 |
+| MIDI audio | rendered to MP3 by the worker (MuseScore headless), then native `<audio>` | alphaTab cannot import raw MIDI files |
+| Page turning | keyboard (Space/arrows), click, tap | manual, plus automatic via page sync markers (`page_syncs`) on the active audio track |
 
-Transport bar and mixer identical in both modes; only the central rendering changes.
+Transport bar identical in both modes; the per-track mixer applies to the notation player.
 
 ### 3.6. Deployment: native LXC, no Docker
 
@@ -335,4 +335,4 @@ The only GPL component (MuseScore) is isolated as a containerized subprocess.
 3. **Notation player**: alphaTab + alphaSynth + mute/solo mixer.
 4. **PDF player**: PDF.js + `<audio>`, manual page turning; MIDI via alphaTab.
 5. **OIDC compatibility**: generic OIDC client (authlib), compatible with any external IdP; no embedded IdP.
-6. **M8**: `page_syncs` and automatic page turning, playlists, favourites, transposition, export.
+6. **M8**: download with format choice and automatic PDF page turning (`page_syncs`).
