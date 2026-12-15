@@ -54,8 +54,8 @@ if [ ! -f lemoncello.env ]; then
   CREATED_ENV=1
 fi
 # The postgres service uses the companion image (stock postgres:16 + contrib/citext),
-# derived from the main image name: ghcr.io/bylos/lemoncello:TAG -> ...-postgres:TAG.
-PG_IMAGE="${LEMONCELLO_POSTGRES_IMAGE:-${IMAGE/lemoncello:/-postgres:}}"
+# derived from the main image name: ghcr.io/bylos/lemoncello:TAG -> ghcr.io/bylos/lemoncello-postgres:TAG.
+PG_IMAGE="${LEMONCELLO_POSTGRES_IMAGE:-${IMAGE/lemoncello:/lemoncello-postgres:}}"
 LEMONCELLO_IMAGE="$IMAGE" LEMONCELLO_POSTGRES_IMAGE="$PG_IMAGE" WEB_PORT="$PORT" \
   docker compose -p "$PROJECT" up -d --wait \
   || die "docker compose up --wait failed (services did not become healthy)"
