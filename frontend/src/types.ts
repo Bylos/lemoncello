@@ -136,6 +136,15 @@ export interface AudioTrack {
   error: string | null;
 }
 
+/** M8 page sync marker: which PDF page starts at which position of an audio track. */
+export interface PageSync {
+  page_number: number;
+  audio_track_id: string;
+  time_seconds: number;
+  set_by: string | null;
+  updated_at: string;
+}
+
 export interface ScorePdfOut {
   score_id: string;
   title: string;

@@ -700,6 +700,21 @@ button.tab.active {
   border-right: 1px solid var(--accent);
 }
 
+/* M8 page sync: marker button state + dot on the page indicator. */
+.icon-btn.sync-active {
+  color: var(--accent);
+}
+
+.sync-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
+}
+
 .icon-btn {
   display: inline-flex;
   align-items: center;

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { Document, Page, pdfjs } from "react-pdf";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 import { api, apiBlob, ApiError } from "../api";
-import type { ScorePdfOut } from "../types";
+import type { PageSync, ScorePdfOut } from "../types";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -37,6 +37,17 @@ export default function PdfPlayer() {
         : false,
   });
 
+  // M8 page sync markers of this score (all audio tracks); the marker button and the
+  // automatic page turning use the ones of the active track.
+  const queryClient = useQueryClient();
+  const { data: syncs = [] } = useQuery({
+    queryKey: ["page-syncs", id],
+    queryFn: () => api<PageSync[]>(`/scores/${id}/page-syncs`),
+    enabled: !!id,
+    refetchOnWindowFocus: false,
+    staleTime: Infinity,
+  });
+
   const [numPages, setNumPages] = useState(0);
   const [page, setPage] = useState(1);
   const [fitMode, setFitMode] = useState<FitMode>("width");
@@ -65,6 +76,17 @@ export default function PdfPlayer() {
   const [end, setEnd] = useState(0);
   const controlsEnabled = !!activeTrack;
   const playEnabled = controlsEnabled && (activeTrack?.ready ?? false);
+
+  // Markers of the active audio track, ordered by audio position.
+  const trackSyncs = useMemo(
+    () =>
+      syncs
+        .filter((s) => s.audio_track_id === activeTrack?.id)
+        .sort((a, b) => a.time_seconds - b.time_seconds),
+    [syncs, activeTrack?.id],
+  );
+  // Marker of the page currently displayed (null when the page has none).
+  const pageMarker = trackSyncs.find((s) => s.page_number === page) ?? null;
 
   // Track the scroll container size so fit modes recompute on window resize / fullscreen.
   useEffect(() => {
@@ -154,12 +176,43 @@ export default function PdfPlayer() {
     setPlaying(false);
     setPos(0);
     setEnd(0);
+    manualOverrideRef.current = false;
+    lastTargetRef.current = null;
   }, [activeTrack?.id]);
 
   const goTo = useCallback(
     (p: number) => setPage((prev) => Math.min(Math.max(1, p), Math.max(numPages, 1)) || prev),
     [numPages],
   );
+
+  // Manual page turning overrides the automatic one until the audio reaches the next
+  // marker (entering a new "segment" resets the override).
+  const manualOverrideRef = useRef(false);
+  const lastTargetRef = useRef<number | null>(null);
+  const manualGoTo = useCallback(
+    (p: number) => {
+      manualOverrideRef.current = true;
+      goTo(p);
+    },
+    [goTo],
+  );
+
+  // Automatic page turning (M8): follow the markers of the active audio track — the
+  // current page becomes the latest marker whose time is <= the audio position.
+  useEffect(() => {
+    if (!activeTrack) return;
+    const posSec = pos / 1000;
+    let target: number | null = null;
+    for (const sm of trackSyncs) {
+      if (sm.time_seconds <= posSec) target = sm.page_number;
+    }
+    if (target !== lastTargetRef.current) {
+      lastTargetRef.current = target;
+      manualOverrideRef.current = false;
+    }
+    if (target !== null && target !== page && !manualOverrideRef.current)
+      setPage(Math.min(target, Math.max(numPages, 1)));
+  }, [pos, trackSyncs, activeTrack, page, numPages]);
 
   // Manual page turning: keyboard (arrows / Space / PgUp / PgDn / Home / End).
   useEffect(() => {
@@ -174,25 +227,60 @@ export default function PdfPlayer() {
         case "ArrowRight":
         case "PageDown":
         case " ":
-          goTo(page + 1);
+          manualGoTo(page + 1);
           e.preventDefault();
           break;
         case "ArrowLeft":
         case "PageUp":
-          goTo(page - 1);
+          manualGoTo(page - 1);
           e.preventDefault();
           break;
         case "Home":
-          goTo(1);
+          manualGoTo(1);
           break;
         case "End":
-          goTo(numPages);
+          manualGoTo(numPages);
           break;
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [page, numPages, goTo]);
+  }, [page, numPages, manualGoTo]);
+
+  // "This page starts here": pause the audio, confirm, then upsert the marker of
+  // (active track, current page) at the current audio position. An existing marker for
+  // the page is replaced, with a distinct confirmation message.
+  const markCurrentPage = async () => {
+    if (!activeTrack || !id) return;
+    audioRef.current?.pause();
+    const msg = pageMarker
+      ? `Page ${page} is already synced to ${fmtTime(pageMarker.time_seconds * 1000)} on "${activeTrack.label}". Replace it with ${fmtTime(pos)}?`
+      : `Add a sync marker: page ${page} starts at ${fmtTime(pos)} on "${activeTrack.label}"?`;
+    if (!window.confirm(msg)) return;
+    try {
+      const saved = await api<PageSync>(`/scores/${id}/page-syncs`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          audio_track_id: activeTrack.id,
+          page_number: page,
+          time_seconds: pos / 1000,
+        }),
+      });
+      queryClient.setQueryData<PageSync[]>(["page-syncs", id], (old = []) => [
+        ...old.filter(
+          (s) =>
+            !(
+              s.audio_track_id === saved.audio_track_id &&
+              s.page_number === saved.page_number
+            ),
+        ),
+        saved,
+      ]);
+    } catch (e) {
+      window.alert(e instanceof ApiError ? e.message : "Cannot save the sync marker");
+    }
+  };
 
   const togglePlay = () => {
     const a = audioRef.current;
@@ -353,13 +441,40 @@ export default function PdfPlayer() {
           <span className="small muted">{Math.round(scale * 100)}%</span>
         )}
         <span className="spacer" />
+        <button
+          className={`icon-btn ghost${pageMarker ? " sync-active" : ""}`}
+          onClick={markCurrentPage}
+          disabled={!controlsEnabled}
+          title={
+            pageMarker
+              ? `This page starts here — synced at ${fmtTime(pageMarker.time_seconds * 1000)}. Click to replace the marker.`
+              : `This page starts here — sync page ${page} with the audio at ${fmtTime(pos)}`
+          }
+          aria-label="This page starts here"
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16">
+            <path
+              d="M4 2h8v12l-4-3-4 3z"
+              fill={pageMarker ? "currentColor" : "none"}
+              stroke="currentColor"
+              strokeWidth="1.4"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
         <span>
           page {page} / {Math.max(numPages, 1)}
+          {pageMarker && (
+            <span
+              className="sync-dot"
+              title={`Synced at ${fmtTime(pageMarker.time_seconds * 1000)}`}
+            />
+          )}
         </span>
-        <button className="ghost" disabled={page <= 1} onClick={() => goTo(page - 1)}>
+        <button className="ghost" disabled={page <= 1} onClick={() => manualGoTo(page - 1)}>
           ← Prev
         </button>
-        <button className="ghost" disabled={page >= numPages} onClick={() => goTo(page + 1)}>
+        <button className="ghost" disabled={page >= numPages} onClick={() => manualGoTo(page + 1)}>
           Next →
         </button>
         <button
@@ -385,7 +500,7 @@ export default function PdfPlayer() {
             <div
               className="pdf-zone left"
               title="Previous page"
-              onClick={() => goTo(page - 1)}
+              onClick={() => manualGoTo(page - 1)}
             />
             {/* suspense={false}: react-pdf v11's default suspense path calls React.use(),
                 which only exists in React 19 (this app is React 18) — it crashed the whole
@@ -412,7 +527,7 @@ export default function PdfPlayer() {
             <div
               className="pdf-zone right"
               title="Next page"
-              onClick={() => goTo(page + 1)}
+              onClick={() => manualGoTo(page + 1)}
             />
           </div>
         )}
