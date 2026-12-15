@@ -28,9 +28,15 @@ and date, and a fresh empty `[Unreleased]` section is opened.
   `bash scripts/test-compose.sh`. The api container stayed unhealthy because the stock
   `postgres:16` image ships no contrib modules and the M1 migration runs
   `CREATE EXTENSION citext` — compose now uses a companion
-  `ghcr.io/bylos/lemoncello-postgres` image (Dockerfile `postgres` target: `postgres:16`
-  + `postgresql-16-contrib`, published on the same tags). `test-compose.sh` dumps
-  `docker compose ps/logs` on failure so the CI step log is self-sufficient.
+  `ghcr.io/bylos/lemoncello-postgres` image (Dockerfile `postgres` target:
+  `postgres:16-bookworm` + PGDG's `postgresql-contrib-16`, published on the same tags).
+  The Dockerfile's last stage is the app `runtime` again (the default build target),
+  the entrypoint execs the `lemoncello` CLI (not the bare subcommand) and drops from
+  root to the `lemoncello` user via setpriv for app commands only (nginx stays root),
+  `xauth` is installed (`xvfb-run` needs it under `--no-install-recommends`), and
+  `test-compose.sh` dumps `docker compose ps/logs` on failure so the CI step log is
+  self-sufficient. The `docker.yml` e2e (compose up → green `/health` → register →
+  library → real `.mscz` upload → conversion `ready` → `.mxl` downloadable) is green.
 
 ## [0.8.0] - 2026-12-15
 
