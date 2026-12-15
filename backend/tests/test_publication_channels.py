@@ -35,6 +35,9 @@ def test_dockerfile_is_wheel_based_and_pins_musescore():
     assert "subprocess" in text
     # The companion postgres target: stock postgres:16 ships no contrib modules and
     # the M1 migration needs citext — without it the api container never migrates.
+    # xvfb-run (used for the headless MuseScore conversion) needs xauth — with
+    # --no-install-recommends it is not pulled in automatically.
+    assert "xvfb xauth" in text
     assert "FROM postgres:16-bookworm AS postgres" in text
     assert "postgresql-contrib-16" in text  # PGDG package name (not postgresql-16-contrib)
     # The default build target (last stage) must be the app image, not the postgres one.

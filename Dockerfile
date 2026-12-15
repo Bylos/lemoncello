@@ -59,7 +59,7 @@ ENV PYTHONUNBUFFERED=1 \
 # non-t64 names), fontconfig + nginx for the web service.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      ca-certificates curl libmagic1 poppler-utils xvfb fontconfig nginx \
+      ca-certificates curl libmagic1 poppler-utils xvfb xauth fontconfig nginx \
       libgl1 libegl1 libopengl0 libnss3 libatomic1 libxkbcommon0 libdbus-1-3 \
       libglib2.0-0 libpipewire-0.3-0 libasound2 libfuse2 \
  && rm -rf /var/lib/apt/lists/*
