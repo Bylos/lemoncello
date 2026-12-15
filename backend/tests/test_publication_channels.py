@@ -33,6 +33,10 @@ def test_dockerfile_is_wheel_based_and_pins_musescore():
     # MuseScore stays a subprocess (GPL containment): installed as an AppImage binary.
     assert "mscore4.AppImage" in text
     assert "subprocess" in text
+    # The companion postgres target: stock postgres:16 ships no contrib modules and
+    # the M1 migration needs citext — without it the api container never migrates.
+    assert "FROM postgres:16 AS postgres" in text
+    assert "postgresql-16-contrib" in text
 
 
 def test_compose_yaml_structure():
@@ -43,6 +47,8 @@ def test_compose_yaml_structure():
     assert set(services) == {"api", "worker", "web", "postgres", "redis"}
     for svc in ("api", "worker", "web"):
         assert "lemoncello" in services[svc]["image"]
+    # postgres uses the companion image (contrib/citext), not the stock postgres:16.
+    assert "lemoncello-postgres" in services["postgres"]["image"]
     # The LXC layout is mirrored: /data bind mount + the env file at /etc/lemoncello.env.
     for svc in ("api", "worker"):
         assert "./data:/data" in services[svc]["volumes"]

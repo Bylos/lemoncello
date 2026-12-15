@@ -2,7 +2,10 @@
 
 The whole stack runs from a single image, `ghcr.io/bylos/lemoncello` (published on GHCR
 on every release tag, also tagged `latest`, `X.Y` and `X.Y.Z`). The `api`, `worker` and
-`web` containers share that image and differ only by their command. MuseScore 4, the
+`web` containers share that image and differ only by their command. PostgreSQL runs from
+a small companion image, `ghcr.io/bylos/lemoncello-postgres` (stock `postgres:16` plus
+the contrib modules — the app's first migration needs the `citext` extension; the stock
+image ships none). MuseScore 4, the
 Leland fonts and the soundfont are baked into the image at build time (pinned versions,
 nothing is downloaded at container startup); MuseScore still runs as a **subprocess**
 inside the container — the GPL containment rule is unchanged.

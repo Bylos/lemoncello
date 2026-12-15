@@ -26,7 +26,18 @@ cd "$REPO_ROOT"
 [ -f "$FIXTURE" ] || die "fixture not found: $FIXTURE"
 command -v docker >/dev/null || die "docker not found"
 
+CREATED_ENV=0
 cleanup() {
+  rc=$?
+  if [ "$rc" -ne 0 ]; then
+    # Surface the container logs in the CI step log on failure (the step name is
+    # otherwise the only signal — job logs need admin rights to download).
+    log "--- docker compose ps ---"
+    docker compose -p "$PROJECT" ps -a >&2 || true
+    log "--- docker compose logs (tail 80) ---"
+    docker compose -p "$PROJECT" logs --tail 80 >&2 || true
+  fi
+  [ "$CREATED_ENV" -eq 1 ] && rm -f lemoncello.env
   docker compose -p "$PROJECT" down --remove-orphans >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -40,9 +51,13 @@ log "image: $IMAGE — docker compose up (project $PROJECT)"
 if [ ! -f lemoncello.env ]; then
   secret="$(openssl rand -hex 32 2>/dev/null || python3 -c 'import secrets; print(secrets.token_hex(32))')"
   sed "s/^JWT_SECRET=.*/JWT_SECRET=$secret/" lemoncello.env.example > lemoncello.env
-  trap 'rm -f lemoncello.env; cleanup' EXIT
+  CREATED_ENV=1
 fi
-LEMONCELLO_IMAGE="$IMAGE" WEB_PORT="$PORT" docker compose -p "$PROJECT" up -d --wait \
+# The postgres service uses the companion image (stock postgres:16 + contrib/citext),
+# derived from the main image name: ghcr.io/bylos/lemoncello:TAG -> ...-postgres:TAG.
+PG_IMAGE="${LEMONCELLO_POSTGRES_IMAGE:-${IMAGE/lemoncello:/-postgres:}}"
+LEMONCELLO_IMAGE="$IMAGE" LEMONCELLO_POSTGRES_IMAGE="$PG_IMAGE" WEB_PORT="$PORT" \
+  docker compose -p "$PROJECT" up -d --wait \
   || die "docker compose up --wait failed (services did not become healthy)"
 
 log "waiting for a green /health on $BASE/health"

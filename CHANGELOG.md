@@ -17,6 +17,21 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 - M9 channel 3 (Docker Compose): `Dockerfile` (multi-stage, wheel-based: builder stages build the wheel and the SPA, the runtime stage installs only system packages + the artifacts; MuseScore 4 pinned via `ARG MSCORE_VERSION`, Leland fonts and the GeneralUser GS soundfont downloaded at build time — nothing at container startup; MuseScore stays a subprocess, GPL containment unchanged), `compose.yaml` (`api` / `worker` / `web` / `postgres` / `redis` from the single `ghcr.io/bylos/lemoncello` image; `./data` → `/data` and `./lemoncello.env` → `/etc/lemoncello.env` mirror the LXC layout; healthchecks via `/health`; only the web port `8080` is published, plain HTTP, no embedded proxy/TLS), `lemoncello.env.example`, `scripts/docker-entrypoint.sh` (runs `lemoncello migrate` at container start, then execs the command), `scripts/docker-nginx-site.conf` (SPA on :8080, API proxied to the `api` service, navigations get the SPA shell), and `.github/workflows/docker.yml`: build + compose end-to-end test on every push/PR, GHCR publish on `v*` tags (`latest`, `X.Y`, `X.Y.Z`, short SHA). End-to-end test `scripts/test-compose.sh`: compose up → green `/health` → register → create library → upload a real `.mscz` → conversion `ready` → derived `.mxl` downloadable. User doc `docs/install-docker.md`.
 
+### Fixed
+
+- M9 Docker channel, CI iterations: `nginx -t` at image build time failed with
+  « host not found in upstream \"api\" » — the compose service name only resolves at
+  runtime, so the nginx site now uses `proxy_pass http://$api_backend;` with
+  `resolver 127.0.0.11` (Docker embedded DNS); verified locally with `nginx -t`. The
+  e2e step failed with « Permission denied » (scripts committed 100644 —
+  `core.fileMode` is false on the DrvFs worktree) — the workflow now invokes
+  `bash scripts/test-compose.sh`. The api container stayed unhealthy because the stock
+  `postgres:16` image ships no contrib modules and the M1 migration runs
+  `CREATE EXTENSION citext` — compose now uses a companion
+  `ghcr.io/bylos/lemoncello-postgres` image (Dockerfile `postgres` target: `postgres:16`
+  + `postgresql-16-contrib`, published on the same tags). `test-compose.sh` dumps
+  `docker compose ps/logs` on failure so the CI step log is self-sufficient.
+
 ## [0.8.0] - 2026-12-15
 
 ### Added

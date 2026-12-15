@@ -16,7 +16,11 @@ name: lemoncello
 
 services:
   postgres:
-    image: postgres:16
+    # NOT the stock postgres:16: it ships no contrib modules and the app's M1
+    # migration needs the citext extension. Use the companion image built from
+    # the Dockerfile's `postgres` target (same reason install.sh installs
+    # postgresql-contrib on the LXC channel).
+    image: ${LEMONCELLO_POSTGRES_IMAGE:-ghcr.io/bylos/lemoncello-postgres:latest}
     restart: unless-stopped
     environment:
       POSTGRES_USER: lemoncello

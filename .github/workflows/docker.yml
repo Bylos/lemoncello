@@ -40,16 +40,22 @@ jobs:
       - name: Compute the image tags
         id: tags
         run: |
+          pg="${IMAGE}-postgres"
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             v="${GITHUB_REF_NAME#v}"
             xy="${v%.*}"
             printf 'tags=%s\n' \
               "$(printf '%s:%s\n' "$IMAGE" latest "$v" "$xy" "${GITHUB_SHA::7}" | paste -sd, -)" \
               >> "$GITHUB_OUTPUT"
+            printf 'pg_tags=%s\n' \
+              "$(printf '%s:%s\n' "$pg" latest "$v" "$xy" "${GITHUB_SHA::7}" | paste -sd, -)" \
+              >> "$GITHUB_OUTPUT"
           else
             printf 'tags=%s\n' "$IMAGE:${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+            printf 'pg_tags=%s\n' "$pg:${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           fi
           echo "image tags: ${{ steps.tags.outputs.tags }}"
+          echo "postgres image tags: ${{ steps.tags.outputs.pg_tags }}"
 
       - name: Pre-pull the base images (with retries — Docker Hub rate limits happen)
         run: |
@@ -70,6 +76,15 @@ jobs:
       - name: Build the SPA stage
         run: docker buildx build --target spa --load --cache-from type=gha --cache-to type=gha,mode=max -t lemoncello-spa:ci .
 
+      # The companion postgres image (stock postgres:16 + contrib for the citext
+      # extension the M1 migration needs) — loaded for the e2e, pushed on tags.
+      - name: Build the postgres stage
+        run: |
+          docker buildx build --target postgres --load \
+            --cache-from type=gha --cache-to type=gha,mode=max \
+            -t lemoncello-postgres:ci \
+            -t "${IMAGE}-postgres:${GITHUB_SHA::7}" .
+
       - name: Build the image
         uses: docker/build-push-action@v6
         with:
@@ -80,10 +95,22 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Build and push the postgres companion image (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: postgres
+          push: true
+          tags: ${{ steps.tags.outputs.pg_tags }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
       - name: End-to-end test — compose up, /health, real .mscz conversion
         run: bash scripts/test-compose.sh "${IMAGE}:${GITHUB_SHA::7}"
         env:
           WEB_PORT: "8080"
+          LEMONCELLO_POSTGRES_IMAGE: "ghcr.io/bylos/lemoncello-postgres:${GITHUB_SHA::7}"
 
       - name: Image size report
         if: always()

@@ -115,3 +115,13 @@ ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 # The API serves plain HTTP; compose only exposes the web (nginx) port. No TLS, no
 # embedded reverse proxy — the public edge stays with the user's own proxy.
 CMD ["serve", "--host", "0.0.0.0", "--port", "8000"]
+
+# ------------------------------------------------------------------ stage: postgres
+# The stock postgres:16 image ships NO contrib modules, but the M1 migration runs
+# CREATE EXTENSION citext (the same reason install.sh installs postgresql-contrib
+# on the LXC channel) — without it `lemoncello migrate` fails and the api container
+# never becomes healthy. Published as ghcr.io/bylos/lemoncello-postgres.
+FROM postgres:16 AS postgres
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends postgresql-16-contrib \
+ && rm -rf /var/lib/apt/lists/*
