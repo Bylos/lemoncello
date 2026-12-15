@@ -29,7 +29,25 @@ RUN npm install --global pnpm@10 \
  && pnpm install --frozen-lockfile \
  && pnpm build
 
+# ------------------------------------------------------------------ stage: postgres
+# The stock postgres image ships NO contrib modules, but the M1 migration runs
+# CREATE EXTENSION citext (the same reason install.sh installs postgresql-contrib
+# on the LXC channel) — without it `lemoncello migrate` fails and the api container
+# never becomes healthy. Published as ghcr.io/bylos/lemoncello-postgres.
+# The -bookworm variant is pinned (stable PGDG suite). Package name: the PGDG repo
+# calls it postgresql-contrib-16 (postgresql-16-contrib is the distro naming and
+# does not exist there — "Unable to locate package"), same as install.sh's
+# postgresql-contrib-16 on the LXC channel.
+# NOTE: this stage must NOT be last — the default build target is the app image.
+FROM postgres:16-bookworm AS postgres
+RUN apt-get update \
+ && { apt-get install -y --no-install-recommends postgresql-contrib-16 \
+      || apt-get install -y --no-install-recommends postgresql-16-contrib \
+      || apt-get install -y --no-install-recommends postgresql-contrib; } \
+ && rm -rf /var/lib/apt/lists/*
+
 # ------------------------------------------------------------------ stage: runtime
+# LAST stage on purpose: `docker build` without --target must produce the app image.
 FROM python:3.12-slim-bookworm AS runtime
 ARG MSCORE_VERSION=4.7.7
 ENV PYTHONUNBUFFERED=1 \
@@ -115,19 +133,3 @@ ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 # The API serves plain HTTP; compose only exposes the web (nginx) port. No TLS, no
 # embedded reverse proxy — the public edge stays with the user's own proxy.
 CMD ["serve", "--host", "0.0.0.0", "--port", "8000"]
-
-# ------------------------------------------------------------------ stage: postgres
-# The stock postgres image ships NO contrib modules, but the M1 migration runs
-# CREATE EXTENSION citext (the same reason install.sh installs postgresql-contrib
-# on the LXC channel) — without it `lemoncello migrate` fails and the api container
-# never becomes healthy. Published as ghcr.io/bylos/lemoncello-postgres.
-# The -bookworm variant is pinned (stable PGDG suite). Package name: the PGDG repo
-# calls it postgresql-contrib-16 (postgresql-16-contrib is the distro naming and
-# does not exist there — "Unable to locate package"), same as install.sh's
-# postgresql-contrib-16 on the LXC channel.
-FROM postgres:16-bookworm AS postgres
-RUN apt-get update \
- && { apt-get install -y --no-install-recommends postgresql-contrib-16 \
-      || apt-get install -y --no-install-recommends postgresql-16-contrib \
-      || apt-get install -y --no-install-recommends postgresql-contrib; } \
- && rm -rf /var/lib/apt/lists/*

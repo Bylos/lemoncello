@@ -37,6 +37,9 @@ def test_dockerfile_is_wheel_based_and_pins_musescore():
     # the M1 migration needs citext — without it the api container never migrates.
     assert "FROM postgres:16-bookworm AS postgres" in text
     assert "postgresql-contrib-16" in text  # PGDG package name (not postgresql-16-contrib)
+    # The default build target (last stage) must be the app image, not the postgres one.
+    assert text.index("AS runtime") > text.index("AS postgres")
+    assert 'CMD ["serve", "--host", "0.0.0.0", "--port", "8000"]' in text.split("AS postgres")[-1]
 
 
 def test_compose_yaml_structure():
