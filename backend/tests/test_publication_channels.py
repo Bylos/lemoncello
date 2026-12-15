@@ -57,7 +57,10 @@ def test_compose_yaml_structure():
 def test_nginx_site_proxies_api_and_serves_spa():
     text = NGINX_SITE.read_text()
     assert "listen 8080" in text
-    assert "proxy_pass http://api:8000" in text
+    # The api upstream goes through a variable + Docker's embedded DNS resolver, so
+    # `nginx -t` passes at image build time (no static host resolution).
+    assert "proxy_pass http://$api_backend;" in text
+    assert "resolver 127.0.0.11" in text
     assert "root /opt/lemoncello/frontend" in text
     assert "text/javascript            js mjs" in text  # .mjs workers must load
 
