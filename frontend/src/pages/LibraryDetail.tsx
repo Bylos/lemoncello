@@ -321,7 +321,7 @@ function MetadataFields({
         <input value={values.title} onChange={set("title")} />
       </label>
       <label>
-        Composer
+        Composer / Author
         <input value={values.composer} onChange={set("composer")} />
       </label>
       <label>
