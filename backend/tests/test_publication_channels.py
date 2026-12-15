@@ -36,7 +36,7 @@ def test_dockerfile_is_wheel_based_and_pins_musescore():
     # The companion postgres target: stock postgres:16 ships no contrib modules and
     # the M1 migration needs citext — without it the api container never migrates.
     assert "FROM postgres:16-bookworm AS postgres" in text
-    assert "postgresql-16-contrib" in text
+    assert "postgresql-contrib-16" in text  # PGDG package name (not postgresql-16-contrib)
 
 
 def test_compose_yaml_structure():

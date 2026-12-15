@@ -121,10 +121,13 @@ CMD ["serve", "--host", "0.0.0.0", "--port", "8000"]
 # CREATE EXTENSION citext (the same reason install.sh installs postgresql-contrib
 # on the LXC channel) — without it `lemoncello migrate` fails and the api container
 # never becomes healthy. Published as ghcr.io/bylos/lemoncello-postgres.
-# The -bookworm variant is pinned: its PGDG suite (bookworm-pgdg) carries
-# postgresql-16-contrib; the floating postgres:16 tag moved to a newer base whose
-# suite no longer has it ("Unable to locate package postgresql-16-contrib").
+# The -bookworm variant is pinned (stable PGDG suite). Package name: the PGDG repo
+# calls it postgresql-contrib-16 (postgresql-16-contrib is the distro naming and
+# does not exist there — "Unable to locate package"), same as install.sh's
+# postgresql-contrib-16 on the LXC channel.
 FROM postgres:16-bookworm AS postgres
 RUN apt-get update \
- && apt-get install -y --no-install-recommends postgresql-16-contrib \
+ && { apt-get install -y --no-install-recommends postgresql-contrib-16 \
+      || apt-get install -y --no-install-recommends postgresql-16-contrib \
+      || apt-get install -y --no-install-recommends postgresql-contrib; } \
  && rm -rf /var/lib/apt/lists/*
