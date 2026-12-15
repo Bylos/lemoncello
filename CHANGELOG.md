@@ -11,6 +11,8 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-15
+
 ### Added
 
 - M8 (page sync part): automatic PDF page turning during audio playback. New `page_syncs` table (migration `d4e5f6a7b8c9`; composite PK `score_id` + `page_number` + `audio_track_id`, `time_seconds`, `set_by`) and API `GET /scores/{id}/page-syncs` (read, any member), `PUT /scores/{id}/page-syncs` (upsert a marker, standard+), `DELETE /scores/{id}/page-syncs/{audio_track_id}/{page_number}` (standard+); deleting an audio track cascades to its markers. Frontend PDF player: a **This page starts here** bookmark button in the transport bar (pauses the audio, asks confirmation — with a distinct warning when the page already has a marker — then upserts it at the current position), a visual marker on synced pages (filled bookmark + dot on the page indicator), and automatic page turning that follows the active track's markers during playback (manual page turning overrides it until the next marker). Tests: `backend/tests/test_page_syncs.py` (8 tests).
