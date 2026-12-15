@@ -16,6 +16,11 @@ permissions:
   contents: read
   packages: write # push the image to GHCR on tags
 
+env:
+  # GHCR repository paths must be lowercase (github.repository preserves the
+  # account's casing, which docker rejects as an invalid reference format).
+  IMAGE: ghcr.io/bylos/lemoncello
+
 jobs:
   build-test-push:
     runs-on: ubuntu-latest
@@ -35,15 +40,14 @@ jobs:
       - name: Compute the image tags
         id: tags
         run: |
-          ref="ghcr.io/${{ github.repository }}"
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             v="${GITHUB_REF_NAME#v}"
             xy="${v%.*}"
             printf 'tags=%s\n' \
-              "$(printf '%s:%s\n' "$ref" latest "$v" "$xy" "${GITHUB_SHA::7}" | paste -sd, -)" \
+              "$(printf '%s:%s\n' "$IMAGE" latest "$v" "$xy" "${GITHUB_SHA::7}" | paste -sd, -)" \
               >> "$GITHUB_OUTPUT"
           else
-            printf 'tags=%s\n' "$ref:${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+            printf 'tags=%s\n' "$IMAGE:${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           fi
           echo "image tags: ${{ steps.tags.outputs.tags }}"
 
@@ -58,12 +62,12 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: End-to-end test — compose up, /health, real .mscz conversion
-        run: scripts/test-compose.sh "ghcr.io/${{ github.repository }}:${GITHUB_SHA::7}"
+        run: scripts/test-compose.sh "${IMAGE}:${GITHUB_SHA::7}"
         env:
           WEB_PORT: "8080"
 
       - name: Image size report
         if: always()
         run: |
-          docker image inspect "ghcr.io/${{ github.repository }}:${{ github.sha }}" \
+          docker image inspect "${IMAGE}:${GITHUB_SHA::7}" \
             --format 'image size: {{.Size}} bytes' || true
