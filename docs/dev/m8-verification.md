@@ -1,8 +1,7 @@
-# M8 verification guide — download with format choice
+# M8 verification guide — download with format choice & PDF page sync
 
-M8 is implemented in two steps: this document covers the **download with format
-choice** part. The **automatic PDF page turning** (`page_syncs`) is a separate step
-and is not covered here yet.
+M8 is implemented in two steps, both covered here: the **download with format
+choice** part and the **automatic PDF page turning** (`page_syncs`).
 
 ## What this part delivers
 
@@ -53,7 +52,7 @@ and is not covered here yet.
   remains available as an API endpoint.
 - Downloads go through `apiBlob` (Bearer token) → object URL → `<a download>`.
 
-### Tests
+### Tests (download part)
 
 - `backend/tests/test_download_options.py` (9 tests): option listing per score
   type (PDF-only score → single PDF option; converted `.mscz` → source + `.mxl` +
@@ -62,6 +61,51 @@ and is not covered here yet.
   allowed, and a download round-trip of every option through
   `files/{file_id}/download`.
 
+## Page sync part (automatic PDF page turning during audio playback)
+
+### API (backend)
+
+- New table `page_syncs` (model `PageSync` in `backend/lemoncello/models.py`,
+  migration `d4e5f6a7b8c9`): composite PK `(score_id, page_number, audio_track_id)`
+  — one marker per page per audio track — plus `time_seconds`, `set_by` (user,
+  `SET NULL`) and timestamps. FKs cascade: deleting a score or an **audio track
+  deletes its markers** (no orphans).
+- `GET /scores/{score_id}/page-syncs[?audio_track_id=…]` (`routers/page_syncs.py`):
+  all markers of a score, optionally filtered by track. Read access (any member,
+  guest included): 401 unauthenticated, 403 without access to the library,
+  404 unknown score.
+- `PUT /scores/{score_id}/page-syncs` (standard+): body
+  `{audio_track_id, page_number >= 1, time_seconds >= 0}` — **upsert**: an existing
+  marker for the same (track, page) is moved to the new time (`set_by` updated).
+  404 when the audio track does not belong to the score, 422 on invalid values.
+- `DELETE /scores/{score_id}/page-syncs/{audio_track_id}/{page_number}`
+  (standard+): 204, 404 when the marker does not exist.
+
+### Frontend (PDF player, `frontend/src/pages/PdfPlayer.tsx`)
+
+- The player loads the score's markers (`["page-syncs", id]` query) and keeps the
+  ones of the active audio track.
+- **This page starts here** button (bookmark icon, hint on hover) in the transport
+  bar, next to the page indicator: pauses the audio, asks for confirmation, then
+  upserts the marker at the current position. Distinct messages when creating
+  ("Add a sync marker: page N starts at M:SS …?") vs replacing an existing marker
+  ("Page N is already synced to M:SS …. Replace it with …?").
+- A page with a marker is visually distinct: the bookmark is filled/accent-colored
+  and a dot appears next to the page indicator (with the synced time on hover).
+- **Automatic page turning**: while playing, the current page follows the markers
+  of the active track (latest marker whose time ≤ audio position). Manual page
+  turning (buttons, side zones, keyboard) overrides the automatic one until the
+  audio reaches the next marker.
+
+### Tests (page sync part)
+
+- `backend/tests/test_page_syncs.py` (8 tests): upsert + list (+ track filter),
+  replace semantics (one marker per (track, page)), delete (204 / 404), validation
+  (422 on page 0 or negative time) and track of another score (404), permissions
+  (guest reads but cannot write — 403; standard+ can write; restricted library
+  without grant → 403; unauthenticated → 401), and the cascade: deleting an audio
+  track removes its markers.
+
 ## How to verify
 
 ### Automated
@@ -69,8 +113,9 @@ and is not covered here yet.
 ```bash
 uv sync
 uv run ruff check && uv run ruff format --check
-uv run pytest                                   # 237 passed, 1 deselected (slow)
+uv run pytest                                   # 252 passed, 1 deselected (slow)
 uv run pytest backend/tests/test_download_options.py -q   # the 9 M8 download tests
+uv run pytest backend/tests/test_page_syncs.py -q          # the 8 M8 page-sync tests
 ```
 
 ### API (Swagger UI)
@@ -120,8 +165,25 @@ cd frontend && pnpm dev        # http://localhost:5173 (proxy to the API)
      the printed PDF follows the preview.
 6. Clicking the ⋮ menu does not open the player (event propagation stopped).
 
+### React UI — page sync (PDF player)
+
+1. Open a **PDF score with an audio track** (MP3/OGG, or MIDI once converted):
+   `GET /scores/{id}/pdf-player` → `audio_tracks[]`.
+2. Play the audio, pause at the moment page 3 starts, click the **bookmark**
+   ("This page starts here") → confirmation dialog → marker saved
+   (`GET /scores/{id}/page-syncs` shows it, `set_by` = your user).
+3. Reload the page: the marker persists; the dot next to the page indicator and
+   the filled bookmark show which pages have a marker.
+4. Click the bookmark again on the same page → the dialog warns the marker will
+   be **replaced** ("Page N is already synced to M:SS. Replace it with …?").
+5. Play from the start: the page turns **automatically** at each marker timecode.
+   Turn a page manually (Next / side zone / arrow keys): the manual page stays
+   until the audio reaches the next marker.
+6. Delete the audio track (score edition dialog): its markers are gone from
+   `GET /scores/{id}/page-syncs`.
+
 ### Expected results
 
-- `uv run pytest`: all green (237 passed, 1 deselected slow).
+- `uv run pytest`: all green (252 passed, 1 deselected slow).
 - The API responses and UI behavior above match; no new endpoint requires more than
   library membership (guest read-only includes downloads, per M7).
