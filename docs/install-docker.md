@@ -48,7 +48,7 @@ The layout mirrors the LXC/manual install — same paths, same config file:
 | Path | Content |
 |---|---|
 | `./lemoncello.env` → `/etc/lemoncello.env` | single configuration (mounted read-only) |
-| `./data` → `/data` | score storage: `/data/libraries/{library_id}/scores/{score_id}/…` |
+| `./data` → `/data` | score storage: `/data/libraries/{library_id}/scores/{score_id}/…` (the entrypoint chowns it to the app user at container start) |
 | `postgres-data` volume | the PostgreSQL database |
 | image `/opt/lemoncello/venv` | the `lemoncello` CLI + app (from the release wheel) |
 | image `/opt/lemoncello/frontend` | the SPA, served by nginx on `:8080` |

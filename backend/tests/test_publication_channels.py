@@ -61,6 +61,10 @@ def test_compose_yaml_structure():
     assert "ports" not in services["api"]
     assert services["web"]["ports"] == ["${WEB_PORT:-8080}:8080"]
     assert services["api"]["depends_on"]["postgres"]["condition"] == "service_healthy"
+    # api/worker start as root so the entrypoint can chown the /data bind mount,
+    # then drop to the lemoncello user (setpriv) before running the app.
+    for svc in ("api", "worker"):
+        assert services[svc]["user"] == "0:0"
 
 
 def test_nginx_site_proxies_api_and_serves_spa():
@@ -80,3 +84,6 @@ def test_entrypoint_migrates_then_execs():
     # app commands are subcommands of the lemoncello CLI, not standalone binaries
     assert 'exec "$LEMONCELLO" "$@"' in text
     assert 'exec "$@"' in text  # non-app commands (nginx) exec as-is
+    # started as root (compose): chown the /data bind mount, then drop to lemoncello
+    assert "setpriv --reuid lemoncello" in text
+    assert "chown -R lemoncello:lemoncello /data" in text

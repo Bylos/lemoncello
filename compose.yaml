@@ -46,6 +46,9 @@ services:
   api:
     image: ${LEMONCELLO_IMAGE:-ghcr.io/bylos/lemoncello:latest}
     restart: unless-stopped
+    # Root at start only: the entrypoint chowns the /data bind mount, then drops to
+    # the `lemoncello` user (setpriv) before running the app.
+    user: "0:0"
     # Inside the container the API binds 0.0.0.0 so the web service can reach it; the
     # port is NOT published to the host — only `web` is.
     command: ["serve", "--host", "0.0.0.0", "--port", "8000"]
@@ -67,6 +70,9 @@ services:
   worker:
     image: ${LEMONCELLO_IMAGE:-ghcr.io/bylos/lemoncello:latest}
     restart: unless-stopped
+    # Root at start only: the entrypoint chowns the /data bind mount, then drops to
+    # the `lemoncello` user (setpriv) before running the worker.
+    user: "0:0"
     command: ["worker", "--loglevel", "info", "--concurrency", "1"]
     volumes:
       - ./data:/data
