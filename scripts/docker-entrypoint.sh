@@ -11,9 +11,14 @@ set -euo pipefail
 LEMONCELLO=/opt/lemoncello/venv/bin/lemoncello
 
 case "${1:-}" in
+  # App commands are subcommands of the `lemoncello` CLI: migrate first, then exec
+  # `lemoncello <command>`. Anything else (e.g. the web service's `nginx -g ...`) is
+  # exec'd as-is.
   serve|worker|migrate|init-db|rescan|doctor)
     "$LEMONCELLO" migrate
+    exec "$LEMONCELLO" "$@"
+    ;;
+  *)
+    exec "$@"
     ;;
 esac
-
-exec "$@"

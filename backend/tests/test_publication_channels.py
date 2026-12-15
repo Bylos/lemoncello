@@ -74,4 +74,6 @@ def test_nginx_site_proxies_api_and_serves_spa():
 def test_entrypoint_migrates_then_execs():
     text = ENTRYPOINT.read_text()
     assert "migrate" in text
-    assert 'exec "$@"' in text
+    # app commands are subcommands of the lemoncello CLI, not standalone binaries
+    assert 'exec "$LEMONCELLO" "$@"' in text
+    assert 'exec "$@"' in text  # non-app commands (nginx) exec as-is
