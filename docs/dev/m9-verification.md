@@ -9,7 +9,7 @@ single image and runs it with compose.
 
 ### Channel 2 — Proxmox VE (`scripts/proxmox-ct.sh`, doc `docs/install-lxc.md`)
 
-- Run on the Proxmox host as root: creates the CT (newest Debian 12+ template from
+- Run on the Proxmox host as root: creates the CT (Debian 13 template by default, 12+ fallback, from
   `/var/lib/vz/template/cache` or `--template`; 2 vCPU / 2 GB / 20 GB by default;
   `--data-mount` host dir bind-mounted at `/data`; DHCP on `vmbr0` or `--ip`), waits for
   its IP, then runs `install.sh` unattended inside via `pct exec` (version / base-url /
@@ -74,7 +74,7 @@ bash scripts/proxmox-ct.sh --vmid 9100 --dry-run
 ### Step 2 — channel 2 real run (needs a Proxmox VE host, root)
 
 ```bash
-# on the PVE host, after: pveam update && pveam download local debian-12-standard
+# on the PVE host, after: pveam update && pveam download local debian-13-standard
 curl -fsSL https://raw.githubusercontent.com/Bylos/lemoncello/master/scripts/proxmox-ct.sh -o /tmp/proxmox-ct.sh
 sudo bash /tmp/proxmox-ct.sh --vmid 9100
 # expect: CT created and started, install.sh runs unattended inside, ends green

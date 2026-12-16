@@ -2,14 +2,15 @@
 # Lemoncello — Proxmox VE channel (M9, channel 2 of the publication plan).
 #
 # A THIN WRAPPER over channel 1 (scripts/install.sh): this script only creates the
-# LXC container (Debian template, /data bind mount), then calls install.sh in
-# unattended mode inside the CT. Any installation logic duplicated here would be
-# a design bug — everything else lives in install.sh / the `lemoncello` CLI.
+# LXC container (Debian 13 template by default, any Debian 12+ as fallback, /data
+# bind mount), then calls install.sh in unattended mode inside the CT. Any
+# installation logic duplicated here would be a design bug — everything else lives
+# in install.sh / the `lemoncello` CLI.
 #
 # Run ON THE PROXMOX VE HOST, as root:
 #
 #   scripts/proxmox-ct.sh --vmid 9100 [--hostname lemoncello]
-#       [--template /var/lib/vz/template/cache/debian-12-standard_*.tar.zst]
+#       [--template /var/lib/vz/template/cache/debian-13-standard_*.tar.zst]
 #       [--storage local-lvm] [--cores 2] [--memory 2048] [--disk 20]
 #       [--data-mount /mnt/lemoncello-data] [--bridge vmbr0] [--ip dhcp]
 #       [--version latest|vX.Y.Z] [--base-url http://scores.example.com]
@@ -110,13 +111,17 @@ resolve_template() {
     [ -f "$TEMPLATE" ] || die "OS template not found: $TEMPLATE (upload a Debian 12+ template first: pveam update && pveam available)"
     printf '%s' "$TEMPLATE"; return
   fi
-  # Default: the newest Debian 12+ template in the cache.
+  # Default: Debian 13 (trixie) — the reference distribution for this channel (longest
+  # support window for a new project); fall back to any Debian 12+ template in the cache.
   local t
-  t="$(ls -1 "$TEMPLATE_CACHE"/debian-1[2-9]-standard_*.tar.zst 2>/dev/null | sort -V | tail -1 || true)"
+  t="$(ls -1 "$TEMPLATE_CACHE"/debian-13-standard_*.tar.zst 2>/dev/null | sort -V | tail -1 || true)"
+  if [ -z "$t" ]; then
+    t="$(ls -1 "$TEMPLATE_CACHE"/debian-1[2-9]-standard_*.tar.zst 2>/dev/null | sort -V | tail -1 || true)"
+  fi
   if [ -z "$t" ]; then
     # A dry run has no Proxmox host behind it: a placeholder keeps the smoke test green.
-    [ "$DRY_RUN" -eq 1 ] && { printf '%s' "$TEMPLATE_CACHE/debian-12-standard_PLACEHOLDER.tar.zst"; return; }
-    die "no Debian 12+ template in $TEMPLATE_CACHE — download one first: pveam update && pveam download local debian-12-standard"
+    [ "$DRY_RUN" -eq 1 ] && { printf '%s' "$TEMPLATE_CACHE/debian-13-standard_PLACEHOLDER.tar.zst"; return; }
+    die "no Debian 13/12+ template in $TEMPLATE_CACHE — download one first: pveam update && pveam download local debian-13-standard"
   fi
   printf '%s' "$t"
 }

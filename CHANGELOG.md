@@ -11,6 +11,10 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Changed
+
+- Reference distribution of the automated channels is now **Debian 13 (trixie)** for longevity (new project): `scripts/proxmox-ct.sh` prefers a `debian-13-standard` template (fallback: any Debian 12+ in the cache, `pveam download local debian-13-standard` hint), and the Dockerfile bases moved to `python:3.12-slim-trixie` / `node:22-trixie-slim` / `postgres:16-trixie` (apt package names use the trixie t64 renames with fallbacks, no FUSE package — containers run the AppImage with `--appimage-extract-and-run`). The **manual install keeps Debian 12+ and Ubuntu 24.04 LTS+** support (`install.sh` unchanged). Docs aligned (README, install-manual/lxc/docker, architecture §3.6, publication_channels).
+
 ### Added
 
 - M9 channel 2 (Proxmox VE): `scripts/proxmox-ct.sh` — a thin wrapper over `install.sh` run on the Proxmox host as root. It only creates the LXC container (newest Debian 12+ template from the cache or `--template`, 2 vCPU / 2 GB / 20 GB by default, `/data` bind-mounted from a host dir via `--data-mount`, no nesting) and then calls `install.sh` unattended inside the CT (`pct exec`, version/base-url/web-port forwarded, `BASE_URL` defaulting to `http://<ct-ip>:<web-port>`). Idempotent (an existing VMID only re-runs `install.sh` inside), `--force` destroys the CT first, `--dry-run` prints every command without executing. User doc `docs/install-lxc.md` (one-command install, after-install, upgrade via `--upgrade`, layout). Tests: `backend/tests/test_publication_channels.py` (syntax of both scripts, `--help`, argument validation, dry-run command generation) + a CI smoke step (`bash -n`, `--help`, `--dry-run`).

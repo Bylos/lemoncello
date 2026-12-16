@@ -14,7 +14,8 @@ for the deployment model.
 - **Target users**: self-hosters (Proxmox, NAS, VPS), families or small communities,
   "Jellyfin" model.
 - **Support matrix**: any clean **Debian 12+** or **Ubuntu 24.04 LTS+** (bare metal,
-  VM or LXC).
+  VM or LXC) for the manual install; the automated channels (2 Proxmox, 3 Docker)
+  use **Debian 13 (trixie)** as the reference distribution.
 - **Decided items**:
   - no embedded reverse proxy or TLS — plain local HTTP on a local port + `BASE_URL`;
   - no embedded IdP — OIDC client only;

@@ -13,7 +13,7 @@
 ARG MSCORE_VERSION=4.7.7
 
 # ------------------------------------------------------------------ stage: wheel
-FROM python:3.12-slim-bookworm AS wheel
+FROM python:3.12-slim-trixie AS wheel
 WORKDIR /build
 COPY pyproject.toml README.md LICENSE ./
 COPY backend/lemoncello backend/lemoncello
@@ -22,7 +22,7 @@ COPY migrations migrations
 RUN pip wheel --no-deps --no-cache-dir -w /wheels .
 
 # ------------------------------------------------------------------ stage: SPA
-FROM node:22-bookworm-slim AS spa
+FROM node:22-trixie-slim AS spa
 WORKDIR /build
 COPY frontend/ ./
 RUN npm install --global pnpm@10 \
@@ -34,12 +34,12 @@ RUN npm install --global pnpm@10 \
 # CREATE EXTENSION citext (the same reason install.sh installs postgresql-contrib
 # on the LXC channel) — without it `lemoncello migrate` fails and the api container
 # never becomes healthy. Published as ghcr.io/bylos/lemoncello-postgres.
-# The -bookworm variant is pinned (stable PGDG suite). Package name: the PGDG repo
-# calls it postgresql-contrib-16 (postgresql-16-contrib is the distro naming and
-# does not exist there — "Unable to locate package"), same as install.sh's
-# postgresql-contrib-16 on the LXC channel.
+# The -trixie variant is pinned (Debian 13 = the reference distribution of this
+# channel). Package name: the PGDG repo calls it postgresql-contrib-16
+# (postgresql-16-contrib is the distro naming and does not exist there —
+# "Unable to locate package"), same as install.sh's postgresql-contrib-16.
 # NOTE: this stage must NOT be last — the default build target is the app image.
-FROM postgres:16-bookworm AS postgres
+FROM postgres:16-trixie AS postgres
 RUN apt-get update \
  && { apt-get install -y --no-install-recommends postgresql-contrib-16 \
       || apt-get install -y --no-install-recommends postgresql-16-contrib \
@@ -48,20 +48,29 @@ RUN apt-get update \
 
 # ------------------------------------------------------------------ stage: runtime
 # LAST stage on purpose: `docker build` without --target must produce the app image.
-FROM python:3.12-slim-bookworm AS runtime
+FROM python:3.12-slim-trixie AS runtime
 ARG MSCORE_VERSION=4.7.7
 ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PATH=/opt/lemoncello/venv/bin:$PATH
 
 # System packages: runtime libs of the app (libmagic, poppler's pdftoppm), xvfb +
-# the MuseScore AppImage runtime libraries (same list as scripts/install.sh, bookworm
-# non-t64 names), fontconfig + nginx for the web service.
+# xauth (xvfb-run needs it), the MuseScore AppImage runtime libraries (same list as
+# scripts/install.sh, with the trixie t64 renames as first choice), fontconfig +
+# nginx for the web service. No FUSE package on purpose: containers have no
+# /dev/fuse, so the AppImage runs --appimage-extract-and-run (no libfuse needed).
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      ca-certificates curl libmagic1 poppler-utils xvfb xauth fontconfig nginx \
+      ca-certificates curl poppler-utils xvfb xauth fontconfig nginx \
       libgl1 libegl1 libopengl0 libnss3 libatomic1 libxkbcommon0 libdbus-1-3 \
-      libglib2.0-0 libpipewire-0.3-0 libasound2 libfuse2 \
+ && { apt-get install -y --no-install-recommends libmagic1t64 \
+      || apt-get install -y --no-install-recommends libmagic1; } \
+ && { apt-get install -y --no-install-recommends libasound2t64 \
+      || apt-get install -y --no-install-recommends libasound2; } \
+ && { apt-get install -y --no-install-recommends libglib2.0-0t64 \
+      || apt-get install -y --no-install-recommends libglib2.0-0; } \
+ && { apt-get install -y --no-install-recommends libpipewire-0.3-0t64 \
+      || apt-get install -y --no-install-recommends libpipewire-0.3-0; } \
  && rm -rf /var/lib/apt/lists/*
 
 # MuseScore Studio 4, official AppImage, version pinned (same URL as install.sh).

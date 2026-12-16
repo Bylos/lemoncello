@@ -1,12 +1,12 @@
 # Installing Lemoncello on Proxmox VE (one command)
 
 Lemoncello runs **natively in an LXC container** on your Proxmox VE host: the community
-script creates the CT (Debian 12+ template, 2 vCPU / 2 GB RAM / 20 GB disk, `/data`
+script creates the CT (Debian 13 template by default, 12+ accepted, 2 vCPU / 2 GB RAM / 20 GB disk, `/data`
 bind-mounted from the host so your score library survives container rebuilds) and then
 runs the standard unattended [`install.sh`](install-manual.md) inside it. The script is
 a thin wrapper — all installation logic stays in `install.sh` and the `lemoncello` CLI.
 
-- **Support matrix**: Proxmox VE 8+ with a clean **Debian 12+** (or Ubuntu 24.04 LTS)
+- **Support matrix**: Proxmox VE 8+ with a clean **Debian 13** template (Debian 12+ also accepted)
   template. No Docker nesting is enabled in the CT — everything runs natively.
 - **Network**: the CT gets an IP on `vmbr0` via DHCP by default. The web UI is served on
   the LAN in plain HTTP on `:8080` by a bundled nginx; the REST API stays on loopback
@@ -19,7 +19,7 @@ On the Proxmox VE host (as root), upload a Debian template once:
 
 ```bash
 pveam update
-pveam download local debian-12-standard
+pveam download local debian-13-standard
 ```
 
 ## One command install

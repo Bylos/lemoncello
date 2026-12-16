@@ -70,6 +70,8 @@ def test_dry_run_generates_the_expected_commands():
     out = result.stderr  # progress + dry-run lines go to stderr
     # The wrapper only creates the CT and calls install.sh — no install logic here.
     assert "pct create 9100" in out
+    # Debian 13 is the reference template of the Proxmox channel (fallback: 12+).
+    assert "debian-13-standard" in out
     assert "--hostname scores" in out
     assert "--mp0 /mnt/data,mp=/data" in out  # the /data bind mount
     assert "pct exec 9100" in out
