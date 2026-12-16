@@ -9,7 +9,9 @@ in `/etc/lemoncello.env` elsewhere (e.g. a mounted volume) if you want it on sep
 
 - **Support matrix**: Proxmox VE 8+; the CT uses a clean **Debian 13** template, downloaded
   automatically via `pveam` when absent from the host (use `--template` to force another
-  one). No Docker nesting is enabled in the CT — everything runs natively.
+  one). The CT gets `nesting=1,keyctl=1` (usual community-script features — needed on
+  Debian 13 so systemd 257 can start `User=` services like redis in the unprivileged
+  CT), but no Docker runs inside: the app runs natively.
 - **Network**: the CT gets an IP on `vmbr0` via DHCP by default. The web UI is served on
   the LAN in plain HTTP on `:8080` by a bundled nginx; the REST API stays on loopback
   inside the CT. For public access, point your own reverse proxy (HTTPS) at the CT and

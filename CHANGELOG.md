@@ -23,6 +23,10 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ### Fixed
 
+- `proxmox-ct.sh`: the CT is created with `--features nesting=1,keyctl=1` (usual
+  community-script practice) — required on Debian 13: systemd 257 sets up a user
+  namespace for `User=` services (redis-server) and fails with 217/USER in an
+  unprivileged CT without nesting.
 - `proxmox-ct.sh` (found on real Proxmox runs): ANSI colors were printed literally
   (`'\033[…'` in single quotes is text, not an ESC byte — now `$'\033[…]'`, still
   disabled when stderr is not a TTY or `NO_COLOR` is set); the ASCII header had

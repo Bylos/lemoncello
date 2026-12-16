@@ -235,7 +235,10 @@ main() {
     fi
   else
     step "creating CT $VMID ($CORES vCPU / $MEMORY MB / ${DISK} GB)"
-    # No nesting=1: the app runs natively in the LXC, Docker nesting stays off by design.
+    # nesting=1,keyctl=1 like the usual community scripts: Debian 13's systemd 257 wants
+    # a user namespace for User= services (e.g. redis-server) and refuses to start them
+    # without it in an unprivileged CT (217/USER). The app itself still runs natively —
+    # no Docker inside the CT.
     # No bind mount: /data is a plain directory on the CT rootfs (created by install.sh);
     # move it elsewhere via DATA_DIR in /etc/lemoncello.env if needed.
     # Tag: plain "lemoncello" (PVE 8 CLI rejects "name:color"; color it yellow in the
@@ -246,6 +249,7 @@ main() {
       --cores "$CORES" --memory "$MEMORY" \
       --rootfs "$STORAGE:$DISK" \
       --net0 "name=eth0,bridge=$BRIDGE,ip=$IP" \
+      --features "nesting=1,keyctl=1" \
       --tags "lemoncello" \
       --onboot 1 --start 1
     ok "CT $VMID created"

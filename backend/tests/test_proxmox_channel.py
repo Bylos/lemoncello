@@ -74,6 +74,9 @@ def test_dry_run_generates_the_expected_commands():
     assert "--hostname scores" in out
     assert "--mp0" not in out  # no bind mount: /data lives on the CT rootfs
     assert "--rootfs local-lvm:8" in out  # 8 GB rootfs by default
+    # community-script convention: nesting+keyctl so systemd 257 (Debian 13) can start
+    # User= services like redis in the unprivileged CT
+    assert "--features nesting=1,keyctl=1" in out
     assert "pct exec 9100" in out
     assert "install.sh --version 'v0.8.0'" in out
     # community-script convention: a stable update helper is installed inside the CT
