@@ -13,6 +13,12 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ### Fixed
 
+- `proxmox-ct.sh` (found on a real Proxmox run): ANSI colors were printed literally
+  (`'\033[…'` in single quotes is text, not an ESC byte — now `$'\033[…]'`, still
+  disabled when stderr is not a TTY or `NO_COLOR` is set); the ASCII header had
+  doubled backslashes; a fresh Debian 13 CT has no `curl`, which `install.sh` needs to
+  fetch the release wheel — the script now bootstraps `curl ca-certificates` in the CT
+  before running `install.sh`.
 - `proxmox-ct.sh`: auto-detected VMID only checked LXC containers (`pct status`), so a
   VMID used by a QEMU VM was considered free and `pct create` failed with
   "VM 100 already exists". A VMID is now taken if used by a CT *or* a VM (`qm status`),

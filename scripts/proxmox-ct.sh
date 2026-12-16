@@ -61,7 +61,7 @@ DEFAULT_TEMPLATE=debian-13-standard
 # ---------------------------------------------------------------- presentation
 # Community-script style: ASCII header + colored [INFO]/[OK]/[WARN]/[ERROR] lines.
 if [ -t 2 ] && [ -z "${NO_COLOR:-}" ]; then
-  RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; BOLD='\033[1m'; NC='\033[0m'
+  RED=$'\033[0;31m'; GREEN=$'\033[0;32m'; YELLOW=$'\033[1;33m'; BLUE=$'\033[0;34m'; BOLD=$'\033[1m'; NC=$'\033[0m'
 else
   RED=''; GREEN=''; YELLOW=''; BLUE=''; BOLD=''; NC=''
 fi
@@ -70,11 +70,11 @@ header() {
   [ "$QUIET" -eq 1 ] && return 0
   printf '%s%s\n' "$BLUE$BOLD" >&2
   cat >&2 <<'EOF'
-  _                            ____          _ _
- | |   ___ _ __ ___   ___ ___ |  _ \ ___ ___| | | ___
- | |  / _ \ '_ ` _ \ / __/ _ \| |_) / __/ _ \ | |/ _ \
- | |__|  __/ | | | | | (_| (_) |  __/ (_|  __/ | |  __/
- |_____\___|_| |_| |_|\___\___/|_|   \___\___|_|_|\___|
+ _                            ____          _ _
+| |   ___ _ __ ___   ___ ___ |  _ \ ___ ___| | | ___
+| |  / _ \ '_ ` _ \ / __/ _ \| |_) / __/ _ \ | |/ _ \
+| |__|  __/ | | | | | (_| (_) |  __/ (_|  __/ | |  __/
+|_____\___|_| |_| |_|\___\___/|_|   \___\___|_|_|\___|
 
   Self-hosted score library and playback server — Proxmox VE LXC installer
 EOF
@@ -261,6 +261,13 @@ main() {
   # Default BASE_URL: the SPA served by the bundled nginx on the CT's LAN IP.
   if [ -z "$BASE_URL" ]; then BASE_URL="http://$ip:$WEB_PORT"; fi
   info "BASE_URL=$BASE_URL — pass --base-url with the public URL when a reverse proxy is in front (HTTPS required for OIDC)"
+
+  # A fresh Debian CT ships no curl, but install.sh needs it to fetch the release
+  # wheel — bootstrap it first.
+  step "bootstrapping curl in the fresh CT $VMID"
+  run pct exec "$VMID" -- env DEBIAN_FRONTEND=noninteractive apt-get update -qq
+  run pct exec "$VMID" -- env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl ca-certificates
+  ok "curl ready in CT $VMID"
 
   step "running install.sh unattended inside CT $VMID (version: $VERSION)"
   if [ -n "$INSTALL_SCRIPT" ]; then
