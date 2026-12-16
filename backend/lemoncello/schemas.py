@@ -36,6 +36,9 @@ class UserOut(BaseModel):
     display_name: str
     level: UserLevel
     preferences: dict
+    # True for local accounts (password_hash set) — only they can change their
+    # password from the profile page. Read from the User.is_local property.
+    is_local: bool
 
 
 class ProfileUpdate(BaseModel):
@@ -51,12 +54,22 @@ class Token(BaseModel):
     token_type: str = "bearer"
 
 
+class PasswordChange(BaseModel):
+    """Profile page: change the password of a LOCAL account (old password confirmed)."""
+
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=128)
+
+
 class AuthConfig(BaseModel):
-    """Public auth capabilities: drives the SSO button and the create-account tab
-    on the login page (M5)."""
+    """Public auth capabilities (GET /auth/config): drives the login page —
+    create-account form while no local account exists (bootstrap admin),
+    SSO button when OIDC is configured, and the local form is hidden in
+    OIDC-only mode (HIDE_LOCAL_LOGIN=true)."""
 
     oidc_enabled: bool
-    allow_local_registration: bool
+    registration_open: bool
+    local_login_visible: bool
 
 
 # --- libraries ---

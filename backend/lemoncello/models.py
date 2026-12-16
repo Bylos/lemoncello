@@ -93,6 +93,11 @@ class User(Base):
         back_populates="user", cascade="all, delete-orphan"
     )
 
+    @property
+    def is_local(self) -> bool:
+        """Local account (has a password) — as opposed to a 100% OIDC account."""
+        return self.password_hash is not None
+
 
 class Library(Base):
     __tablename__ = "libraries"

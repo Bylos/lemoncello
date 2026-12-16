@@ -37,9 +37,10 @@ class Settings(BaseSettings):
     # Defaults to {BASE_URL}/auth/oidc/callback when unset.
     oidc_redirect_uri: str | None = None
 
-    # Registration gate (M5): when False and OIDC is enabled, POST /auth/register
-    # returns 403. Local registration stays available whenever OIDC is off.
-    allow_local_registration: bool = True
+    # OIDC-only mode: when True and OIDC is enabled, the login page shows only the
+    # SSO button — the local email/password form is hidden (and stays usable via
+    # the API). Ignored when OIDC is off.
+    hide_local_login: bool = False
     # SPA origin used for the post-OIDC-callback redirect (dev: the Vite server on
     # :5173; production behind the reverse proxy: the public origin, like BASE_URL).
     frontend_url: str = "http://localhost:5173"

@@ -8,13 +8,18 @@ export interface User {
    * admin + admin page and all libraries. */
   level: UserLevel;
   preferences: Record<string, unknown>;
+  /** Local account (has a password) — only local accounts can change their
+   * password from the profile page. */
+  is_local: boolean;
 }
 
-/** Public auth capabilities (GET /auth/config): drives the SSO button and the
- * create-account tab on the login page. */
+/** Public auth capabilities (GET /auth/config): drives the login page — create-account
+ * form while no local account exists (bootstrap admin), SSO button when OIDC is
+ * configured, local form hidden in OIDC-only mode. */
 export interface AuthConfig {
   oidc_enabled: boolean;
-  allow_local_registration: boolean;
+  registration_open: boolean;
+  local_login_visible: boolean;
 }
 
 export interface Library {

@@ -1,10 +1,20 @@
 import { useEffect, useState, type FormEvent } from "react";
+
 import { useSearchParams } from "react-router-dom";
+
 import { api } from "../api";
+
 import { useAuth } from "../auth";
+
 import { ApiError } from "../api";
+
 import type { AuthConfig } from "../types";
 
+/** Login page. Three modes driven by GET /auth/config:
+ * - registration_open (no local account yet): the create-account form is shown
+ *   INSTEAD of the login form — the first local account becomes the admin.
+ * - local_login_visible=false (OIDC-only mode): only the SSO button is shown.
+ * - otherwise: the plain local login form. */
 export default function Login() {
   const { login, register } = useAuth();
   const [searchParams] = useSearchParams();
@@ -22,12 +32,15 @@ export default function Login() {
     api<AuthConfig>("/auth/config")
       .then((c) => {
         setConfig(c);
-        if (!c.allow_local_registration) setMode("login");
+        if (c.registration_open) setMode("register");
       })
       .catch(() => setConfig(null));
   }, []);
 
-  const registrationOpen = config?.allow_local_registration ?? true;
+  // While the config loads, show the plain login form; it flips to the
+  // create-account form on an empty server.
+  const registrationOpen = config?.registration_open ?? false;
+  const localLoginVisible = config?.local_login_visible ?? true;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -49,54 +62,47 @@ export default function Login() {
         <img className="login-logo" src="/logo.svg" alt="Lemoncello" />
         <h1>Lemoncello</h1>
         {registrationOpen && (
-          <div className="tabs">
-            <button
-              type="button"
-              className={mode === "login" ? "tab active" : "tab"}
-              onClick={() => setMode("login")}
-            >
-              Sign in
-            </button>
-            <button
-              type="button"
-              className={mode === "register" ? "tab active" : "tab"}
-              onClick={() => setMode("register")}
-            >
-              Create account
-            </button>
-          </div>
+          <p className="small muted">
+            Create the first account — it becomes the server administrator.
+          </p>
         )}
-        {mode === "register" && registrationOpen && (
-          <input
-            placeholder="Display name"
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-          />
+        {localLoginVisible && (
+          <>
+            {mode === "register" && registrationOpen && (
+              <input
+                placeholder="Display name"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+              />
+            )}
+            <input
+              type="email"
+              placeholder="Email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <input
+              type="password"
+              placeholder="Password (min 8 characters)"
+              required
+              minLength={8}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            {error && <p className="error">{error}</p>}
+            <button type="submit" disabled={busy}>
+              {busy ? "…" : mode === "login" ? "Sign in" : "Create account"}
+            </button>
+          </>
         )}
-        <input
-          type="email"
-          placeholder="Email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <input
-          type="password"
-          placeholder="Password (min 8 characters)"
-          required
-          minLength={8}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        {error && <p className="error">{error}</p>}
-        <button type="submit" disabled={busy}>
-          {busy ? "…" : mode === "login" ? "Sign in" : "Create account"}
-        </button>
         {config?.oidc_enabled && (
           <>
-            <div className="sso-divider">
-              <span>or</span>
-            </div>
+            {localLoginVisible && (
+              <div className="sso-divider">
+                <span>or</span>
+              </div>
+            )}
             {/* Full-page navigation to the API route: in dev the Vite proxy forwards
                 /auth/oidc/* to the backend, in production the reverse proxy does. */}
             <a className="sso-button" href="/auth/oidc/login">

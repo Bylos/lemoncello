@@ -11,6 +11,24 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Changed
+
+- **Bootstrap-only self-registration**: `POST /auth/register` is now open only while no
+  **local** account exists (the first local account becomes the admin, as before) and
+  returns 403 afterwards — accounts are then created by an admin from the admin page.
+  `GET /auth/config` now returns `{"oidc_enabled", "registration_open",
+  "local_login_visible"}`; the login page shows the create-account form instead of the
+  login form while `registration_open` is true, and no create-account UI at all once a
+  local account exists. The gate keys on local accounts (not on any user) so an OIDC
+  first sign-in cannot lock out admin creation. The old `ALLOW_LOCAL_REGISTRATION`
+  setting is removed (env templates, `install.sh`, README updated).
+- **OIDC-only login page**: new `HIDE_LOCAL_LOGIN` (default `false`); when `true` and OIDC
+  is configured, the login page shows only the SSO button (`local_login_visible=false`).
+- **Change password from the profile**: local accounts only — new
+  `POST /auth/me/password` (`current_password` + `new_password`, min 8 chars; 403 for
+  100% OIDC accounts, 401 on wrong current password) and a "Change password" form on
+  the profile page (visible only when `UserOut.is_local`, new field).
+
 ### Fixed
 
 - CI: `docker.yml` computed the GHCR tags with `printf '%s:%s\n' IMAGE latest v xy sha`,

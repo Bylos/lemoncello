@@ -16,6 +16,7 @@ from lemoncello.deps import get_current_user, get_db
 from lemoncello.models import User, UserLevel
 from lemoncello.schemas import (
     AuthConfig,
+    PasswordChange,
     ProfileUpdate,
     Token,
     UserCreate,
@@ -38,34 +39,41 @@ def _login_error(message: str) -> RedirectResponse:
     return _frontend_redirect(f"/login?oidc_error={quote(message)}")
 
 
+def _local_account_count(db: Session) -> int:
+    return db.execute(
+        select(func.count()).select_from(User).where(User.password_hash.is_not(None))
+    ).scalar_one()
+
+
 @router.get("/config", response_model=AuthConfig)
-def auth_config() -> AuthConfig:
-    """Public auth capabilities: whether SSO is configured and whether local
-    registration is open (drives the login page's SSO button / create-account tab)."""
+def auth_config(db: Session = Depends(get_db)) -> AuthConfig:
+    """Public auth capabilities for the login page: SSO availability, whether the
+    create-account form is shown (only while no local account exists — the bootstrap
+    admin), and whether the local login form is visible (hidden in OIDC-only mode)."""
     return AuthConfig(
         oidc_enabled=oidc.oidc_enabled(),
-        allow_local_registration=oidc.registration_open(),
+        registration_open=_local_account_count(db) == 0,
+        local_login_visible=oidc.local_login_visible(),
     )
 
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def register(payload: UserCreate, db: Session = Depends(get_db)) -> User:
-    if not oidc.registration_open():
+    # Self-registration is bootstrap-only: it stays open until the first LOCAL
+    # account exists (the bootstrap admin). Afterwards accounts are created by an
+    # admin from the admin page. Keying the gate on local accounts (not on any user)
+    # avoids locking out admin creation when the first sign-in was via OIDC.
+    if _local_account_count(db) > 0:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="Local registration is disabled"
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Registration is closed — ask an administrator to create your account",
         )
     existing = db.execute(select(User).where(User.email == payload.email)).scalar_one_or_none()
     if existing is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
-    # Bootstrap: the first LOCAL account becomes the server admin. Every other new
-    # account (local registration or OIDC auto-provisioning) starts as a guest and is
-    # promoted from the admin page (M7).
-    is_first_local = (
-        db.execute(
-            select(func.count()).select_from(User).where(User.password_hash.is_not(None))
-        ).scalar_one()
-        == 0
-    )
+    # Bootstrap: the first LOCAL account becomes the server admin. OIDC
+    # auto-provisioned accounts are always guests, promoted from the admin page (M7).
+    is_first_local = _local_account_count(db) == 0
     user = User(
         email=payload.email,
         password_hash=hash_password(payload.password),
@@ -204,6 +212,29 @@ def update_me(
         user.display_name = payload.display_name
     if payload.preferences is not None:
         user.preferences = {**(user.preferences or {}), **payload.preferences}
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+@router.post("/me/password", response_model=UserOut)
+def change_password(
+    payload: PasswordChange,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> User:
+    """Profile page: change the password of a LOCAL account. The current password
+    must be confirmed; 100% OIDC accounts have no password and are rejected."""
+    if user.password_hash is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only local accounts can change their password",
+        )
+    if not verify_password(payload.current_password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect current password"
+        )
+    user.password_hash = hash_password(payload.new_password)
     db.commit()
     db.refresh(user)
     return user

@@ -33,10 +33,11 @@ def oidc_enabled() -> bool:
     return bool(settings.oidc_issuer and settings.oidc_client_id and settings.oidc_client_secret)
 
 
-def registration_open() -> bool:
-    """Local registration stays available whenever OIDC is off (it is then the only
-    way to create an account); otherwise ALLOW_LOCAL_REGISTRATION applies."""
-    return not oidc_enabled() or settings.allow_local_registration
+def local_login_visible() -> bool:
+    """The local email/password form is hidden in OIDC-only mode
+    (HIDE_LOCAL_LOGIN=true with OIDC configured); the login endpoint itself
+    stays available."""
+    return not (oidc_enabled() and settings.hide_local_login)
 
 
 def oidc_redirect_uri() -> str:

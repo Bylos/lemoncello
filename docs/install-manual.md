@@ -60,8 +60,12 @@ sudo bash /tmp/install.sh \
    at `http://<host>:8080` and set
    `BASE_URL=https://your-public-domain` (HTTPS must be added by your proxy, and is
    effectively required for OIDC).
-2. **First account**: open the site, register — the first **local** account becomes
-   the server admin.
+2. **First account**: open the site — on an empty server the create-account page is
+   shown instead of the login form; the first **local** account becomes the server
+   admin. Self-registration is bootstrap-only: afterwards the login page shows only
+   sign-in and accounts are created by an admin (Administration page). With OIDC
+   configured, `HIDE_LOCAL_LOGIN=true` hides the local login form so only the SSO
+   button remains.
 3. **Check everything**:
    ```bash
    curl -s http://127.0.0.1:8000/health     # {"status":"ok","version":…,"checks":{…}}

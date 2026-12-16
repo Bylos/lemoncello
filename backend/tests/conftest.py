@@ -114,12 +114,29 @@ def enqueued_conversions(monkeypatch):
 
 @pytest.fixture
 def make_user(client):
-    def _make(email: str | None = None) -> dict:
+    """Create a LOCAL user directly in the DB (self-registration is bootstrap-only,
+    so tests cannot rely on POST /auth/register beyond the first account), then
+    log in through the API to get a real token."""
+
+    def _make(email: str | None = None, level: str = "guest") -> dict:
+        from lemoncello.db import SessionLocal
+        from lemoncello.models import User, UserLevel
+        from lemoncello.security import hash_password
+
         email = email or f"user-{uuid.uuid4()}@example.com"
-        client.post(
-            "/auth/register",
-            json={"email": email, "password": PASSWORD, "display_name": email.split("@")[0]},
-        )
+        db = SessionLocal()
+        try:
+            u = User(
+                email=email,
+                password_hash=hash_password(PASSWORD),
+                display_name=email.split("@")[0],
+                level=UserLevel(level),
+            )
+            db.add(u)
+            db.commit()
+            db.refresh(u)
+        finally:
+            db.close()
         r = client.post("/auth/login", json={"email": email, "password": PASSWORD})
         assert r.status_code == 200, r.text
         token = r.json()["access_token"]
@@ -132,8 +149,9 @@ def make_user(client):
 
 @pytest.fixture
 def admin(make_user):
-    """The first registered local account bootstraps as level=admin (M7)."""
-    return make_user("admin@example.com")
+    """An admin user (the bootstrap rule makes the first local account admin; tests
+    set the level directly)."""
+    return make_user("admin@example.com", level="admin")
 
 
 @pytest.fixture

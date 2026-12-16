@@ -73,19 +73,41 @@ def login_error_of(r) -> str:
 def test_config_oidc_disabled_by_default(client):
     r = client.get("/auth/config")
     assert r.status_code == 200
-    assert r.json() == {"oidc_enabled": False, "allow_local_registration": True}
+    # Empty database: registration is open (bootstrap admin) and the local form shows.
+    assert r.json() == {
+        "oidc_enabled": False,
+        "registration_open": True,
+        "local_login_visible": True,
+    }
     # No SSO entry point when OIDC is not configured.
     assert client.get("/auth/oidc/login", follow_redirects=False).status_code == 404
 
 
 def test_config_oidc_enabled(client, oidc_on):
     r = client.get("/auth/config")
-    assert r.json() == {"oidc_enabled": True, "allow_local_registration": True}
+    assert r.json() == {
+        "oidc_enabled": True,
+        "registration_open": True,
+        "local_login_visible": True,
+    }
 
 
-def test_register_403_when_registration_closed(client, oidc_on, monkeypatch):
-    monkeypatch.setattr(settings, "allow_local_registration", False)
-    assert client.get("/auth/config").json()["allow_local_registration"] is False
+def test_config_hide_local_login_only_with_oidc(client, oidc_on, monkeypatch):
+    monkeypatch.setattr(settings, "hide_local_login", True)
+    cfg = client.get("/auth/config").json()
+    assert cfg["oidc_enabled"] is True
+    assert cfg["local_login_visible"] is False  # OIDC-only mode: SSO button only
+    # Ignored when OIDC is off — the local form is then the only way in.
+    monkeypatch.setattr(settings, "oidc_client_id", None)
+    cfg = client.get("/auth/config").json()
+    assert cfg["oidc_enabled"] is False
+    assert cfg["local_login_visible"] is True
+
+
+def test_register_closed_after_first_local_even_with_oidc(client, oidc_on, make_user):
+    make_user("someone@example.com")
+    cfg = client.get("/auth/config").json()
+    assert cfg["registration_open"] is False
     r = client.post(
         "/auth/register",
         json={"email": "a@example.com", "password": PASSWORD, "display_name": "A"},
@@ -94,16 +116,6 @@ def test_register_403_when_registration_closed(client, oidc_on, monkeypatch):
     # Local login is unaffected.
     r = client.post("/auth/login", json={"email": "a@example.com", "password": PASSWORD})
     assert r.status_code == 401
-
-
-def test_register_open_when_oidc_off_even_if_flag_false(client, monkeypatch):
-    monkeypatch.setattr(settings, "allow_local_registration", False)
-    assert client.get("/auth/config").json()["allow_local_registration"] is True
-    r = client.post(
-        "/auth/register",
-        json={"email": "a@example.com", "password": PASSWORD, "display_name": "A"},
-    )
-    assert r.status_code == 201
 
 
 # --- bootstrap admin: first LOCAL account only ---

@@ -49,8 +49,8 @@ soundfont served by the API, transport bar, per-track mixer, per-user playback s
 single version source, `/health` with DB/Redis status, tag → GitHub Release with
 wheel + sdist)
 - [X] M5 (OIDC single sign-on via an external IdP: Authorization Code + PKCE,
-auto-provisioning and account linking, `ALLOW_LOCAL_REGISTRATION` gate, first local
-account as bootstrap admin)
+auto-provisioning and account linking, `HIDE_LOCAL_LOGIN` OIDC-only mode, first local
+account as bootstrap admin — self-registration is bootstrap-only, then admin-created)
 - [X] M6 (manual install channel: `install.sh` + systemd + ops CLI + `doctor`)
 - [X] M7 (admin page, global permission levels guest/standard/admin, library visibility matrix, user profile)
 - [X] M8 (download with format choice & automatic PDF page turning during audio playback)

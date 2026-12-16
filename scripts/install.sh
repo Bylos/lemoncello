@@ -334,7 +334,9 @@ JWT_SECRET=$secret
 # OIDC_CLIENT_ID=
 # OIDC_CLIENT_SECRET=
 # OIDC_REDIRECT_URI=   (defaults to {BASE_URL}/auth/oidc/callback)
-# ALLOW_LOCAL_REGISTRATION=true
+# HIDE_LOCAL_LOGIN=false   (true = login page shows only the SSO button; OIDC only.
+# Self-registration is bootstrap-only: the first local account on an empty server
+# becomes the admin, then accounts are created by an admin)
 MSCORE_PATH=$MSCORE_PATH
 # Soundfont for the notation player (download e.g. General User GS — not shipped):
 # SOUNDFONTS_DIR=/opt/lemoncello/soundfonts

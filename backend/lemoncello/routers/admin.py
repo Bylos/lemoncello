@@ -73,8 +73,8 @@ def create_user(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> AdminUserOut:
-    """Create a local user at any level (the admin page is not bound by the
-    ALLOW_LOCAL_REGISTRATION self-registration gate)."""
+    """Create a local user at any level. This is the only way to create accounts
+    once the bootstrap admin exists (self-registration is bootstrap-only)."""
     existing = db.execute(select(User).where(User.email == payload.email)).scalar_one_or_none()
     if existing is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")

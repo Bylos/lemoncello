@@ -31,6 +31,12 @@ export default function Profile() {
   const [soundfont, setSoundfont] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  // Change-password form (local accounts only).
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwSaved, setPwSaved] = useState(false);
 
   // Prefill the form from the user's preferences JSON once the user is loaded.
   useEffect(() => {
@@ -75,6 +81,37 @@ export default function Profile() {
   const submitPrefs = (e: FormEvent) => {
     e.preventDefault();
     save.mutate({ preferences: buildPreferences(soundfont) });
+  };
+
+  const changePassword = useMutation({
+    mutationFn: async (payload: { current_password: string; new_password: string }) =>
+      api<User>("/auth/me/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: () => {
+      setPwError(null);
+      setPwSaved(true);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setTimeout(() => setPwSaved(false), 2500);
+    },
+    onError: (err) => {
+      setPwSaved(false);
+      setPwError(err instanceof ApiError ? err.message : "Password change failed");
+    },
+  });
+
+  const submitPassword = (e: FormEvent) => {
+    e.preventDefault();
+    setPwError(null);
+    if (newPassword !== confirmPassword) {
+      setPwError("The new passwords do not match");
+      return;
+    }
+    changePassword.mutate({ current_password: currentPassword, new_password: newPassword });
   };
 
   if (!user) return null;
@@ -158,6 +195,69 @@ export default function Profile() {
             </button>
           </div>
         </form>
+        {user.is_local && (
+          <form onSubmit={submitPassword}>
+            <h3>Change password</h3>
+            {pwError && <p className="error">{pwError}</p>}
+            {pwSaved && <p className="small">Password changed.</p>}
+            <table className="form-table">
+              <tbody>
+                <tr>
+                  <td>
+                    <label htmlFor="pw-current">Current password</label>
+                  </td>
+                  <td>
+                    <input
+                      id="pw-current"
+                      type="password"
+                      autoComplete="current-password"
+                      required
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                    />
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <label htmlFor="pw-new">New password</label>
+                  </td>
+                  <td>
+                    <input
+                      id="pw-new"
+                      type="password"
+                      autoComplete="new-password"
+                      required
+                      minLength={8}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                    />
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <label htmlFor="pw-confirm">Confirm new password</label>
+                  </td>
+                  <td>
+                    <input
+                      id="pw-confirm"
+                      type="password"
+                      autoComplete="new-password"
+                      required
+                      minLength={8}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                    />
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <div className="modal-actions">
+              <button type="submit" disabled={changePassword.isPending}>
+                Change password
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </main>
   );
