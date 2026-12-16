@@ -1,34 +1,42 @@
 # Installing Lemoncello on Proxmox VE (one command)
 
 Lemoncello runs **natively in an LXC container** on your Proxmox VE host: the community
-script creates the CT (Debian 13 template by default, 12+ accepted, 2 vCPU / 2 GB RAM / 20 GB disk, `/data`
+script creates the CT (Debian 13 template by default, 12+ accepted, 2 vCPU / 2 GB RAM / 8 GB disk, `/data`
 bind-mounted from the host so your score library survives container rebuilds) and then
 runs the standard unattended [`install.sh`](install-manual.md) inside it. The script is
 a thin wrapper — all installation logic stays in `install.sh` and the `lemoncello` CLI.
 
-- **Support matrix**: Proxmox VE 8+ with a clean **Debian 13** template (Debian 12+ also accepted)
-  template. No Docker nesting is enabled in the CT — everything runs natively.
+- **Support matrix**: Proxmox VE 8+; the CT uses a clean **Debian 13** template, downloaded
+  automatically via `pveam` when absent from the host (use `--template` to force another
+  one). No Docker nesting is enabled in the CT — everything runs natively.
 - **Network**: the CT gets an IP on `vmbr0` via DHCP by default. The web UI is served on
   the LAN in plain HTTP on `:8080` by a bundled nginx; the REST API stays on loopback
   inside the CT. For public access, point your own reverse proxy (HTTPS) at the CT and
   pass `--base-url https://your-public-domain` (HTTPS is effectively required for OIDC).
 
-## Prerequisites
-
-On the Proxmox VE host (as root), upload a Debian template once:
-
-```bash
-pveam update
-pveam download local debian-13-standard
-```
-
 ## One command install
 
+Like the community-scripts, the script is self-contained and can be piped straight to
+bash on the Proxmox VE host (the VMID is then picked automatically — the next free one):
+
 ```bash
-# on the Proxmox VE host:
-curl -fsSL https://raw.githubusercontent.com/Bylos/lemoncello/master/scripts/proxmox-ct.sh -o /tmp/proxmox-ct.sh
-sudo bash /tmp/proxmox-ct.sh --vmid 9100
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/Bylos/lemoncello/master/scripts/proxmox-ct.sh)"
 ```
+
+or with a pinned VMID and options:
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/Bylos/lemoncello/master/scripts/proxmox-ct.sh)" -- --vmid 9100
+```
+
+(The equivalent with a local copy: `curl -fsSL …/proxmox-ct.sh -o /tmp/proxmox-ct.sh &&
+sudo bash /tmp/proxmox-ct.sh --vmid 9100`.)
+
+The script downloads the **Debian 13** template itself via `pveam` when the host has
+none, creates the CT (2 vCPU / 2 GB RAM / **8 GB** rootfs — `/data` is a separate bind
+mount, so size it for your score library, not the rootfs), then runs `install.sh`
+unattended inside. It prints a progress log (`[INFO]`/`[ OK ]`) and a final summary box;
+`--quiet` reduces the output to errors only.
 
 Then open `http://<ct-ip>:8080` and register — the first **local** account becomes the
 server admin.
@@ -36,13 +44,16 @@ server admin.
 Useful flags:
 
 ```bash
-sudo bash /tmp/proxmox-ct.sh --vmid 9100 \
+bash -c "$(curl -fsSL …/proxmox-ct.sh)" -- \
+  --vmid 9100 \
   --hostname lemoncello \
   --version v0.8.0                        # release to install (default: latest)
   --base-url https://scores.example.com   # public URL (OIDC redirects, links)
   --data-mount /mnt/lemoncello-data       # host dir bind-mounted at /data in the CT
-  --storage local-lvm --cores 2 --memory 2048 --disk 20 \
+  --storage local-lvm --cores 2 --memory 2048 --disk 8 \
   --bridge vmbr0 --ip dhcp                # or --ip 192.168.1.50/24,gw=192.168.1.1
+  --template debian-12-standard_…tar.zst  # force another OS template (only way)
+  --quiet                                 # errors only
   --dry-run                               # print every command, execute nothing
 ```
 

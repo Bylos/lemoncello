@@ -36,10 +36,11 @@ def test_help():
     assert "--dry-run" in result.stdout
 
 
-def test_missing_vmid_fails():
+def test_vmid_is_auto_picked_when_omitted():
+    # Community-script style: no --vmid -> next free VMID (9100 placeholder in dry-run).
     result = run_script("--dry-run")
-    assert result.returncode != 0
-    assert "--vmid" in result.stderr
+    assert result.returncode == 0, result.stderr
+    assert "pct create 9100" in result.stderr
 
 
 def test_non_numeric_vmid_fails():
@@ -70,14 +71,25 @@ def test_dry_run_generates_the_expected_commands():
     out = result.stderr  # progress + dry-run lines go to stderr
     # The wrapper only creates the CT and calls install.sh — no install logic here.
     assert "pct create 9100" in out
-    # Debian 13 is the reference template of the Proxmox channel (fallback: 12+).
+    # Debian 13 is the reference template of the Proxmox channel.
     assert "debian-13-standard" in out
     assert "--hostname scores" in out
     assert "--mp0 /mnt/data,mp=/data" in out  # the /data bind mount
+    assert "--rootfs local-lvm:8" in out  # 8 GB rootfs by default (/data is a bind mount)
     assert "pct exec 9100" in out
     assert "install.sh --version 'v0.8.0'" in out
     assert "apt-get" not in out  # no system administration in the wrapper
     assert "systemctl" not in out
+
+
+def test_quiet_mode_hides_the_header_and_progress():
+    loud = run_script("--vmid", "9100", "--dry-run")
+    quiet = run_script("--vmid", "9100", "--dry-run", "--quiet")
+    assert loud.returncode == 0 and quiet.returncode == 0
+    assert "LEMONCELLO" in loud.stderr or "Self-hosted score library" in loud.stderr
+    assert "Self-hosted score library" not in quiet.stderr
+    assert "[INFO]" not in quiet.stderr
+    assert "[dry-run]" in quiet.stderr  # commands are still printed in dry-run
 
 
 def test_dry_run_default_base_url_is_the_ct_web_ui():

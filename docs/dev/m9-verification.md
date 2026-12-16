@@ -74,9 +74,10 @@ bash scripts/proxmox-ct.sh --vmid 9100 --dry-run
 ### Step 2 — channel 2 real run (needs a Proxmox VE host, root)
 
 ```bash
-# on the PVE host, after: pveam update && pveam download local debian-13-standard
-curl -fsSL https://raw.githubusercontent.com/Bylos/lemoncello/master/scripts/proxmox-ct.sh -o /tmp/proxmox-ct.sh
-sudo bash /tmp/proxmox-ct.sh --vmid 9100
+# on the PVE host (community-script style one-liner; the Debian 13 template is
+# auto-downloaded via pveam, the VMID auto-picked):
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/Bylos/lemoncello/master/scripts/proxmox-ct.sh)"
+# or pinned VMID: bash -c "$(curl -fsSL …/proxmox-ct.sh)" -- --vmid 9100
 # expect: CT created and started, install.sh runs unattended inside, ends green
 pct exec 9100 -- curl -s http://127.0.0.1:8000/health
 # expect: {"status":"ok","version":…,"checks":{…}} — then open http://<ct-ip>:8080

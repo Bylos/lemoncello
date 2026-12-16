@@ -60,7 +60,7 @@ account as bootstrap admin)
 ## Installation
 
 Lemoncello can be installed in three ways, from the most automated to the most hands-on.
-The automated channels (Proxmox, Docker) use **Debian 13 (trixie)** as the reference
+The automated channels (Proxmox, Docker) use Debian 13 (trixie) as the reference
 distribution; the manual install also supports Debian 12+ and Ubuntu 24.04 LTS+.
 
 - **Docker Compose** (`compose.yaml`, image `ghcr.io/bylos/lemoncello` published on GHCR on
@@ -74,7 +74,7 @@ distribution; the manual install also supports Debian 12+ and Ubuntu 24.04 LTS+.
 
 `docker compose up` from the repo's `compose.yaml` runs the whole stack (`api`, `worker`,
 `web`, `postgres`, `redis`) from the single image published on GHCR (tagged `latest`,
-`X.Y`, `X.Y.Z` on each release, based on **Debian 13 trixie**). Only the web port is published, in plain HTTP; the API
+`X.Y`, `X.Y.Z` on each release, based on Debian 13 trixie). Only the web port is published, in plain HTTP; the API
 stays internal behind nginx. MuseScore still runs as a subprocess inside the image — the
 GPL containment rule is unchanged. Full procedure: [docs/install-docker.md](docs/install-docker.md).
 

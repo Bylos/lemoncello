@@ -1,29 +1,37 @@
 #!/usr/bin/env bash
 # Lemoncello — Proxmox VE channel (M9, channel 2 of the publication plan).
 #
-# A THIN WRAPPER over channel 1 (scripts/install.sh): this script only creates the
-# LXC container (Debian 13 template by default, any Debian 12+ as fallback, /data
-# bind mount), then calls install.sh in unattended mode inside the CT. Any
-# installation logic duplicated here would be a design bug — everything else lives
-# in install.sh / the `lemoncello` CLI.
+# A THIN WRAPPER over channel 1 (scripts/install.sh), in the style of the
+# community-scripts/ProxmoxVE catalog: it only creates the LXC container (Debian 13
+# template, auto-downloaded via pveam when missing, /data bind mount), then calls
+# install.sh in unattended mode inside the CT. Any installation logic duplicated here
+# would be a design bug — everything else lives in install.sh / the `lemoncello` CLI.
 #
-# Run ON THE PROXMOX VE HOST, as root:
+# Run ON THE PROXMOX VE HOST, as root — either piped directly (community-script style,
+# the VMID is then picked automatically):
 #
-#   scripts/proxmox-ct.sh --vmid 9100 [--hostname lemoncello]
+#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/Bylos/lemoncello/master/scripts/proxmox-ct.sh)"
+#
+# or downloaded first, with a pinned VMID and options:
+#
+#   curl -fsSL .../scripts/proxmox-ct.sh -o /tmp/proxmox-ct.sh
+#   sudo bash /tmp/proxmox-ct.sh --vmid 9100 [--hostname lemoncello]
 #       [--template /var/lib/vz/template/cache/debian-13-standard_*.tar.zst]
-#       [--storage local-lvm] [--cores 2] [--memory 2048] [--disk 20]
+#       [--storage local-lvm] [--cores 2] [--memory 2048] [--disk 8]
 #       [--data-mount /mnt/lemoncello-data] [--bridge vmbr0] [--ip dhcp]
 #       [--version latest|vX.Y.Z] [--base-url http://scores.example.com]
 #       [--web-port 8080] [--install-script /path/to/install.sh]
-#       [--force] [--dry-run]
+#       [--force] [--quiet] [--dry-run]
 #
+#   --template    use THIS OS template (the only way to install from another template);
+#                 otherwise the Debian 13 template is used, downloaded via pveam if absent
 #   --force       destroy an existing CT with the same VMID first (destructive)
+#   --quiet       errors only (community-script silent mode)
 #   --dry-run     print every command without executing anything (safe smoke test)
 #
 # After the install: open http://<ct-ip>:<web-port> — the SPA is served on the LAN by
 # the bundled nginx, the REST API stays on loopback inside the CT. Put your reverse
-# proxy (HTTPS) in front for public access and set --base-url to the public URL.
-# See docs/install-lxc.md.
+# proxy (HTTPS) in front for public access and pass --base-url. See docs/install-lxc.md.
 
 set -euo pipefail
 
@@ -33,7 +41,7 @@ TEMPLATE=""
 STORAGE=local-lvm
 CORES=2
 MEMORY=2048
-DISK=20
+DISK=8
 DATA_MOUNT=/mnt/lemoncello-data
 BRIDGE=vmbr0
 IP=dhcp
@@ -42,17 +50,42 @@ BASE_URL=""
 WEB_PORT=8080
 INSTALL_SCRIPT=""
 FORCE=0
+QUIET=0
 DRY_RUN=0
 
 REPO=Bylos/lemoncello
 RAW_URL="https://raw.githubusercontent.com/${REPO}/master/scripts/install.sh"
 TEMPLATE_CACHE=/var/lib/vz/template/cache
+DEFAULT_TEMPLATE=debian-13-standard
 
-log()  { printf '[proxmox-ct] %s\n' "$*" >&2; }
-step() { printf '[step] %s ... ' "$*" >&2; }
-ok()   { printf 'OK\n' >&2; }
-fail() { printf 'FAIL\n' >&2; printf '[proxmox-ct] ERROR: %s\n' "$*" >&2; }
-die()  { fail "$*"; exit 1; }
+# ---------------------------------------------------------------- presentation
+# Community-script style: ASCII header + colored [INFO]/[OK]/[WARN]/[ERROR] lines.
+if [ -t 2 ] && [ -z "${NO_COLOR:-}" ]; then
+  RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; BOLD='\033[1m'; NC='\033[0m'
+else
+  RED=''; GREEN=''; YELLOW=''; BLUE=''; BOLD=''; NC=''
+fi
+
+header() {
+  [ "$QUIET" -eq 1 ] && return 0
+  printf '%s%s\n' "$BLUE$BOLD" >&2
+  cat >&2 <<'EOF'
+  _                            ____          _ _
+ | |   ___ _ __ ___   ___ ___ |  _ \ ___ ___| | | ___
+ | |  / _ \ '_ ` _ \ / __/ _ \| |_) / __/ _ \ | |/ _ \
+ | |__|  __/ | | | | | (_| (_) |  __/ (_|  __/ | |  __/
+ |_____\___|_| |_| |_|\___\___/|_|   \___\___|_|_|\___|
+
+  Self-hosted score library and playback server — Proxmox VE LXC installer
+EOF
+  printf '%s\n' "$NC" >&2
+}
+info() { [ "$QUIET" -eq 1 ] || printf '%s[INFO]%s %s\n' "$BLUE" "$NC" "$*" >&2; }
+ok()   { [ "$QUIET" -eq 1 ] || printf '%s[ OK ]%s %s\n' "$GREEN" "$NC" "$*" >&2; }
+warn() { printf '%s[WARN]%s %s\n' "$YELLOW" "$NC" "$*" >&2; }
+error() { printf '%s[ERROR]%s %s\n' "$RED" "$NC" "$*" >&2; }
+die()  { error "$*"; exit 1; }
+step() { [ "$QUIET" -eq 1 ] || printf '%s[....]%s %s ...\n' "$BLUE" "$NC" "$*" >&2; }
 
 # Every host/CT-mutating command goes through run(): --dry-run prints instead of
 # executing, which also makes the script smoke-testable without a Proxmox host.
@@ -65,7 +98,7 @@ run() {
 }
 
 usage() {
-  sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -86,42 +119,57 @@ while [ $# -gt 0 ]; do
     --web-port)       WEB_PORT="$2"; shift 2;;
     --install-script) INSTALL_SCRIPT="$2"; shift 2;;
     --force)          FORCE=1; shift;;
+    --quiet)          QUIET=1; shift;;
     --dry-run)        DRY_RUN=1; shift;;
     -h|--help)        usage 0;;
     *) die "unknown option: $1 (see --help)";;
   esac
 done
 
-[ -n "$VMID" ] || { usage 1 >&2; die "--vmid is required"; }
-case "$VMID" in ''|*[!0-9]*) die "--vmid must be a number";; esac
-
 if [ "$DRY_RUN" -eq 0 ]; then
   [ "$(id -u)" -eq 0 ] || die "run as root on the Proxmox VE host (pct needs root)"
   command -v pct >/dev/null 2>&1 || die "pct not found — this script must run on the Proxmox VE host"
 fi
 
+# ---------------------------------------------------------------- VMID
+next_free_vmid() {
+  if [ "$DRY_RUN" -eq 1 ]; then printf '9100'; return; fi
+  local v
+  for v in $(seq 100 9999); do
+    if ! pct status "$v" >/dev/null 2>&1; then printf '%s' "$v"; return; fi
+  done
+  die "no free VMID in 100-9999"
+}
+
+[ -n "$VMID" ] || VMID="$(next_free_vmid)"
+case "$VMID" in ''|*[!0-9]*) die "--vmid must be a number";; esac
+
 # ---------------------------------------------------------------- template
+# Default: Debian 13 (trixie), the reference distribution of this channel. The template
+# is downloaded via pveam when absent from the local cache — the only way to use another
+# template is an explicit --template.
 resolve_template() {
   if [ -n "$TEMPLATE" ]; then
-    # Accept a bare filename (resolved in the cache dir) or a full/relative path.
     case "$TEMPLATE" in
       /*) ;;
       *) TEMPLATE="$TEMPLATE_CACHE/$TEMPLATE";;
     esac
-    [ -f "$TEMPLATE" ] || die "OS template not found: $TEMPLATE (upload a Debian 12+ template first: pveam update && pveam available)"
+    [ -f "$TEMPLATE" ] || die "OS template not found: $TEMPLATE (the default Debian 13 template is auto-downloaded; --template is the only way to use another one)"
     printf '%s' "$TEMPLATE"; return
   fi
-  # Default: Debian 13 (trixie) — the reference distribution for this channel (longest
-  # support window for a new project); fall back to any Debian 12+ template in the cache.
   local t
-  t="$(ls -1 "$TEMPLATE_CACHE"/debian-13-standard_*.tar.zst 2>/dev/null | sort -V | tail -1 || true)"
+  t="$(ls -1 "$TEMPLATE_CACHE"/${DEFAULT_TEMPLATE}_*.tar.* 2>/dev/null | sort -V | tail -1 || true)"
   if [ -z "$t" ]; then
-    t="$(ls -1 "$TEMPLATE_CACHE"/debian-1[2-9]-standard_*.tar.zst 2>/dev/null | sort -V | tail -1 || true)"
-  fi
-  if [ -z "$t" ]; then
-    # A dry run has no Proxmox host behind it: a placeholder keeps the smoke test green.
-    [ "$DRY_RUN" -eq 1 ] && { printf '%s' "$TEMPLATE_CACHE/debian-13-standard_PLACEHOLDER.tar.zst"; return; }
-    die "no Debian 13/12+ template in $TEMPLATE_CACHE — download one first: pveam update && pveam download local debian-13-standard"
+    if [ "$DRY_RUN" -eq 1 ]; then
+      printf '%s' "$TEMPLATE_CACHE/${DEFAULT_TEMPLATE}_PLACEHOLDER.tar.zst"; return
+    fi
+    step "downloading the Debian 13 template (pveam download local $DEFAULT_TEMPLATE)"
+    run pveam update
+    run pveam download "$STORAGE" "$DEFAULT_TEMPLATE" \
+      || die "pveam could not download $DEFAULT_TEMPLATE — check pveam update output / network"
+    ok "template $DEFAULT_TEMPLATE downloaded"
+    t="$(ls -1 "$TEMPLATE_CACHE"/${DEFAULT_TEMPLATE}_*.tar.* 2>/dev/null | sort -V | tail -1 || true)"
+    [ -n "$t" ] || die "template $DEFAULT_TEMPLATE not found in $TEMPLATE_CACHE after pveam download"
   fi
   printf '%s' "$t"
 }
@@ -133,26 +181,26 @@ wait_for_ip() {
   step "waiting for the CT to get an IP on $BRIDGE"
   for i in $(seq 1 30); do
     ip="$(pct exec "$VMID" -- hostname -I 2>/dev/null | tr ' ' '\n' | grep -E '^[0-9]+\.' | head -1 || true)"
-    if [ -n "$ip" ]; then printf '\n'; ok; printf '%s' "$ip"; return; fi
+    if [ -n "$ip" ]; then ok "CT $VMID has IP $ip"; printf '%s' "$ip"; return; fi
     sleep 2
   done
-  printf '\n'
   die "the CT got no IP within 60s — check the bridge $BRIDGE / DHCP (pct exec $VMID -- ip addr)"
 }
 
 main() {
+  header
   local template ip
   template="$(resolve_template)"
-  log "Lemoncello Proxmox channel — CT $VMID ($HOSTNAME), template $(basename "$template"), storage $STORAGE, /data <- $DATA_MOUNT"
+  info "Lemoncello Proxmox channel — CT $VMID ($HOSTNAME), template $(basename "$template"), storage $STORAGE, /data <- $DATA_MOUNT"
 
   if ct_exists; then
     if [ "$FORCE" -eq 1 ]; then
       step "destroying existing CT $VMID (--force)"
       run pct stop "$VMID" || true
       run pct destroy "$VMID" --purge
-      ok
+      ok "CT $VMID destroyed"
     else
-      log "CT $VMID already exists — skipping creation, re-running install.sh inside it (idempotent)"
+      warn "CT $VMID already exists — skipping creation, re-running install.sh inside it (idempotent)"
       run pct start "$VMID" 2>/dev/null || true   # no-op when already running
     fi
   else
@@ -166,7 +214,7 @@ main() {
       --mp0 "$DATA_MOUNT,mp=/data" \
       --net0 "name=eth0,bridge=$BRIDGE,ip=$IP" \
       --onboot 1 --start 1
-    ok
+    ok "CT $VMID created"
   fi
 
   if [ "$DRY_RUN" -eq 0 ]; then
@@ -177,7 +225,7 @@ main() {
 
   # Default BASE_URL: the SPA served by the bundled nginx on the CT's LAN IP.
   if [ -z "$BASE_URL" ]; then BASE_URL="http://$ip:$WEB_PORT"; fi
-  log "BASE_URL=$BASE_URL — set --base-url to the public URL when you put a reverse proxy in front (HTTPS required for OIDC)"
+  info "BASE_URL=$BASE_URL — pass --base-url with the public URL when a reverse proxy is in front (HTTPS required for OIDC)"
 
   step "running install.sh unattended inside CT $VMID (version: $VERSION)"
   if [ -n "$INSTALL_SCRIPT" ]; then
@@ -187,10 +235,21 @@ main() {
   else
     run pct exec "$VMID" -- bash -c "curl -fsSL '$RAW_URL' -o /tmp/install.sh && bash /tmp/install.sh --version '$VERSION' --base-url '$BASE_URL' --web-port '$WEB_PORT' --data-dir /data"
   fi
-  ok
+  ok "install.sh finished inside CT $VMID"
 
-  log "done. Web UI: http://$ip:$WEB_PORT (LAN, plain HTTP) — first local account becomes admin."
-  log "upgrade later: pct exec $VMID -- bash /tmp/install.sh --upgrade   |   re-run this script (idempotent) — see docs/install-lxc.md"
+  [ "$QUIET" -eq 1 ] || {
+    printf '%s%s\n' "$GREEN$BOLD" >&2
+    cat >&2 <<EOF
+  ── Lemoncello installed ──────────────────────────────
+  Web UI : http://$ip:$WEB_PORT   (LAN, plain HTTP)
+  CT     : $VMID ($HOSTNAME) — first local account becomes admin
+  Config : /etc/lemoncello.env inside the CT
+  Health : pct exec $VMID -- curl -s http://127.0.0.1:8000/health
+  Upgrade: re-run this script, or pct exec $VMID -- bash /tmp/install.sh --upgrade
+  Docs   : https://github.com/Bylos/lemoncello/blob/master/docs/install-lxc.md
+EOF
+    printf '%s\n' "$NC" >&2
+  }
 }
 
 main

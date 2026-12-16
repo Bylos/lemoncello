@@ -11,7 +11,7 @@ nothing is downloaded at container startup); MuseScore still runs as a **subproc
 inside the container — the GPL containment rule is unchanged.
 
 - **Requirements**: Docker Engine 24+ with the compose plugin (`docker compose`).
-- **Base image**: Debian 13 (**trixie**) — the reference distribution of this channel
+- **Base image**: **Debian 13 (trixie**) — the reference distribution of this channel
   (`python:3.12-slim-trixie`, `node:22-trixie-slim` for the build, `postgres:16-trixie`
   + contrib for the database).
 - **Recommended resources**: 2 vCPU, 2 GB RAM, 8 GB disk for the app + the image
