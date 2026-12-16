@@ -31,6 +31,12 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ### Fixed
 
+- `install.sh` could hang silently at "system packages" on Ubuntu cloud images:
+  `unattended-upgrades` holds the dpkg/apt locks at boot and a bare `apt-get -qq`
+  waits forever. All apt calls now go through a wrapper that waits (bounded, 600s,
+  with a log line) for the locks; `NEEDRESTART_MODE=a` also silences needrestart's
+  service prompt on Ubuntu.
+
 - CI: `docker.yml` computed the GHCR tags with `printf '%s:%s\n' IMAGE latest v xy sha`,
   which recycles the format per argument pair and emitted an invalid dangling tag
   (`<sha>:`) — the v0.9.0 image build failed with `invalid reference format`. Tags are

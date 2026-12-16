@@ -93,32 +93,54 @@ done
 
 [ "$(id -u)" -eq 0 ] || die "run as root (sudo scripts/install.sh ...)"
 
+# Never prompt during package installation. NEEDRESTART_MODE=a additionally silences
+# needrestart's "which services to restart?" prompt on Ubuntu.
+export DEBIAN_FRONTEND=noninteractive
+export NEEDRESTART_MODE=a
+
+# apt wrapper: Ubuntu cloud images run unattended-upgrades at boot and hold the
+# dpkg/apt locks — a bare `apt-get -qq` then blocks forever with no output. Wait
+# for the locks (bounded to 10 min), then run apt-get.
+apt_lock_free() {
+  flock -n /var/lib/dpkg/lock-frontend -c true 2>/dev/null &&
+    flock -n /var/lib/apt/lists/lock -c true 2>/dev/null
+}
+aptw() {
+  local waited=0
+  until apt_lock_free; do
+    waited=$((waited + 10))
+    [ "$waited" -ge 600 ] && die "apt/dpkg lock still held after 600s (unattended-upgrades still running?)"
+    [ "$waited" -eq 10 ] && log "apt/dpkg lock busy (unattended-upgrades at boot?) — waiting up to 600s"
+    sleep 10
+  done
+  apt-get "$@"
+}
+
 # ---------------------------------------------------------------- system packages
 install_packages() {
   step "system packages (PostgreSQL, Redis, xvfb, fonts, poppler, libmagic)"
-  export DEBIAN_FRONTEND=noninteractive
-  apt-get update -qq
+  aptw update -qq
   # postgresql-16 when the distro ships it (Ubuntu 24.04), else the distro default
   # (Debian 12 ships 15) — Lemoncello works on PostgreSQL 15+.
-  apt-get install -y -qq postgresql-16 >/dev/null 2>&1 || apt-get install -y -qq postgresql
+  aptw install -y -qq postgresql-16 >/dev/null 2>&1 || aptw install -y -qq postgresql
   # contrib modules: the M1 migration needs the citext extension. Debian bundles contrib
   # in the server package; Ubuntu splits it into postgresql-contrib-<ver> — without it
   # `lemoncello migrate` fails and the install aborts before the systemd units.
-  apt-get install -y -qq postgresql-contrib-16 >/dev/null 2>&1 || apt-get install -y -qq postgresql-contrib
-  apt-get install -y -qq redis-server xvfb fontconfig libgl1 libfontconfig1 \
+  aptw install -y -qq postgresql-contrib-16 >/dev/null 2>&1 || aptw install -y -qq postgresql-contrib
+  aptw install -y -qq redis-server xvfb fontconfig libgl1 libfontconfig1 \
     libopengl0 libegl1 libnss3 libatomic1 libxkbcommon0 libdbus-1-3 \
     poppler-utils curl ca-certificates \
     python3 python3-venv python3-pip
   # libmagic: package renamed libmagic1t64 on Ubuntu 24.04+ / Debian 13
-  apt-get install -y -qq libmagic1t64 >/dev/null 2>&1 || apt-get install -y -qq libmagic1
+  aptw install -y -qq libmagic1t64 >/dev/null 2>&1 || aptw install -y -qq libmagic1
   # ALSA: MuseScore 4 needs libasound even headless (renamed libasound2t64 on t64 distros)
-  apt-get install -y -qq libasound2t64 >/dev/null 2>&1 || apt-get install -y -qq libasound2
+  aptw install -y -qq libasound2t64 >/dev/null 2>&1 || aptw install -y -qq libasound2
   # FUSE for the AppImage (renamed libfuse2t64 on t64 distros)
-  apt-get install -y -qq libfuse2t64 >/dev/null 2>&1 || apt-get install -y -qq libfuse2
+  aptw install -y -qq libfuse2t64 >/dev/null 2>&1 || aptw install -y -qq libfuse2
   # AppImage runtime libs (used when it runs --appimage-extract-and-run, i.e. without
   # FUSE in an unprivileged LXC): glib + pipewire; t64 renames on newer distros
-  apt-get install -y -qq libglib2.0-0t64 >/dev/null 2>&1 || apt-get install -y -qq libglib2.0-0
-  apt-get install -y -qq libpipewire-0.3-0t64 >/dev/null 2>&1 || apt-get install -y -qq libpipewire-0.3-0
+  aptw install -y -qq libglib2.0-0t64 >/dev/null 2>&1 || aptw install -y -qq libglib2.0-0
+  aptw install -y -qq libpipewire-0.3-0t64 >/dev/null 2>&1 || aptw install -y -qq libpipewire-0.3-0
   systemctl enable --now postgresql redis-server >/dev/null 2>&1 || true
   ok
 }
@@ -405,7 +427,7 @@ install_frontend() {
     return 0
   fi
   step "nginx + SPA on :$WEB_PORT (API stays on 127.0.0.1:$API_PORT)"
-  apt-get install -y -qq nginx >/dev/null 2>&1 || die "apt install nginx failed"
+  aptw install -y -qq nginx >/dev/null 2>&1 || die "apt install nginx failed"
   mkdir -p "$FRONTEND_DIR"
   tar -xzf "$dist" -C "$FRONTEND_DIR"
   cat >"$NGINX_SITE" <<EOF
