@@ -98,7 +98,7 @@ run() {
 }
 
 usage() {
-  sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,34p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -176,6 +176,28 @@ resolve_template() {
 
 ct_exists() { [ "$DRY_RUN" -eq 1 ] && return 1; pct status "$VMID" >/dev/null 2>&1; }
 
+# Community-script convention: install a stable update helper INSIDE the CT, so an
+# upgrade never depends on a leftover /tmp file — `pct exec <vmid> -- update`.
+install_update_helper() {
+  step "installing the update helper /usr/bin/update in CT $VMID"
+  local tmp
+  tmp="$(mktemp)"
+  cat >"$tmp" <<'EOF'
+#!/usr/bin/env bash
+# Lemoncello update — installed inside the CT by proxmox-ct.sh.
+# Downloads the current install.sh and runs it with --upgrade:
+# pg_dump backup -> wheel update -> Alembic migrations -> restart -> green /health.
+# Usage: update [--version vX.Y.Z]
+set -euo pipefail
+curl -fsSL "https://raw.githubusercontent.com/Bylos/lemoncello/master/scripts/install.sh" -o /tmp/install.sh
+exec bash /tmp/install.sh --upgrade "$@"
+EOF
+  run pct push "$VMID" "$tmp" /usr/bin/update
+  run pct exec "$VMID" -- chmod 755 /usr/bin/update
+  rm -f "$tmp"
+  ok "update helper installed (upgrade: pct exec $VMID -- update)"
+}
+
 wait_for_ip() {
   local ip i
   step "waiting for the CT to get an IP on $BRIDGE"
@@ -207,12 +229,15 @@ main() {
     step "creating CT $VMID ($CORES vCPU / $MEMORY MB / ${DISK} GB, /data bind-mounted from $DATA_MOUNT)"
     [ "$DRY_RUN" -eq 0 ] && mkdir -p "$DATA_MOUNT"
     # No nesting=1: the app runs natively in the LXC, Docker nesting stays off by design.
+    # The community-script tags let the catalog's host-side tools (update-apps.sh…)
+    # detect this CT, like every community-script-built container.
     run pct create "$VMID" "$template" \
       --hostname "$HOSTNAME" \
       --cores "$CORES" --memory "$MEMORY" \
       --rootfs "$STORAGE:$DISK" \
       --mp0 "$DATA_MOUNT,mp=/data" \
       --net0 "name=eth0,bridge=$BRIDGE,ip=$IP" \
+      --tags "community-script;lemoncello" \
       --onboot 1 --start 1
     ok "CT $VMID created"
   fi
@@ -237,6 +262,8 @@ main() {
   fi
   ok "install.sh finished inside CT $VMID"
 
+  install_update_helper
+
   [ "$QUIET" -eq 1 ] || {
     printf '%s%s\n' "$GREEN$BOLD" >&2
     cat >&2 <<EOF
@@ -245,7 +272,7 @@ main() {
   CT     : $VMID ($HOSTNAME) — first local account becomes admin
   Config : /etc/lemoncello.env inside the CT
   Health : pct exec $VMID -- curl -s http://127.0.0.1:8000/health
-  Upgrade: re-run this script, or pct exec $VMID -- bash /tmp/install.sh --upgrade
+  Upgrade: pct exec $VMID -- update [--version vX.Y.Z]
   Docs   : https://github.com/Bylos/lemoncello/blob/master/docs/install-lxc.md
 EOF
     printf '%s\n' "$NC" >&2

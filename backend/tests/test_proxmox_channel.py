@@ -78,6 +78,10 @@ def test_dry_run_generates_the_expected_commands():
     assert "--rootfs local-lvm:8" in out  # 8 GB rootfs by default (/data is a bind mount)
     assert "pct exec 9100" in out
     assert "install.sh --version 'v0.8.0'" in out
+    # community-script convention: a stable update helper is installed inside the CT
+    assert "pct push 9100" in out and "/usr/bin/update" in out
+    # tagged like every community-script-built CT (host-side update-apps.sh detects it)
+    assert "--tags community-script;lemoncello" in out
     assert "apt-get" not in out  # no system administration in the wrapper
     assert "systemctl" not in out
 

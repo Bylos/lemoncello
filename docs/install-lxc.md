@@ -72,12 +72,16 @@ re-runs `install.sh` inside the container (itself a no-op when nothing changed).
 
 ## Upgrading
 
+The installer leaves an update helper inside the CT (community-script style), so an
+upgrade never depends on a leftover `/tmp` file:
+
 ```bash
-pct exec 9100 -- bash /tmp/install.sh --upgrade                   # latest release
-pct exec 9100 -- bash /tmp/install.sh --upgrade --version vX.Y.Z  # pinned release
+pct exec 9100 -- update                   # latest release
+pct exec 9100 -- update --version vX.Y.Z  # pinned release
 ```
 
-(pull a fresh `install.sh` into the CT first if it is not there anymore). This performs
+(`update` = `/usr/bin/update`, installed by `proxmox-ct.sh`;
+it downloads the current `install.sh` and runs it with `--upgrade`.) This performs
 the `pg_dump` backup into `/data/backups/`, the wheel update, the migrations and the
 service restart, then waits for a green `/health`. After a MuseScore upgrade, regenerate
 the derived files: `pct exec 9100 -- /opt/lemoncello/venv/bin/lemoncello rescan`.
