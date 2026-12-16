@@ -132,17 +132,26 @@ if [ "$DRY_RUN" -eq 0 ]; then
 fi
 
 # ---------------------------------------------------------------- VMID
+vmid_taken() {  # a VMID is taken by a CT *or* a QEMU VM — pct status alone misses VMs
+  pct status "$1" >/dev/null 2>&1 && return 0
+  command -v qm >/dev/null 2>&1 && qm status "$1" >/dev/null 2>&1 && return 0
+  return 1
+}
+
 next_free_vmid() {
   if [ "$DRY_RUN" -eq 1 ]; then printf '9100'; return; fi
   local v
   for v in $(seq 100 9999); do
-    if ! pct status "$v" >/dev/null 2>&1; then printf '%s' "$v"; return; fi
+    if ! vmid_taken "$v"; then printf '%s' "$v"; return; fi
   done
   die "no free VMID in 100-9999"
 }
 
 [ -n "$VMID" ] || VMID="$(next_free_vmid)"
 case "$VMID" in ''|*[!0-9]*) die "--vmid must be a number";; esac
+if [ "$DRY_RUN" -eq 0 ] && command -v qm >/dev/null 2>&1 && qm status "$VMID" >/dev/null 2>&1; then
+  die "VMID $VMID is an existing QEMU VM — pick another (--vmid) or a free auto-detected one"
+fi
 
 # ---------------------------------------------------------------- template
 # Default: Debian 13 (trixie), the reference distribution of this channel. The template
@@ -175,6 +184,7 @@ resolve_template() {
 }
 
 ct_exists() { [ "$DRY_RUN" -eq 1 ] && return 1; pct status "$VMID" >/dev/null 2>&1; }
+# (a QEMU VM with the same VMID is rejected above before we get here)
 
 # Community-script convention: install a stable update helper INSIDE the CT, so an
 # upgrade never depends on a leftover /tmp file — `pct exec <vmid> -- update`.

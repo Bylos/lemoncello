@@ -11,6 +11,13 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Fixed
+
+- `proxmox-ct.sh`: auto-detected VMID only checked LXC containers (`pct status`), so a
+  VMID used by a QEMU VM was considered free and `pct create` failed with
+  "VM 100 already exists". A VMID is now taken if used by a CT *or* a VM (`qm status`),
+  and an explicit `--vmid` pointing at a QEMU VM is rejected with a clear error.
+
 ## [0.9.1] - 2026-12-16
 
 ### Changed
