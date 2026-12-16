@@ -11,6 +11,8 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-16
+
 ### Changed
 
 - `proxmox-ct.sh`: **no more host bind mount** — the CT gets no `--mp0`; `/data` is a plain
