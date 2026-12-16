@@ -35,7 +35,8 @@ and date, and a fresh empty `[Unreleased]` section is opened.
   `unattended-upgrades` holds the dpkg/apt locks at boot and a bare `apt-get -qq`
   waits forever. All apt calls now go through a wrapper that waits (bounded, 600s,
   with a log line) for the locks; `NEEDRESTART_MODE=a` also silences needrestart's
-  service prompt on Ubuntu.
+  service prompt on Ubuntu. The main package install keeps apt's global progress bar
+  (no `-q`/`-qq`) so a slow download is visibly progressing.
 
 - CI: `docker.yml` computed the GHCR tags with `printf '%s:%s\n' IMAGE latest v xy sha`,
   which recycles the format per argument pair and emitted an invalid dangling tag

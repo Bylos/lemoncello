@@ -127,7 +127,9 @@ install_packages() {
   # in the server package; Ubuntu splits it into postgresql-contrib-<ver> — without it
   # `lemoncello migrate` fails and the install aborts before the systemd units.
   aptw install -y -qq postgresql-contrib-16 >/dev/null 2>&1 || aptw install -y -qq postgresql-contrib
-  aptw install -y -qq redis-server xvfb fontconfig libgl1 libfontconfig1 \
+  # No -q/-qq here: keep apt's single global progress bar (all packages + deps of this
+  # command) so a slow download is visibly progressing instead of looking like a hang.
+  aptw install -y redis-server xvfb fontconfig libgl1 libfontconfig1 \
     libopengl0 libegl1 libnss3 libatomic1 libxkbcommon0 libdbus-1-3 \
     poppler-utils curl ca-certificates \
     python3 python3-venv python3-pip
