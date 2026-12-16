@@ -68,7 +68,8 @@ distribution; the manual install also supports Debian 12+ and Ubuntu 24.04 LTS+.
 - **Proxmox LXC script** (one command creates the LXC container and installs Lemoncello
   unattended) — see [docs/install-lxc.md](docs/install-lxc.md).
 - **Manual install** (`install.sh` + systemd units on a clean Debian 12+ / Ubuntu 24.04+
-  system) — the first functional channel; see [docs/install-manual.md](docs/install-manual.md).
+  system, Debian 13 is recommended) — the first functional channel; see 
+  [docs/install-manual.md](docs/install-manual.md).
 
 ### Docker Compose
 
@@ -87,8 +88,8 @@ On a Proxmox VE host, a single command creates the LXC container (Debian 13 temp
 
 ### Manual install
 
-Lemoncello is firstly designed to run directly on a Linux system (Debian 12+ / Ubuntu 24.04 LTS+),
-each service is a standard systemd unit and the score storage
+Lemoncello is firstly designed to run directly on a Linux system (Debian 12+ / Ubuntu 24.04 LTS+ 
+— Debian 13 is the most recommended), each service is a standard systemd unit and the score storage
 lives on a dedicated `/data` mount. The manual install serves the **web UI on the LAN through
 a bundled nginx** (default port 8080), which also reverse-proxies the REST API on the same
 origin; the API itself binds **loopback only** (127.0.0.1:8000) and is never exposed directly.
