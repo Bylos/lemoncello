@@ -11,6 +11,15 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Added
+
+- `docs/dev/upgrade-policy.md`: dependency & distribution upgrade policy — support targets
+  with EOL dates (Python 3.14 → Oct 2030 and the 3.15 cap rule, Debian 13 LTS ~2030,
+  Debian 12 LTS ends June 2028, Ubuntu 24.04 until Apr 2029, PostgreSQL 16 EOL Nov 2028,
+  MuseScore pinned AppImage with hardcoded build number, Node 22 EOL Apr 2027, Redis 7→8,
+  `uv lock --upgrade` at releases) and the per-bump procedures (Python, distro, PostgreSQL,
+  MuseScore, Python deps). Cross-linked from `docs/dev/release.md`.
+
 ### Changed
 
 - **Python 3.14** is now the project interpreter (was 3.12): `requires-python = ">=3.14,<3.15"`

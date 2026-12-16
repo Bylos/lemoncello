@@ -2,7 +2,9 @@
 
 How a SemVer tag becomes the artifacts of the active publication channels. Reference for
 the channel strategy: [publication_channels.md](publication_channels.md); milestone plan:
-[roadmap.md](roadmap.md) ("Releases & publication channels").
+[roadmap.md](roadmap.md) ("Releases & publication channels"); when a bump changes
+dependencies or the reference distribution, follow
+[upgrade-policy.md](upgrade-policy.md).
 
 ## Decided items (settled in M4)
 
