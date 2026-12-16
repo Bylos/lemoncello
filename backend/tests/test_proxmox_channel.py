@@ -61,8 +61,6 @@ def test_dry_run_generates_the_expected_commands():
         "9100",
         "--hostname",
         "scores",
-        "--data-mount",
-        "/mnt/data",
         "--version",
         "v0.8.0",
         "--dry-run",
@@ -74,14 +72,14 @@ def test_dry_run_generates_the_expected_commands():
     # Debian 13 is the reference template of the Proxmox channel.
     assert "debian-13-standard" in out
     assert "--hostname scores" in out
-    assert "--mp0 /mnt/data,mp=/data" in out  # the /data bind mount
-    assert "--rootfs local-lvm:8" in out  # 8 GB rootfs by default (/data is a bind mount)
+    assert "--mp0" not in out  # no bind mount: /data lives on the CT rootfs
+    assert "--rootfs local-lvm:8" in out  # 8 GB rootfs by default
     assert "pct exec 9100" in out
     assert "install.sh --version 'v0.8.0'" in out
     # community-script convention: a stable update helper is installed inside the CT
     assert "pct push 9100" in out and "/usr/bin/update" in out
-    # tagged like every community-script-built CT (host-side update-apps.sh detects it)
-    assert "--tags community-script;lemoncello" in out
+    # tagged lemoncello:yellow (lemon); "community-script" is added at catalog submission
+    assert "--tags lemoncello:yellow" in out
     # No system administration in the wrapper — except the minimal curl bootstrap
     # a fresh Debian CT needs before install.sh can fetch the release wheel.
     apt_lines = [ln for ln in out.splitlines() if "apt-get" in ln]

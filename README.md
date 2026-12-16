@@ -82,7 +82,7 @@ GPL containment rule is unchanged. Full procedure: [docs/install-docker.md](docs
 ### Proxmox LXC
 
 On a Proxmox VE host, a single command creates the LXC container (Debian 13 template,
-`/data` bind-mounted from the host) and runs the manual installation unattended inside it
+score storage in `/data` inside the CT) and runs the manual installation unattended inside it
 — a thin wrapper over `install.sh`, no duplicated install logic. Full procedure:
 [docs/install-lxc.md](docs/install-lxc.md).
 

@@ -1,10 +1,11 @@
 # Installing Lemoncello on Proxmox VE (one command)
 
 Lemoncello runs **natively in an LXC container** on your Proxmox VE host: the community
-script creates the CT (Debian 13 template by default, 12+ accepted, 2 vCPU / 2 GB RAM / 8 GB disk, `/data`
-bind-mounted from the host so your score library survives container rebuilds) and then
-runs the standard unattended [`install.sh`](install-manual.md) inside it. The script is
+script creates the CT (Debian 13 template by default, 12+ accepted, 2 vCPU / 2 GB RAM / 8 GB disk)
+and then runs the standard unattended [`install.sh`](install-manual.md) inside it. The script is
 a thin wrapper — all installation logic stays in `install.sh` and the `lemoncello` CLI.
+The score library lives in `/data` **inside the CT** (no host bind mount) — point `DATA_DIR`
+in `/etc/lemoncello.env` elsewhere (e.g. a mounted volume) if you want it on separate storage.
 
 - **Support matrix**: Proxmox VE 8+; the CT uses a clean **Debian 13** template, downloaded
   automatically via `pveam` when absent from the host (use `--template` to force another
@@ -49,7 +50,6 @@ bash -c "$(curl -fsSL …/proxmox-ct.sh)" -- \
   --hostname lemoncello \
   --version v0.8.0                        # release to install (default: latest)
   --base-url https://scores.example.com   # public URL (OIDC redirects, links)
-  --data-mount /mnt/lemoncello-data       # host dir bind-mounted at /data in the CT
   --storage local-lvm --cores 2 --memory 2048 --disk 8 \
   --bridge vmbr0 --ip dhcp                # or --ip 192.168.1.50/24,gw=192.168.1.1
   --template debian-12-standard_…tar.zst  # force another OS template (only way)
@@ -59,7 +59,7 @@ bash -c "$(curl -fsSL …/proxmox-ct.sh)" -- \
 
 The script is **idempotent**: re-running it on an existing VMID skips the CT creation and
 re-runs `install.sh` inside the container (itself a no-op when nothing changed).
-`--force` destroys the existing CT first (destructive — your `/data` bind mount is kept).
+`--force` destroys the existing CT first (destructive — `/data` inside the CT is lost; back it up first if needed).
 
 ## After the install
 
@@ -89,5 +89,6 @@ the derived files: `pct exec 9100 -- /opt/lemoncello/venv/bin/lemoncello rescan`
 ## Layout reference (inside the CT)
 
 Same layout as the [manual install](install-manual.md): `/etc/lemoncello.env`,
-`/opt/lemoncello/venv`, `/opt/lemoncello/frontend`, `/data` (the host bind mount),
+`/opt/lemoncello/venv`, `/opt/lemoncello/frontend`, `/data` (on the CT rootfs — change
+`DATA_DIR` in `/etc/lemoncello.env` to store scores elsewhere),
 `/usr/local/bin/mscore4.AppImage`, the `lemoncello-{api,worker}` systemd units.

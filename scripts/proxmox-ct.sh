@@ -3,7 +3,7 @@
 #
 # A THIN WRAPPER over channel 1 (scripts/install.sh), in the style of the
 # community-scripts/ProxmoxVE catalog: it only creates the LXC container (Debian 13
-# template, auto-downloaded via pveam when missing, /data bind mount), then calls
+# template, auto-downloaded via pveam when missing), then calls
 # install.sh in unattended mode inside the CT. Any installation logic duplicated here
 # would be a design bug — everything else lives in install.sh / the `lemoncello` CLI.
 #
@@ -18,7 +18,7 @@
 #   sudo bash /tmp/proxmox-ct.sh --vmid 9100 [--hostname lemoncello]
 #       [--template /var/lib/vz/template/cache/debian-13-standard_*.tar.zst]
 #       [--storage local-lvm] [--cores 2] [--memory 2048] [--disk 8]
-#       [--data-mount /mnt/lemoncello-data] [--bridge vmbr0] [--ip dhcp]
+#       [--bridge vmbr0] [--ip dhcp]
 #       [--version latest|vX.Y.Z] [--base-url http://scores.example.com]
 #       [--web-port 8080] [--install-script /path/to/install.sh]
 #       [--force] [--quiet] [--dry-run]
@@ -42,7 +42,6 @@ STORAGE=local-lvm
 CORES=2
 MEMORY=2048
 DISK=8
-DATA_MOUNT=/mnt/lemoncello-data
 BRIDGE=vmbr0
 IP=dhcp
 VERSION=latest
@@ -68,7 +67,7 @@ fi
 
 header() {
   [ "$QUIET" -eq 1 ] && return 0
-  printf '%s%s\n' "$BLUE$BOLD" >&2
+  printf '%s%s\n' "$YELLOW$BOLD" >&2
   cat >&2 <<'EOF'
    __                                     _ _       
   / /  ___ _ __ ___   ___  _ __   ___ ___| | | ___  
@@ -111,7 +110,6 @@ while [ $# -gt 0 ]; do
     --cores)          CORES="$2"; shift 2;;
     --memory)         MEMORY="$2"; shift 2;;
     --disk)           DISK="$2"; shift 2;;
-    --data-mount)     DATA_MOUNT="$2"; shift 2;;
     --bridge)         BRIDGE="$2"; shift 2;;
     --ip)             IP="$2"; shift 2;;
     --version)        VERSION="$2"; shift 2;;
@@ -223,7 +221,7 @@ main() {
   header
   local template ip
   template="$(resolve_template)"
-  info "Lemoncello Proxmox channel — CT $VMID ($HOSTNAME), template $(basename "$template"), storage $STORAGE, /data <- $DATA_MOUNT"
+  info "Lemoncello Proxmox channel — CT $VMID ($HOSTNAME), template $(basename "$template"), storage $STORAGE"
 
   if ct_exists; then
     if [ "$FORCE" -eq 1 ]; then
@@ -236,18 +234,19 @@ main() {
       run pct start "$VMID" 2>/dev/null || true   # no-op when already running
     fi
   else
-    step "creating CT $VMID ($CORES vCPU / $MEMORY MB / ${DISK} GB, /data bind-mounted from $DATA_MOUNT)"
-    [ "$DRY_RUN" -eq 0 ] && mkdir -p "$DATA_MOUNT"
+    step "creating CT $VMID ($CORES vCPU / $MEMORY MB / ${DISK} GB)"
     # No nesting=1: the app runs natively in the LXC, Docker nesting stays off by design.
-    # The community-script tags let the catalog's host-side tools (update-apps.sh…)
-    # detect this CT, like every community-script-built container.
+    # No bind mount: /data is a plain directory on the CT rootfs (created by install.sh);
+    # move it elsewhere via DATA_DIR in /etc/lemoncello.env if needed.
+    # Tag: lemoncello in yellow (the lemon). The "community-script" tag is reserved for
+    # the official catalog — it is added when the script is merged into
+    # community-scripts/ProxmoxVE (their host-side tools detect CTs by that tag).
     run pct create "$VMID" "$template" \
       --hostname "$HOSTNAME" \
       --cores "$CORES" --memory "$MEMORY" \
       --rootfs "$STORAGE:$DISK" \
-      --mp0 "$DATA_MOUNT,mp=/data" \
       --net0 "name=eth0,bridge=$BRIDGE,ip=$IP" \
-      --tags "community-script;lemoncello" \
+      --tags "lemoncello:yellow" \
       --onboot 1 --start 1
     ok "CT $VMID created"
   fi
@@ -287,6 +286,7 @@ main() {
   ── Lemoncello installed ──────────────────────────────
   Web UI : http://$ip:$WEB_PORT   (LAN, plain HTTP)
   CT     : $VMID ($HOSTNAME) — first local account becomes admin
+  Data   : /data inside the CT — change DATA_DIR in /etc/lemoncello.env to store elsewhere
   Config : /etc/lemoncello.env inside the CT
   Health : pct exec $VMID -- curl -s http://127.0.0.1:8000/health
   Upgrade: pct exec $VMID -- update [--version vX.Y.Z]
