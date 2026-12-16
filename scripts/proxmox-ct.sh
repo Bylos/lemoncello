@@ -238,15 +238,15 @@ main() {
     # No nesting=1: the app runs natively in the LXC, Docker nesting stays off by design.
     # No bind mount: /data is a plain directory on the CT rootfs (created by install.sh);
     # move it elsewhere via DATA_DIR in /etc/lemoncello.env if needed.
-    # Tag: lemoncello in yellow (the lemon). The "community-script" tag is reserved for
-    # the official catalog — it is added when the script is merged into
-    # community-scripts/ProxmoxVE (their host-side tools detect CTs by that tag).
+    # Tag: plain "lemoncello" (PVE 8 CLI rejects "name:color"; color it yellow in the
+    # web UI if your PVE supports colored tags). The "community-script" tag is reserved
+    # for the official catalog — added when merged into community-scripts/ProxmoxVE.
     run pct create "$VMID" "$template" \
       --hostname "$HOSTNAME" \
       --cores "$CORES" --memory "$MEMORY" \
       --rootfs "$STORAGE:$DISK" \
       --net0 "name=eth0,bridge=$BRIDGE,ip=$IP" \
-      --tags "lemoncello:yellow" \
+      --tags "lemoncello" \
       --onboot 1 --start 1
     ok "CT $VMID created"
   fi

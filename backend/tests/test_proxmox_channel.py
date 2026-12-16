@@ -78,8 +78,9 @@ def test_dry_run_generates_the_expected_commands():
     assert "install.sh --version 'v0.8.0'" in out
     # community-script convention: a stable update helper is installed inside the CT
     assert "pct push 9100" in out and "/usr/bin/update" in out
-    # tagged lemoncello:yellow (lemon); "community-script" is added at catalog submission
-    assert "--tags lemoncello:yellow" in out
+    # tagged plain "lemoncello" (PVE 8 CLI rejects "name:color"); "community-script" is
+    # added at catalog submission
+    assert "--tags lemoncello" in out
     # No system administration in the wrapper — except the minimal curl bootstrap
     # a fresh Debian CT needs before install.sh can fetch the release wheel.
     apt_lines = [ln for ln in out.splitlines() if "apt-get" in ln]

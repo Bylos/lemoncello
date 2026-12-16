@@ -17,8 +17,9 @@ and date, and a fresh empty `[Unreleased]` section is opened.
   directory on the CT rootfs (created by `install.sh`), and the final summary points to
   it with a reminder that `DATA_DIR` in `/etc/lemoncello.env` moves the storage.
   `--data-mount` is removed; docs (install-lxc.md, README) updated. The CT is tagged
-  `lemoncello:yellow` (the lemon) — the `community-script` tag is reserved for the
-  official catalog and will be added at submission; the ASCII header is yellow.
+  plain `lemoncello` (PVE 8's CLI rejects `name:color` in tags — color it yellow in the
+  web UI if supported); the `community-script` tag is reserved for the official
+  catalog and will be added at submission; the ASCII header is yellow.
 
 ### Fixed
 
