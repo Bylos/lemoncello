@@ -44,11 +44,15 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             v="${GITHUB_REF_NAME#v}"
             xy="${v%.*}"
+            sha="${GITHUB_SHA::7}"
+            # NOTE: printf '%s:%s\n' with more than two args recycles the format
+            # per pair and produces a dangling "sha:" tag — prefix each suffix
+            # line instead.
             printf 'tags=%s\n' \
-              "$(printf '%s:%s\n' "$IMAGE" latest "$v" "$xy" "${GITHUB_SHA::7}" | paste -sd, -)" \
+              "$(printf '%s\n' latest "$v" "$xy" "$sha" | sed "s|^|$IMAGE:|" | paste -sd, -)" \
               >> "$GITHUB_OUTPUT"
             printf 'pg_tags=%s\n' \
-              "$(printf '%s:%s\n' "$pg" latest "$v" "$xy" "${GITHUB_SHA::7}" | paste -sd, -)" \
+              "$(printf '%s\n' latest "$v" "$xy" "$sha" | sed "s|^|$pg:|" | paste -sd, -)" \
               >> "$GITHUB_OUTPUT"
           else
             printf 'tags=%s\n' "$IMAGE:${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"

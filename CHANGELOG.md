@@ -11,6 +11,16 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Fixed
+
+- CI: `docker.yml` computed the GHCR tags with `printf '%s:%s\n' IMAGE latest v xy sha`,
+  which recycles the format per argument pair and emitted an invalid dangling tag
+  (`<sha>:`) — the v0.9.0 image build failed with `invalid reference format`. Tags are
+  now built by prefixing each suffix line (`latest`, `X.Y.Z`, `X.Y`, short SHA) with the
+  full image path. `release.yml` is now idempotent: a re-pushed tag updates the existing
+  GitHub Release (`gh release edit` + `gh release upload --clobber`) instead of failing
+  on "already exists".
+
 ## [0.9.0] - 2026-12-16
 
 ### Added
