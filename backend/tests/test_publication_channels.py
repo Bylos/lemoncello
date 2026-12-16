@@ -39,7 +39,7 @@ def test_dockerfile_is_wheel_based_and_pins_musescore():
     # --no-install-recommends it is not pulled in automatically.
     assert "xvfb xauth" in text
     # Debian 13 (trixie) is the reference distribution of the Docker channel.
-    assert "FROM python:3.12-slim-trixie AS runtime" in text
+    assert "FROM python:3.14-slim-trixie AS runtime" in text
     assert "FROM node:22-trixie-slim AS spa" in text
     assert "FROM postgres:16-trixie AS postgres" in text
     assert "postgresql-contrib-16" in text  # PGDG package name (not postgresql-16-contrib)

@@ -19,7 +19,7 @@ def hash_password(password: str) -> str:
 def verify_password(password: str, password_hash: str) -> bool:
     try:
         return _password_hasher.verify(password_hash, password)
-    except (VerifyMismatchError, Argon2Error):
+    except VerifyMismatchError, Argon2Error:
         return False
 
 

@@ -17,7 +17,7 @@ bearer_scheme = HTTPBearer(auto_error=False)
 LEVEL_ORDER = {UserLevel.guest: 1, UserLevel.standard: 2, UserLevel.admin: 3}
 
 
-def get_db() -> Generator[Session, None, None]:
+def get_db() -> Generator[Session]:
     db = SessionLocal()
     try:
         yield db
@@ -33,7 +33,7 @@ def get_current_user(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
     try:
         user_id = decode_access_token(credentials.credentials)
-    except (jwt.PyJWTError, ValueError):
+    except jwt.PyJWTError, ValueError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token"
         ) from None

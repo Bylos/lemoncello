@@ -42,8 +42,8 @@ sudo apt install -y libpipewire-0.3-0t64 || sudo apt install -y libpipewire-0.3-
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
 exec $SHELL                 # or open a new terminal: the installer adds uv to PATH
-uv python install 3.12      # project Python (requires-python >= 3.12); the distro Python
-                            # is only a bootstrap — uv manages 3.12 itself
+uv python install 3.14      # project Python (requires-python >= 3.14); the distro Python
+                            # is only a bootstrap — uv manages 3.14 itself
 cd /path/to/lemoncello      # the repository
 uv sync                     # creates .venv and installs dependencies from the lockfile
 ```

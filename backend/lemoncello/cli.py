@@ -34,7 +34,7 @@ def migrations_dir() -> Path:
     return packaged  # let Alembic report the missing scripts with its own error
 
 
-def _alembic_config() -> "object":
+def _alembic_config() -> object:
     from alembic.config import Config
 
     cfg = Config()

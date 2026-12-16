@@ -13,6 +13,15 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ### Changed
 
+- **Python 3.14** is now the project interpreter (was 3.12): `requires-python = ">=3.14,<3.15"`
+  (3.15 excluded until binary deps like psycopg-binary ship cp315 wheels — bump the cap at a
+  later release), ruff `target-version = "py314"` (11 auto-fixed UP rules: unquoted
+  annotations, `Generator[Session]`), `uv.lock` re-locked, CI/release `UV_PYTHON: "3.14"`,
+  `install.sh` provisions a standalone 3.14 via uv (distro Python irrelevant), Dockerfile
+  bases `python:3.14-slim-trixie`, README badge + setup.md aligned. Full suite green on
+  CPython 3.14.10 (265 passed); wheel builds with `Requires-Python: <3.15,>=3.14`.
+  Removes the Python 3.12 EOL-2028 watchpoint — 3.14 is supported until Oct 2030.
+
 - Reference distribution of the automated channels is now **Debian 13 (trixie)** for longevity (new project): `scripts/proxmox-ct.sh` uses the `debian-13-standard` template and **auto-downloads it via `pveam` when absent** (`--template` is the only way to use another template), and the Dockerfile bases moved to `python:3.12-slim-trixie` / `node:22-trixie-slim` / `postgres:16-trixie` (apt package names use the trixie t64 renames with fallbacks, no FUSE package — containers run the AppImage with `--appimage-extract-and-run`). The **manual install keeps Debian 12+ and Ubuntu 24.04 LTS+** support (`install.sh` unchanged). Docs aligned (README, install-manual/lxc/docker, architecture §3.6, publication_channels).
 - `scripts/proxmox-ct.sh` now follows the community-scripts conventions: self-contained one-liner `bash -c "$(curl -fsSL …/proxmox-ct.sh)"` with the VMID auto-picked when `--vmid` is omitted, ASCII header + colored `[INFO]`/`[ OK ]` progress + final summary box (`--quiet` for errors only), `--dry-run`, and an **8 GB** default rootfs (`--disk 8`; `/data` is a separate bind mount sized for the score library). Like the community scripts, it also installs a stable **update helper inside the CT** (`/usr/bin/update`): upgrades are `pct exec <vmid> -- update [--version vX.Y.Z]`, no leftover `/tmp/install.sh` needed. `docs/install-lxc.md` documents the one-liner as the primary install command and the helper for upgrades.
 - Post-M9 verification notes (docs/dev/m9-verification.md): templates supportés (Debian 13 auto, 12+/Ubuntu 24.04 via `--template`), bases Docker trixie + watchpoints EOL (Python 3.12 2028, PG16 2028), tailles disque cohérentes à 8 GB (rootfs) + `/data` dédié, et changement de montage sous `/data` transparent sans rescan (les chemins absolus en base sont ancrés à `DATA_DIR=/data` constant). `architecture.md` aligné (8 GB + note que les données PostgreSQL du canal LXC vivent sur le rootfs).

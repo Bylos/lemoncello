@@ -170,7 +170,7 @@ class AudioTrackOut(BaseModel):
     error: str | None = None
 
     @classmethod
-    def from_track(cls, t) -> "AudioTrackOut":
+    def from_track(cls, t) -> AudioTrackOut:
         return cls(
             id=t.id,
             label=t.label,

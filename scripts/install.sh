@@ -33,7 +33,7 @@ export LC_ALL=C.UTF-8
 # "Permission denied". Normalize the umask for everything this script creates.
 umask 022
 
-# uv's standalone Python (needed when the distro Python is < 3.12, e.g. 3.11 on
+# uv's standalone Python (needed when the distro Python is < 3.14, e.g. 3.11 on
 # Debian 12) defaults to $HOME/.local/share/uv — i.e. /root, mode 0700. The venv's
 # bin/python then symlinks into /root and the systemd units (User=lemoncello)
 # fail with status=203/EXEC "Permission denied" (root can still run the CLI,
@@ -258,7 +258,7 @@ install_uv() {
   if [ -x "$UV_BIN" ]; then
     step "uv at $UV_BIN"; ok; return
   fi
-  step "uv (provisions the standalone Python 3.12 for the venv)"
+  step "uv (provisions the standalone Python 3.14 for the venv)"
   curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh \
     || die "uv install failed — install uv manually (https://docs.astral.sh/uv/) and re-run"
   ok
@@ -277,25 +277,25 @@ install_venv() {
     esac
   fi
   if [ ! -d "$VENV" ]; then
-    step "Python 3.12 venv at $VENV (uv standalone build; the distro Python may be older, e.g. 3.11 on Debian 12)"
-    "$UV_BIN" venv --python 3.12 "$VENV" \
-      || die "uv venv --python 3.12 failed — the wheel requires Python >= 3.12 (pyproject requires-python)"
+    step "Python 3.14 venv at $VENV (uv standalone build; the distro Python may be older, e.g. 3.11 on Debian 12)"
+    "$UV_BIN" venv --python 3.14 "$VENV" \
+      || die "uv venv --python 3.14 failed — the wheel requires Python >= 3.14 (pyproject requires-python)"
     ok
   else
     step "Python venv at $VENV"; ok
   fi
-  # Guard: the app requires Python >= 3.12 (pyproject requires-python). Refuse the
+  # Guard: the app requires Python >= 3.14 (pyproject requires-python). Refuse the
   # install with an actionable message rather than failing later at wheel install.
   local pyver
   pyver="$("$VENV/bin/python" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')" \
     || die "cannot execute $VENV/bin/python — recreate the venv: rm -rf $VENV and re-run"
-  if [ "$(printf '%s\n' 3.12 "$pyver" | sort -V | head -1)" != "3.12" ]; then
-    die "Python $pyver in $VENV is below the required 3.12 — recreate the venv with a 3.12+ interpreter: rm -rf $VENV && $UV_BIN venv --python 3.12 $VENV"
+  if [ "$(printf '%s\n' 3.14 "$pyver" | sort -V | head -1)" != "3.14" ]; then
+    die "Python $pyver in $VENV is below the required 3.14 — recreate the venv with a 3.14+ interpreter: rm -rf $VENV && $UV_BIN venv --python 3.14 $VENV"
   fi
   step "Python $pyver in $VENV"; ok
   step "install the lemoncello wheel"
   "$UV_BIN" pip install --python "$VENV/bin/python" --upgrade "$wheel" \
-    || die "wheel install failed (requires Python >=3.12): $wheel"
+    || die "wheel install failed (requires Python >=3.14): $wheel"
   ok
   # The systemd units run as $APP_USER and must traverse $APP_HOME and execute
   # the venv. Fix permissions explicitly so a re-run also repairs a venv created
@@ -305,7 +305,7 @@ install_venv() {
   chmod -R a+rX "$VENV"
   # errexit-safe: with `set -e`, a bare `[ -d ... ] && chmod ...` as the last line of
   # the function makes install_venv return 1 when the dir is absent (Ubuntu 24.04 ships
-  # Python 3.12, so uv never downloads a standalone build into UV_PYTHON_INSTALL_DIR)
+  # Python 3.14, so uv never downloads a standalone build into UV_PYTHON_INSTALL_DIR)
   # and the script dies silently right after the wheel install.
   if [ -d "$UV_PYTHON_INSTALL_DIR" ]; then chmod -R a+rX "$UV_PYTHON_INSTALL_DIR"; fi
 }

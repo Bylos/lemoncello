@@ -5,7 +5,7 @@
 [![CI](https://github.com/Bylos/lemoncello/actions/workflows/ci.yml/badge.svg)](https://github.com/Bylos/lemoncello/actions)
 [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/Bylos/lemoncello)](https://github.com/Bylos/lemoncello/releases)
-[![Python](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](pyproject.toml)
+[![Python](https://img.shields.io/badge/Python-3.14%2B-blue.svg)](pyproject.toml)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-blue.svg)](docs/dev/architecture.md)
 [![React](https://img.shields.io/badge/React-18-blue.svg)](frontend/package.json)
 [![Docker](https://img.shields.io/badge/Docker%20image-ghcr.io%2Fbylos%2Flemoncello-blue.svg)](docs/install-docker.md)

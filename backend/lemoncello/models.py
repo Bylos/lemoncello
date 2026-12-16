@@ -89,7 +89,7 @@ class User(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=_now
     )
 
-    grants: Mapped[list["LibraryUserGrant"]] = relationship(
+    grants: Mapped[list[LibraryUserGrant]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
 
@@ -109,10 +109,10 @@ class Library(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=_now
     )
 
-    grants: Mapped[list["LibraryUserGrant"]] = relationship(
+    grants: Mapped[list[LibraryUserGrant]] = relationship(
         back_populates="library", cascade="all, delete-orphan"
     )
-    scores: Mapped[list["Score"]] = relationship(
+    scores: Mapped[list[Score]] = relationship(
         back_populates="library", cascade="all, delete-orphan"
     )
 
@@ -165,16 +165,16 @@ class Score(Base):
     )
 
     library: Mapped[Library] = relationship(back_populates="scores")
-    source_files: Mapped[list["SourceFile"]] = relationship(
+    source_files: Mapped[list[SourceFile]] = relationship(
         back_populates="score", cascade="all, delete-orphan"
     )
-    derived_files: Mapped[list["DerivedFile"]] = relationship(
+    derived_files: Mapped[list[DerivedFile]] = relationship(
         back_populates="score", cascade="all, delete-orphan"
     )
-    audio_tracks: Mapped[list["AudioTrack"]] = relationship(
+    audio_tracks: Mapped[list[AudioTrack]] = relationship(
         back_populates="score", cascade="all, delete-orphan"
     )
-    page_syncs: Mapped[list["PageSync"]] = relationship(
+    page_syncs: Mapped[list[PageSync]] = relationship(
         back_populates="score", cascade="all, delete-orphan"
     )
 
@@ -269,7 +269,7 @@ class AudioTrack(Base):
     midi_channel_map: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
     score: Mapped[Score] = relationship(back_populates="audio_tracks")
-    page_syncs: Mapped[list["PageSync"]] = relationship(
+    page_syncs: Mapped[list[PageSync]] = relationship(
         back_populates="audio_track", cascade="all, delete-orphan"
     )
 

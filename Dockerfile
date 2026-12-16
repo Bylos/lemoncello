@@ -13,7 +13,7 @@
 ARG MSCORE_VERSION=4.7.7
 
 # ------------------------------------------------------------------ stage: wheel
-FROM python:3.12-slim-trixie AS wheel
+FROM python:3.14-slim-trixie AS wheel
 WORKDIR /build
 COPY pyproject.toml README.md LICENSE ./
 COPY backend/lemoncello backend/lemoncello
@@ -48,7 +48,7 @@ RUN apt-get update \
 
 # ------------------------------------------------------------------ stage: runtime
 # LAST stage on purpose: `docker build` without --target must produce the app image.
-FROM python:3.12-slim-trixie AS runtime
+FROM python:3.14-slim-trixie AS runtime
 ARG MSCORE_VERSION=4.7.7
 ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
