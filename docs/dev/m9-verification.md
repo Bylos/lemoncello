@@ -107,6 +107,38 @@ Push a `v*` tag → `docker.yml` builds, runs the e2e, and pushes
 source/wheel/SPA on the same tag. Check:
 `https://github.com/Bylos/lemoncello/actions` and `ghcr.io/bylos/lemoncello`.
 
+## Post-M9 verification notes (channels 2-3)
+
+Static verification done from the code and docs (real installs tested separately by hand):
+
+- **OS templates (channel 2)**: the script auto-uses/downloads **Debian 13** (`debian-13-standard`,
+  via `pveam`) — the reference distribution. Any other template only via an explicit
+  `--template`: Debian 12 and Ubuntu 24.04 CT templates work because the in-CT
+  `install.sh` is the same as the manual install (support matrix Debian 12+ / Ubuntu
+  24.04 LTS+, apt package fallbacks included). Ubuntu templates are therefore
+  *supported but not the default* — deliberate, the reference must be the distro with
+  the longest support window.
+- **Docker image bases (channel 3)**: `python:3.12-slim-trixie` (runtime + wheel),
+  `node:22-trixie-slim` (SPA build only), `postgres:16-trixie` + `postgresql-contrib-16`
+  (citext). All Debian 13 trixie = reference distro, LTS to ~2030. Watchpoints for
+  durability: Python 3.12 EOL Oct 2028 (bump `requires-python` later) and PostgreSQL
+  16 EOL Nov 2028 (move to 17 when convenient).
+- **Disk sizes**: coherent at **8 GB** for the app rootfs everywhere
+  (`proxmox-ct.sh --disk 8` default, `install-manual.md`, `install-lxc.md`,
+  `install-docker.md`); the bulky score files live in the dedicated `/data` mount
+  (LXC bind mount / Docker `./data`), sized separately. On the LXC channel the
+  PostgreSQL cluster data is on the 8 GB rootfs (metadata only — small).
+- **Changing the storage mount after install**: the DB stores absolute paths rooted at
+  `DATA_DIR` (`storage_path=str(dest)` under `{DATA_DIR}/libraries/...`), and
+  `DATA_DIR=/data` is identical on all channels. Swapping the mount *underneath*
+  `/data` (PVE `mp0` source, Docker bind path, new disk + rsync of the content) is
+  therefore transparent — **no rescan needed**, files resolve as before. Changing
+  `DATA_DIR` itself is NOT supported (the stored absolute paths would orphan).
+  `lemoncello rescan` is only for regenerating derived files (converter version change
+  or deleted derived files), never for mount moves. Backups: only a filesystem-level
+  backup of `/data` protects the originals — `pg_dump` alone does not (see the
+  DATA_DIR tree in this session's notes).
+
 ## Validation criteria mapping
 
 - [x] Proxmox: one command creates the CT and installs Lemoncello unattended via

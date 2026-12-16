@@ -298,7 +298,7 @@ Transport bar identical in both modes; the per-track mixer applies to the notati
 
 #### Installation procedure (to be maintained in the project, e.g. `docs/install-lxc.md`)
 
-1. **Create the container**: Debian 12+ LXC, 2 vCPU / 2 GB RAM / 20 GB disk recommended; mount the score storage (`/data`) as a bind mount to detach it from the container.
+1. **Create the container**: Debian 13 LXC (reference; 12+ accepted), 2 vCPU / 2 GB RAM / **8 GB** disk recommended (the app itself; note the PostgreSQL data of the LXC channel lives on this rootfs — metadata only, small), and mount the score storage (`/data`) as a bind mount to detach the bulky files from the container.
 2. **System packages**: `python3.12+ venv build-essential libmagic1 postgresql redis-server xvfb libgl1 fontconfig curl git`.
 3. **MuseScore 4 headless**: install the official MuseScore Studio package (the `mscore4` binary is enough, no graphical session: always call it via `xvfb-run -a`) + copy the engraving fonts (Leland/Bravura) to `/usr/share/fonts`. Check: `xvfb-run -a mscore4 -o /tmp/test.mxl test.mscz`.
 4. **Database**: `CREATE DATABASE lemoncello;` + dedicated user; configure Redis without persistence (throwaway broker) or with AOF.
