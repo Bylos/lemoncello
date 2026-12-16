@@ -11,6 +11,8 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-16
+
 ### Changed
 
 - **Bootstrap-only self-registration**: `POST /auth/register` is now open only while no

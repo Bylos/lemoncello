@@ -1,6 +1,6 @@
 [project]
 name = "lemoncello"
-version = "0.9.0"
+version = "0.9.1"
 description = "Self-hosted score library and playback server"
 readme = "README.md"
 license = "GPL-3.0-or-later"
