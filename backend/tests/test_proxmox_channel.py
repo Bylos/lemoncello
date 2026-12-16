@@ -82,7 +82,14 @@ def test_dry_run_generates_the_expected_commands():
     assert "pct push 9100" in out and "/usr/bin/update" in out
     # tagged like every community-script-built CT (host-side update-apps.sh detects it)
     assert "--tags community-script;lemoncello" in out
-    assert "apt-get" not in out  # no system administration in the wrapper
+    # No system administration in the wrapper — except the minimal curl bootstrap
+    # a fresh Debian CT needs before install.sh can fetch the release wheel.
+    apt_lines = [ln for ln in out.splitlines() if "apt-get" in ln]
+    assert apt_lines, "expected the curl bootstrap line"
+    assert all(
+        "apt-get update" in ln or "apt-get install -y -qq curl ca-certificates" in ln
+        for ln in apt_lines
+    ), apt_lines
     assert "systemctl" not in out
 
 

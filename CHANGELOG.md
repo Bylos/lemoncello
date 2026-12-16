@@ -13,6 +13,9 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ### Fixed
 
+- `test_proxmox_channel.py`: the dry-run test now allows only the minimal curl
+  bootstrap (`apt-get update` / `apt-get install curl ca-certificates`) as the single
+  exception to the "no system administration in the wrapper" rule.
 - `proxmox-ct.sh` (found on a real Proxmox run): ANSI colors were printed literally
   (`'\033[…'` in single quotes is text, not an ESC byte — now `$'\033[…]'`, still
   disabled when stderr is not a TTY or `NO_COLOR` is set); the ASCII header had
