@@ -26,7 +26,7 @@ browse it from any browser, and play it back with synchronized audio.
   - **Guitar Pro (GP3-GP8)**: read **directly** by alphaTab — never converted, so the tablature is preserved; playable immediately after upload, no conversion step
   - **PDF**: displayed with PDF.js, manual page turning (keyboard, click, tap), with optional associated audio tracks (MP3/OGG, or MIDI rendered to MP3) and track switching during playback; **automatic page turning** synchronized on the audio track via per-track page markers ("this page starts here" button during playback; a marker can anchor 0:00 to any page, e.g. one track per movement)
 - Notation player: alphaTab rendering with alphaSynth audio synthesized in the browser from a soundfont served by the API (per-track mute/solo/volume, playback cursor, per-user playback settings); notation display modes (tablature / standard / both) and a layout selector (parchment with variable bar widths by default)
-- Download from the score's context menu: file submenu (original MuseScore / Guitar Pro / MIDI / audio, MusicXML `.mxl`; a PDF source's item is **Download PDF** and downloads the file directly)
+- Download: Original PDF / MuseScore / Guitar Pro / MIDI / audio, converted MusicXML `.mxl`
 - Print to PDF from the notation player toolbar: For MuseScore and GuitarPro files, browser print dialog on the current rendering (layout / notation / instruments honored), paginated into A4 pages cut between staves
 - Authentication: local accounts (argon2id) plus optional SSO through any external OIDC provider
 - Deployment: manual install (`install.sh` + systemd + bundled nginx serving the web UI on the LAN, API on loopback), one-command Proxmox LXC install (`proxmox-ct.sh`), Docker Compose (`ghcr.io/bylos/lemoncello`)
@@ -55,7 +55,7 @@ account as bootstrap admin)
 - [X] M7 (admin page, global permission levels guest/standard/admin, library visibility matrix, user profile)
 - [X] M8 (download with format choice & automatic PDF page turning during audio playback)
 - [X] M9 (Proxmox LXC script and Docker Compose publication channels)
-- [ ] M10 (metadata scrapping)
+- [ ] M10 (metadata scrapping, planned after v1.0 release)
 
 ## Installation
 
