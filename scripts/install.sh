@@ -429,6 +429,7 @@ install_frontend() {
     return 0
   fi
   step "nginx + SPA on :$WEB_PORT (API stays on 127.0.0.1:$API_PORT)"
+  printf '\n' >&2  # nginx logs append right after the step line — force a newline
   aptw install -y -qq nginx >/dev/null 2>&1 || die "apt install nginx failed"
   mkdir -p "$FRONTEND_DIR"
   tar -xzf "$dist" -C "$FRONTEND_DIR"

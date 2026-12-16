@@ -23,6 +23,8 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ### Fixed
 
+- `install.sh`: force a newline after the "nginx + SPA" step line (nginx logs were
+  appended on the same line).
 - `proxmox-ct.sh`: the CT is created with `--features nesting=1,keyctl=1` (usual
   community-script practice) — required on Debian 13: systemd 257 sets up a user
   namespace for `User=` services (redis-server) and fails with 217/USER in an
