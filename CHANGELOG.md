@@ -11,6 +11,15 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Changed
+
+- **No automatic thumbnail for MuseScore files**: conversion now produces `.mxl`
+  only (no temp PDF render, no `thumb.png`, `thumbnail_file_id` stays null) — same as
+  Guitar Pro / PDF, which never had one. Custom user-uploaded thumbnails are unchanged
+  and still survive rescans.
+- **Bootstrap create-account page**: added a "Confirm password" field (client-side match
+  check) on the first-admin registration form.
+
 ## [0.9.2] - 2026-12-16
 
 ### Changed

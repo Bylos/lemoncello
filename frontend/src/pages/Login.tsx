@@ -22,6 +22,7 @@ export default function Login() {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState<string | null>(
     searchParams.get("oidc_error") ?? null,
@@ -45,6 +46,10 @@ export default function Login() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    if (mode === "register" && password !== confirmPassword) {
+      setError("The passwords do not match");
+      return;
+    }
     setBusy(true);
     try {
       if (mode === "login") await login(email, password);
@@ -90,6 +95,16 @@ export default function Login() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
+            {mode === "register" && registrationOpen && (
+              <input
+                type="password"
+                placeholder="Confirm password"
+                required
+                minLength={8}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+              />
+            )}
             {error && <p className="error">{error}</p>}
             <button type="submit" disabled={busy}>
               {busy ? "…" : mode === "login" ? "Sign in" : "Create account"}

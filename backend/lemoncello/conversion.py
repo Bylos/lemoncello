@@ -14,9 +14,7 @@ import contextlib
 import logging
 import os
 import re
-import shutil
 import subprocess
-import tempfile
 import uuid
 import xml.etree.ElementTree as ET
 import zipfile
@@ -27,7 +25,6 @@ from sqlalchemy import select
 from lemoncello import storage
 from lemoncello.config import settings
 from lemoncello.db import SessionLocal
-from lemoncello.images import THUMBNAIL_HEIGHT, resize_to_height
 from lemoncello.models import (
     DerivedFile,
     DerivedKind,
@@ -186,40 +183,6 @@ def _run_mscore(src: Path, out: Path) -> None:
         raise ConversionError(f"MuseScore produced no output (corrupt or unreadable file){detail}")
 
 
-def _render_thumbnail(pdf: Path, out: Path) -> None:
-    pdftoppm = shutil.which(settings.pdftoppm_path) or settings.pdftoppm_path
-    out.unlink(missing_ok=True)
-    try:
-        proc = subprocess.run(
-            [
-                pdftoppm,
-                "-png",
-                "-singlefile",
-                "-f",
-                "1",
-                "-l",
-                "1",
-                "-r",
-                "96",
-                str(pdf),
-                str(out.with_suffix("")),
-            ],
-            capture_output=True,
-            text=True,
-            timeout=120,
-            env=_tool_env(),
-        )
-    except (subprocess.TimeoutExpired, OSError) as e:
-        raise ConversionError(f"thumbnail rendering failed: {e}") from None
-    if proc.returncode != 0 or not out.is_file():
-        tail = (proc.stderr or "").strip().splitlines()
-        detail = f": {tail[-1]}" if tail else ""
-        raise ConversionError(f"thumbnail rendering failed{detail}")
-    # The thumbnail is displayed at a fixed height in the UI: downscale the rendered
-    # first page to that height (derived file — regenerable, safe to normalize).
-    out.write_bytes(resize_to_height(out.read_bytes(), "image/png", THUMBNAIL_HEIGHT))
-
-
 def replace_derived(
     db, score: Score, kind: DerivedKind, path: Path, version: str, protect_custom: bool = False
 ) -> DerivedFile:
@@ -307,20 +270,13 @@ def _run_conversion(db, score: Score, source: SourceFile) -> None:
     version = generator_version() or "unknown"
 
     mxl = out_dir / "score.mxl"
-    thumb = out_dir / "thumb.png"
     _run_mscore(src, mxl)
-    # No stored PDF export (M8): render one to a temp file only to build the
-    # first-page thumbnail, then let the temp dir remove it.
-    with tempfile.TemporaryDirectory(prefix="lemoncello-thumb-") as tmp:
-        tmp_pdf = Path(tmp) / "score.pdf"
-        _run_mscore(src, tmp_pdf)
-        _render_thumbnail(tmp_pdf, thumb)
+    # No automatic thumbnail for MuseScore files (like Guitar Pro / PDF): only a
+    # user-uploaded custom thumbnail sets scores.thumbnail_file_id.
 
     meta = _extract_metadata(mxl)
     replace_derived(db, score, DerivedKind.musicxml, mxl, version)
-    thumb_row = replace_derived(
-        db, score, DerivedKind.thumbnail, thumb, version, protect_custom=True
-    )
+    # (no DerivedKind.thumbnail row is created — see note above)
 
     # Never overwrite fields the user explicitly provided (at upload or via PATCH).
     user_fields = set(score.metadata_json.get("user_fields") or [])
@@ -334,7 +290,6 @@ def _run_conversion(db, score: Score, source: SourceFile) -> None:
     metadata["extracted"] = extracted
     metadata.pop("error", None)
     score.metadata_json = metadata
-    score.thumbnail_file_id = thumb_row.id
     score.status = ScoreStatus.ready
     db.commit()
 

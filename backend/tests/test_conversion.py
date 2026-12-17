@@ -115,15 +115,16 @@ def test_convert_mscz_success(client, admin, library, uploaded_mscz, fake_toolch
     assert score["metadata"]["extracted"]["title"] == "Test Sonata"
 
     kinds = {d["kind"]: d for d in score["derived_files"]}
-    # No stored PDF export (M8): the conversion produces .mxl + thumbnail only.
-    assert set(kinds) == {"musicxml", "thumbnail"}
+    # No stored PDF export (M8) and no automatic thumbnail (like GP/PDF): the
+    # conversion produces .mxl only — thumbnails are user-uploaded (custom) only.
+    assert set(kinds) == {"musicxml"}
     for d in kinds.values():
         assert d["generator_version"] == "MuseScore4 4.7.7-fake"
-    assert score["thumbnail_file_id"] == kinds["thumbnail"]["id"]
+    assert score["thumbnail_file_id"] is None
     score_dir = data_dir / "libraries" / library["id"] / "scores" / uploaded_mscz["id"]
     assert (score_dir / "score.mxl").is_file()
     assert not (score_dir / "score.pdf").exists()
-    assert (score_dir / "thumb.png").is_file()
+    assert not (score_dir / "thumb.png").exists()
 
 
 def test_convert_corrupt_file_fails_with_readable_error(client, admin, library, fake_toolchain):
@@ -227,7 +228,7 @@ def test_rescan_regenerates_derived_files_and_keeps_tags(
     _convert(uploaded_mscz["id"])
     score = _get_score(client, admin["headers"], uploaded_mscz["id"])
     assert score["status"] == "ready"
-    assert {d["kind"] for d in score["derived_files"]} == {"musicxml", "thumbnail"}
+    assert {d["kind"] for d in score["derived_files"]} == {"musicxml"}
     assert score["tags"] == ["sonata", "classical"]
 
 
