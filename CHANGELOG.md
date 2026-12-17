@@ -11,6 +11,8 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-17
+
 ### Changed
 
 - **No automatic thumbnail for MuseScore files**: conversion now produces `.mxl`
