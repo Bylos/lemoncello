@@ -146,9 +146,23 @@ def _extract_metadata(mxl: Path) -> dict:
         if _local(el.tag) == "creator" and el.get("type") == "composer":
             composer = (el.text or "").strip() or None
             break
+    # Instruments from the part-list: <score-part><part-name> (fallback to
+    # <score-instrument><instrument-name>), deduplicated, order preserved.
+    instruments: list[str] = []
+    part_list = next((c for c in root if _local(c.tag) == "part-list"), None)
+    if part_list is not None:
+        for sp in part_list:
+            if _local(sp.tag) != "score-part":
+                continue
+            name = _find_text(sp, "part-name") or _find_text(
+                sp, "score-instrument", "instrument-name"
+            )
+            if name and name not in instruments:
+                instruments.append(name)
     return {
         "title": title,
         "composer": composer,
+        "instruments": instruments,
     }
 
 
@@ -284,6 +298,8 @@ def _run_conversion(db, score: Score, source: SourceFile) -> None:
         score.title = meta["title"]
     if meta["composer"] and "composer" not in user_fields:
         score.composer = meta["composer"]
+    if "instruments" not in user_fields:
+        score.instruments = meta.get("instruments") or []
     extracted = dict(score.metadata_json.get("extracted") or {})
     extracted.update({k: v for k, v in meta.items() if v is not None})
     metadata = dict(score.metadata_json)

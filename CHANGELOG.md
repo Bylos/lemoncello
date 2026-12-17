@@ -11,6 +11,15 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Added
+
+- **Instrument filter** in library score lists, same as the tag filter: the conversion
+  now extracts the instruments from the MusicXML `part-list` (`<part-name>`, fallback
+  `<instrument-name>`) into `score.instruments`, the `instrument` query param filters
+  `/scores` and `/libraries/{id}/scores`, and the library page has an "Instrument
+  filter" input. User-edited instruments (PATCH) are never overwritten, like
+  title/composer. Existing scores get their instruments on their next conversion.
+
 ## [0.9.4] - 2026-12-17
 
 ### Changed

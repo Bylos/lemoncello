@@ -502,6 +502,7 @@ export default function LibraryDetail() {
   const [sort, setSort] = useState<Sort>("title");
   const [order, setOrder] = useState<"asc" | "desc">("asc");
   const [tag, setTag] = useState("");
+  const [instrument, setInstrument] = useState("");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [error, setError] = useState<string | null>(null);
@@ -513,12 +514,13 @@ export default function LibraryDetail() {
   });
 
   const { data: scores } = useQuery({
-    queryKey: ["scores", id, view, sort, order, tag, q, page],
+    queryKey: ["scores", id, view, sort, order, tag, instrument, q, page],
     queryFn: () =>
       api<PaginatedScores>(
         `/libraries/${id}/scores?view=${view}&sort=${sort}&order=${order}` +
           `&page=${page}&page_size=${pageSize}` +
           (tag ? `&tag=${encodeURIComponent(tag)}` : "") +
+          (instrument ? `&instrument=${encodeURIComponent(instrument)}` : "") +
           (q ? `&q=${encodeURIComponent(q)}` : ""),
       ),
     // Poll while conversions are running so statuses move to ready/failed on their own.
@@ -606,6 +608,14 @@ export default function LibraryDetail() {
           value={tag}
           onChange={(e) => {
             setTag(e.target.value);
+            setPage(1);
+          }}
+        />
+        <input
+          placeholder="Instrument filter"
+          value={instrument}
+          onChange={(e) => {
+            setInstrument(e.target.value);
             setPage(1);
           }}
         />

@@ -156,7 +156,7 @@ def test_listing_pagination_sorting_filters(client, admin, library):
     ).json()["items"][0]["id"]
     client.patch(
         f"/scores/{first_score_id}",
-        json={"tags": ["etude"]},
+        json={"tags": ["etude"], "instruments": ["piano"]},
         headers=admin["headers"],
     )
 
@@ -195,6 +195,19 @@ def test_listing_pagination_sorting_filters(client, admin, library):
     assert r.json()["total"] == 1
     r = client.get(
         f"/libraries/{library['id']}/scores", headers=admin["headers"], params={"tag": "nope"}
+    )
+    assert r.json()["total"] == 0
+
+    r = client.get(
+        f"/libraries/{library['id']}/scores",
+        headers=admin["headers"],
+        params={"instrument": "piano"},
+    )
+    assert r.json()["total"] == 1 and r.json()["items"][0]["id"] == first_score_id
+    r = client.get(
+        f"/libraries/{library['id']}/scores",
+        headers=admin["headers"],
+        params={"instrument": "violin"},
     )
     assert r.json()["total"] == 0
 

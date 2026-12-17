@@ -109,6 +109,8 @@ def test_convert_mscz_success(client, admin, library, uploaded_mscz, fake_toolch
     assert score["status"] == "ready"
     assert score["title"] == "Test Sonata"
     assert score["composer"] == "Jane Doe"
+    # Instruments come from the MusicXML part-list (<part-name>Part 1</part-name>)
+    assert score["instruments"] == ["Part 1"]
     # duration is not extracted anymore (unreliable estimate, not displayed)
     assert score["duration_seconds"] is None
     assert "error" not in score["metadata"]
