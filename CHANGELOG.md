@@ -11,6 +11,14 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Added
+
+- README: new "OIDC single sign-on (SSO)" section at the end of Installation — env vars
+  (`BASE_URL`/`FRONTEND_URL` in HTTPS, `OIDC_ISSUER`, `OIDC_CLIENT_ID/SECRET`,
+  `OIDC_REDIRECT_URI` default, `HIDE_LOCAL_LOGIN`), redirect URI to register at the
+  IdP, required scopes/claims (`openid email profile`, `sub` + `email`), minimal Caddy
+  example and an Authentik walkthrough.
+
 ## [0.9.3] - 2026-12-17
 
 ### Changed

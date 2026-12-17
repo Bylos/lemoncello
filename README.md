@@ -99,6 +99,47 @@ Edge requirements: proxy to the LAN port, upload limit ≥ 100 MB, HTTPS recomme
 (effectively required for OIDC), and `BASE_URL` set to the public URL.
 Full procedure: [docs/install-manual.md](docs/install-manual.md).
 
+### OIDC single sign-on (SSO)
+
+Optional. Lemoncello is an OIDC *client* (relying party) — any external identity
+provider works (Authentik, Keycloak, ...). Enable SSO by setting these variables in the
+env file (`/etc/lemoncello.env` for the LXC/manual installs, `lemoncello.env` next to
+`compose.yaml` for Docker), then restart the services
+(`systemctl restart lemoncello-api lemoncello-worker`, or `docker compose up -d` again):
+
+```bash
+BASE_URL=https://scores.example.com       # public HTTPS URL — required for OIDC redirects
+FRONTEND_URL=https://scores.example.com   # same origin, served through your reverse proxy
+OIDC_ISSUER=https://auth.example.com/application/o/lemoncello/   # exact issuer advertised by the IdP (trailing slash optional)
+OIDC_CLIENT_ID=...
+OIDC_CLIENT_SECRET=...
+# OIDC_REDIRECT_URI=                     # defaults to {BASE_URL}/auth/oidc/callback
+# HIDE_LOCAL_LOGIN=false                  # true = the login page shows only the SSO button
+```
+
+Register this redirect URI at the IdP:
+`https://scores.example.com/auth/oidc/callback`
+
+The app requests the scopes `openid email profile` and requires the `sub` and `email`
+claims — make sure your IdP users have an email attribute.
+
+Minimal reverse-proxy example (Caddy, automatic HTTPS via Let's Encrypt):
+
+```caddy
+scores.example.com {
+    reverse_proxy http://<lxc-ip>:8080
+}
+```
+
+Example with Authentik: create an OAuth2/OpenID provider (confidential client, the
+redirect URI above, scopes `openid`/`email`/`profile`), then an application bound to that
+provider, and use the provider's issuer URL
+(`https://<authentik-host>/application/o/<app-slug>/`) as `OIDC_ISSUER`.
+
+Accounts are matched by email: the first OIDC login with a given email creates the
+account (or links it to the existing local account). The bootstrap admin is still the
+first *local* account created on an empty server.
+
 ## Development
 
 The development environment setup (system packages, Python/uv toolchain, Node.js/pnpm,
