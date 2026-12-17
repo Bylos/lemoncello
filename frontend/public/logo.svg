@@ -1,131 +1,187 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1184" height="896" viewBox="0 0 1184 896">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="100%" height="100%">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1b292e"/>
-      <stop offset=".48" stop-color="#202d33"/>
-      <stop offset="1" stop-color="#18252b"/>
-    </linearGradient>
-    <radialGradient id="lemon" cx="43%" cy="35%" r="72%">
-      <stop offset="0" stop-color="#ffe72a"/>
-      <stop offset=".58" stop-color="#ffdc08"/>
-      <stop offset="1" stop-color="#e7b900"/>
+    
+    <radialGradient id="lemonBodyGrad" cx="38%" cy="38%" r="65%" fx="32%" fy="32%">
+      <stop offset="0%" stop-color="#FFF56B" />
+      <stop offset="30%" stop-color="#FFD919" />
+      <stop offset="65%" stop-color="#F7A600" />
+      <stop offset="90%" stop-color="#D97200" />
+      <stop offset="100%" stop-color="#A84A00" />
     </radialGradient>
-    <linearGradient id="lemonSide" x1="0" y1="0" x2=".95" y2="1">
-      <stop offset="0" stop-color="#e6b900"/>
-      <stop offset=".35" stop-color="#f2c900"/>
-      <stop offset="1" stop-color="#c99d00"/>
+
+    
+    <radialGradient id="highlightGrad" cx="30%" cy="32%" r="35%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.55" />
+      <stop offset="50%" stop-color="#FFF59D" stop-opacity="0.2" />
+      <stop offset="100%" stop-color="#FFD500" stop-opacity="0" />
+    </radialGradient>
+
+    
+    <linearGradient id="leafGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6DBE2B" />
+      <stop offset="50%" stop-color="#48921B" />
+      <stop offset="100%" stop-color="#275B0C" />
     </linearGradient>
-    <linearGradient id="highlight" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#fffbd0"/>
-      <stop offset="1" stop-color="#fff4a0"/>
+
+    
+    <linearGradient id="stemGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4F8A18" />
+      <stop offset="45%" stop-color="#7CB82F" />
+      <stop offset="100%" stop-color="#31590C" />
     </linearGradient>
-    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
-      <feGaussianBlur in="SourceAlpha" stdDeviation="13" result="blur"/>
-      <feOffset dy="15" dx="2" result="offset"/>
-      <feComponentTransfer><feFuncA type="linear" slope=".42"/></feComponentTransfer>
-      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+
+    
+    <linearGradient id="ebonyGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#050403" />
+      <stop offset="25%" stop-color="#2B1C10" />
+      <stop offset="45%" stop-color="#120C08" />
+      <stop offset="85%" stop-color="#080604" />
+      <stop offset="100%" stop-color="#24180E" />
+    </linearGradient>
+
+    
+    <linearGradient id="stringGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#9A7B3E" />
+      <stop offset="50%" stop-color="#F8DC88" />
+      <stop offset="100%" stop-color="#7D622D" />
+    </linearGradient>
+
+    
+    <filter id="dropShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="4" dy="8" stdDeviation="6" flood-color="#4A2100" flood-opacity="0.55" />
     </filter>
-    <filter id="softShadow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="3.2"/>
+
+    
+    <filter id="lemonTexture" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="3" result="noise" />
+      <feDiffuseLighting in="noise" lighting-color="#FFF2AA" surfaceScale="1.6" result="light">
+        <feDistantLight azimuth="135" elevation="55" />
+      </feDiffuseLighting>
+      <feComposite in="light" in2="SourceGraphic" operator="in" result="textured" />
+      <feBlend in="SourceGraphic" in2="textured" mode="multiply" />
     </filter>
-    <filter id="ornamentShadow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="2.8"/>
-    </filter>
+
+    
+    <clipPath id="lemonClip">
+      <path d="M 500 155
+               C 535 155, 558 175, 585 205
+               C 650 245, 712 315, 712 415
+               C 712 445, 706 468, 696 485
+               C 682 510, 682 565, 705 592
+               C 728 618, 745 655, 740 705
+               C 732 785, 650 845, 560 875
+               C 535 885, 522 912, 500 912
+               C 478 912, 465 885, 440 875
+               C 350 845, 268 785, 260 705
+               C 255 655, 272 618, 295 592
+               C 318 565, 318 510, 304 485
+               C 294 468, 288 445, 288 415
+               C 288 315, 350 245, 415 205
+               C 442 175, 465 155, 500 155 Z" />
+    </clipPath>
+
+    
+    <path id="fHoleLeftHalf" d="M 390 532
+                                C 390 574, 383 608, 367 623
+                                C 352 637, 330 635, 324 619
+                                C 320 609, 328 599, 338 601
+                                C 344 602, 346 608, 341 612
+                                C 338 614, 339 620, 345 622
+                                C 354 624, 362 612, 368 578
+                                C 371 558, 374 544, 374 532
+                                L 390 532 Z" />
+
+    
+    <path id="fHoleRightHalf" d="M 610 532
+                                 C 610 574, 617 608, 633 623
+                                 C 648 637, 670 635, 676 619
+                                 C 680 609, 672 599, 662 601
+                                 C 656 602, 654 608, 659 612
+                                 C 662 614, 661 620, 655 622
+                                 C 646 624, 638 612, 632 578
+                                 C 629 558, 626 544, 626 532
+                                 L 610 532 Z" />
   </defs>
 
-  <!-- Rounded charcoal tile -->
-  <rect x="0" y="-8" width="1184" height="912" rx="150" fill="url(#bg)"/>
-  <path d="M75 5 Q150 -4 230 -3 H954 Q1080 -4 1148 76" fill="none" stroke="#334047" stroke-width="2" opacity=".22"/>
+  
+  <rect width="1000" height="1000" fill="#000000" />
 
-  <!-- soft cast shadow -->
-  <path d="M270 448 C274 260 384 125 518 100 C540 87 536 31 590 30 C647 29 646 88 669 105 C820 143 918 280 925 442 C932 606 839 738 679 799 C650 811 651 866 591 870 C531 870 521 816 493 802 C354 748 261 611 270 448Z"
-        fill="#050d10" opacity=".42" filter="url(#shadow)"/>
-
-  <!-- Lemon lower rind / shaded lower edge -->
-  <path d="M257 441
-    C257 291 349 161 492 112
-    C525 101 531 80 541 56
-    C552 30 570 30 591 30
-    C614 30 633 43 642 70
-    C650 94 658 104 687 115
-    C831 169 925 294 926 445
-    C928 610 839 739 683 795
-    C655 805 650 829 640 848
-    C629 868 610 870 590 870
-    C568 870 550 862 540 840
-    C530 817 522 803 493 792
-    C347 735 256 606 257 441Z"
-    fill="url(#lemonSide)"/>
-
-  <!-- Main bright lemon face -->
-  <path d="M254 428
-    C254 278 349 156 492 112
-    C520 103 531 81 540 56
-    C550 29 570 30 591 30
-    C615 30 634 44 642 72
-    C649 96 660 105 688 116
-    C830 170 925 294 926 444
-    C927 594 839 710 704 752
-    C665 764 626 749 590 748
-    C550 748 516 766 476 750
-    C343 699 254 577 254 428Z"
-    fill="url(#lemon)"/>
-
-  <!-- Subtle lower crescent shading -->
-  <path d="M260 508 C286 650 392 730 510 748
-    C564 758 625 755 684 748
-    C814 730 897 630 920 512
-    C899 650 817 739 683 795
-    C655 805 650 829 640 848
-    C629 868 610 870 590 870
-    C568 870 550 862 540 840
-    C530 817 522 803 493 792
-    C370 744 281 641 260 508Z"
-    fill="#d9ad00" opacity=".30"/>
-
-  <!-- Glossy highlights -->
-  <path d="M321 367 C330 300 368 227 424 184
-    C451 164 483 147 498 156
-    C514 166 497 188 479 203
-    C421 248 375 305 337 365
-    C328 379 318 381 321 367Z"
-    fill="url(#highlight)" opacity=".96"/>
-  <path d="M566 53 C580 43 603 44 617 54
-    C627 61 625 71 615 67
-    C600 59 582 59 568 67
-    C559 72 557 61 566 53Z"
-    fill="#fff8b6" opacity=".95"/>
-
-  <!-- Left and right ornamental scrolls: soft shadow -->
-  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <g stroke="#7b7a69" stroke-width="20" opacity=".42" filter="url(#ornamentShadow)" transform="translate(2 5)">
-      <path d="M508 326 C503 301 476 297 456 310 C435 324 435 356 440 395
-        C447 452 462 516 434 554 C415 580 382 579 371 555
-        C361 533 374 519 388 526 C399 532 395 546 386 545"/>
-      <path d="M676 326 C681 301 708 297 728 310 C749 324 749 356 744 395
-        C737 452 722 516 750 554 C769 580 802 579 813 555
-        C823 533 810 519 796 526 C785 532 789 546 798 545"/>
+  
+  <g id="stem-and-leaf">
+    
+    <path d="M 480 112 
+             C 430 68, 340 52, 282 108 
+             C 242 146, 232 215, 224 274 
+             C 278 228, 345 210, 402 170 
+             C 434 148, 456 122, 480 112 Z" fill="url(#leafGrad)" />
+    
+    <path d="M 224 274 C 280 218, 355 150, 476 112 C 428 118, 348 160, 224 274 Z" fill="#1F4A08" opacity="0.55" />
+    
+    <path d="M 232 265 C 310 185, 390 135, 482 110" fill="none" stroke="#9EE046" stroke-width="4" stroke-linecap="round" opacity="0.85" />
+    
+    <g fill="none" stroke="#85CE32" stroke-width="2" stroke-linecap="round" opacity="0.65">
+      <path d="M 285 215 C 278 182, 288 148, 305 128" />
+      <path d="M 328 182 C 324 148, 336 118, 360 98" />
+      <path d="M 374 152 C 374 126, 386 105, 412 92" />
+      <path d="M 285 215 C 318 202, 348 188, 376 168" />
+      <path d="M 328 182 C 362 172, 396 156, 422 138" />
     </g>
-    <g stroke="#d7d6ce" stroke-width="17">
-      <path d="M508 326 C503 301 476 297 456 310 C435 324 435 356 440 395
-        C447 452 462 516 434 554 C415 580 382 579 371 555
-        C361 533 374 519 388 526 C399 532 395 546 386 545"/>
-      <path d="M676 326 C681 301 708 297 728 310 C749 324 749 356 744 395
-        C737 452 722 516 750 554 C769 580 802 579 813 555
-        C823 533 810 519 796 526 C785 532 789 546 798 545"/>
-    </g>
-    <g stroke="#ffffff" stroke-width="13">
-      <path d="M508 326 C503 301 476 297 456 310 C435 324 435 356 440 395
-        C447 452 462 516 434 554 C415 580 382 579 371 555
-        C361 533 374 519 388 526 C399 532 395 546 386 545"/>
-      <path d="M676 326 C681 301 708 297 728 310 C749 324 749 356 744 395
-        C737 452 722 516 750 554 C769 580 802 579 813 555
-        C823 533 810 519 796 526 C785 532 789 546 798 545"/>
-    </g>
-    <g stroke="#fffef5" stroke-width="3.2" opacity=".95">
-      <path d="M507 319 C499 303 480 304 465 313"/>
-      <path d="M677 319 C685 303 704 304 719 313"/>
-    </g>
+
+    
+    <path d="M 480 165 
+             C 482 140, 484 115, 482 95 
+             C 480 82, 492 70, 504 72 
+             C 518 74, 535 84, 532 95 
+             C 528 106, 518 110, 515 128 
+             C 513 142, 514 154, 515 165 Z" fill="url(#stemGrad)" />
+    
+    <ellipse cx="518" cy="84" rx="14" ry="8" transform="rotate(28 518 84)" fill="#A89A4B" stroke="#536E18" stroke-width="2" />
+  </g>
+
+  
+  <g id="lemon-body" clip-path="url(#lemonClip)">
+    
+    <rect x="200" y="120" width="600" height="820" fill="url(#lemonBodyGrad)" />
+    
+    <rect x="200" y="120" width="600" height="820" fill="url(#lemonBodyGrad)" opacity="0.38" filter="url(#lemonTexture)" />
+    
+    <ellipse cx="385" cy="340" rx="135" ry="185" fill="url(#highlightGrad)" />
+  </g>
+
+  
+  <g id="f-holes" fill="#050505">
+    
+    <use href="#fHoleLeftHalf" />
+    <use href="#fHoleLeftHalf" transform="rotate(180 382 532)" />
+
+    
+    <use href="#fHoleRightHalf" />
+    <use href="#fHoleRightHalf" transform="rotate(180 618 532)" />
+  </g>
+
+  
+  <g id="cello-hardware" filter="url(#dropShadow)">
+    
+    <path d="M 484 162 L 516 162 L 538 430 L 462 430 Z" fill="url(#ebonyGrad)" stroke="#000" stroke-width="2" />
+    <line x1="490" y1="162" x2="474" y2="428" stroke="#3F2D1D" stroke-width="1.5" opacity="0.6" />
+
+    
+    <path d="M 465 692 L 535 692 L 515 848 C 512 858, 488 858, 485 848 Z" fill="url(#ebonyGrad)" stroke="#000" stroke-width="2" />
+
+    
+    <rect x="444" y="600" width="112" height="20" rx="4" fill="#120D09" stroke="#2D2016" stroke-width="1.5" />
+    <rect x="446" y="602" width="108" height="4" rx="2" fill="#463526" opacity="0.7" />
+  </g>
+
+  
+  <g id="strings" fill="none" stroke="url(#stringGrad)">
+    
+    <path d="M 488 162 L 478 430 L 474 600 L 484 692" stroke-width="2.6" />
+    
+    <path d="M 496 162 L 492 430 L 491 600 L 494 692" stroke-width="2.2" />
+    
+    <path d="M 504 162 L 508 430 L 509 600 L 506 692" stroke-width="1.8" />
+    
+    <path d="M 512 162 L 522 430 L 526 600 L 516 692" stroke-width="1.5" />
   </g>
 </svg>
