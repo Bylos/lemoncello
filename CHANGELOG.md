@@ -19,6 +19,8 @@ and date, and a fresh empty `[Unreleased]` section is opened.
   and still survive rescans.
 - **Bootstrap create-account page**: added a "Confirm password" field (client-side match
   check) on the first-admin registration form.
+- `proxmox-ct.sh`: the created CT is now tagged `github-script` (was `lemoncello`) — the
+  `community-script` tag stays reserved for the official catalog.
 
 ## [0.9.2] - 2026-12-16
 
