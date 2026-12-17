@@ -11,6 +11,8 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-17
+
 ### Added
 
 - **Instrument filter** in library score lists, same as the tag filter: the conversion
