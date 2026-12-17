@@ -11,6 +11,13 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Fixed
+
+- `install.sh` (nginx site): `/auth/oidc/login` and `/auth/oidc/callback` are browser
+  navigations to the API (the SSO link), but the `is_navigation` rule rewrote them to
+  the SPA shell — the SSO button bounced back to the login page. A dedicated
+  `location ~ ^/auth/oidc/` now proxies them to the API before the general rule.
+
 ### Added
 
 - README: new "OIDC single sign-on (SSO)" section at the end of Installation — env vars

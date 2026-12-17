@@ -473,6 +473,15 @@ server {
     # SPA: non-file paths fall back to index.html
     location / { try_files \$uri /index.html; }
     # REST API on the same origin (the SPA uses relative fetch paths).
+    # Regex locations are matched in order, first match wins: /auth/oidc/* comes
+    # first because the SSO login/callback are full-page browser NAVIGATIONS to
+    # the API (the <a href="/auth/oidc/login"> link) — they must never get the
+    # SPA shell, even with Accept: text/html.
+    location ~ ^/auth/oidc/ {
+        proxy_pass http://127.0.0.1:$API_PORT;
+        proxy_set_header Host \$host;
+        client_max_body_size 100m;
+    }
     # Regex locations win over the prefix location above, so a refresh on
     # /libraries/:id or /scores/:id/play would hit the API and return a blank
     # 401/404 page — send navigations to the SPA shell instead (same rule as the
