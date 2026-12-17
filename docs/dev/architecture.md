@@ -17,7 +17,7 @@ flowchart LR
     API["FastAPI (REST)"]
     Auth["OIDC client + local accounts"]
     Jobs["Celery / workers"]
-    Convert["MuseScore headless conversion + thumbnails"]
+    Convert["MuseScore headless conversion (.mxl)"]
   end
   DB[("PostgreSQL")]
   FS[("File storage: originals + derived")]
@@ -109,11 +109,11 @@ Central entity: a logical score, independent of its files.
 | genre / instruments / tags | TEXT[] or via a `tags` table | grid filters |
 | duration_seconds | INT NULL | computed at conversion |
 | difficulty | SMALLINT NULL | optional metadata |
-| thumbnail_file_id | FK files | first-page PNG thumbnail |
+| thumbnail_file_id | FK files | optional custom user-uploaded thumbnail |
 | status | ENUM | `pending`, `processing`, `ready`, `failed` |
 | metadata | JSONB | anything from the file without a dedicated column |
 
-**Why separate `scores` from files**: a logical score has an original, a MusicXML file, an exported PDF, a thumbnail. Library regeneration replaces derived files without touching the entity or the playlists, tags and playback settings.
+**Why separate `scores` from files**: a logical score has an original and a derived MusicXML file (PDF export on demand). Library regeneration replaces derived files without touching the entity or the playlists, tags and playback settings.
 
 #### `source_files` (originals)
 
@@ -134,7 +134,7 @@ Central entity: a logical score, independent of its files.
 |---|---|---|
 | id | UUID PK | |
 | score_id | FK scores | |
-| kind | ENUM | `musicxml`, `pdf_export`, `thumbnail`, `waveform` |
+| kind | ENUM | `musicxml` (conversion), `pdf_export` (on-demand export) |
 | storage_path | TEXT | same folder as the original |
 | generated_at | TIMESTAMPTZ | |
 | generator_version | TEXT | converter version, to invalidate the cache on upgrades |
@@ -179,8 +179,7 @@ Manual order (`position INT`), for recitals, lessons, rehearsals.
 /data/libraries/{library_id}/scores/{score_id}/
   original.mscz          # source file, never modified
   score.mxl              # derived compressed MusicXML
-  score.pdf              # derived PDF export (universal fallback)
-  thumb.webp             # thumbnail
+  score.pdf              # PDF export, generated on demand
   audio/main-track.mp3
   audio/accompaniment.mid
 ```
@@ -208,7 +207,7 @@ stateDiagram-v2
 | API framework | **FastAPI** | async, automatic OpenAPI/Swagger, Pydantic typing |
 | Database | **PostgreSQL 16** | JSONB, `pg_trgm` for fuzzy search, native full-text |
 | ORM | **SQLAlchemy 2** + Alembic | versioned migrations |
-| Background jobs | **Celery** + **Redis** | conversion, thumbnails, waveform, status tracking |
+| Background jobs | **Celery** + **Redis** | conversion, status tracking |
 | File validation | python-magic | real MIME type at upload |
 | Search | PostgreSQL FTS + pg_trgm | optional Meilisearch for very large collections |
 | Server | Uvicorn, plain HTTP on a local port | TLS and reverse proxy are the user's responsibility (see 3.6) |
@@ -285,7 +284,7 @@ Transport bar identical in both modes; the per-track mixer applies to the notati
 | Service | systemd unit | Notes |
 |---|---|---|
 | FastAPI API | `lemoncello-api.service` | uvicorn on a local port, `Restart=always` |
-| Celery worker | `lemoncello-worker.service` | conversion, thumbnails |
+| Celery worker | `lemoncello-worker.service` | conversion |
 | PostgreSQL 16 | native package | or dedicated instance in another LXC |
 | Redis | native package | Celery broker |
 | MuseScore 4 headless | binary, no daemon | called as a subprocess by the worker via `xvfb-run -a` |
@@ -331,7 +330,7 @@ The only GPL component (MuseScore) is isolated as a containerized subprocess.
 ## 5. Development phases
 
 1. **Foundation**: FastAPI + PostgreSQL + local auth, libraries, score CRUD, file upload, list/grid views.
-2. **Conversion pipeline**: Celery worker, MuseScore headless environment, MusicXML + thumbnails + extracted metadata, on-demand regeneration.
+2. **Conversion pipeline**: Celery worker, MuseScore headless environment, MusicXML + extracted metadata, on-demand regeneration.
 3. **Notation player**: alphaTab + alphaSynth + mute/solo mixer.
 4. **PDF player**: PDF.js + `<audio>`, manual page turning; MIDI via alphaTab.
 5. **OIDC compatibility**: generic OIDC client (authlib), compatible with any external IdP; no embedded IdP.

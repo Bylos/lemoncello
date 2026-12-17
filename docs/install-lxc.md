@@ -4,8 +4,10 @@ Lemoncello runs **natively in an LXC container** on your Proxmox VE host: the co
 script creates the CT (Debian 13 template by default, 12+ accepted, 2 vCPU / 2 GB RAM / 8 GB disk)
 and then runs the standard unattended [`install.sh`](install-manual.md) inside it. The script is
 a thin wrapper — all installation logic stays in `install.sh` and the `lemoncello` CLI.
-The score library lives in `/data` **inside the CT** (no host bind mount) — point `DATA_DIR`
-in `/etc/lemoncello.env` elsewhere (e.g. a mounted volume) if you want it on separate storage.
+The score library lives in `/data` **inside the CT** — point `DATA_DIR`
+in `/etc/lemoncello.env` elsewhere if you want it on separate storage, or add a
+bind mount to the CT yourself (`pct set <vmid> --mp0 /host/path,mp=/data`, then
+restart the CT).
 
 - **Support matrix**: Proxmox VE 8+; the CT uses a clean **Debian 13** template, downloaded
   automatically via `pveam` when absent from the host (use `--template` to force another
@@ -36,8 +38,8 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/Bylos/lemoncello/master/
 sudo bash /tmp/proxmox-ct.sh --vmid 9100`.)
 
 The script downloads the **Debian 13** template itself via `pveam` when the host has
-none, creates the CT (2 vCPU / 2 GB RAM / **8 GB** rootfs — `/data` is a separate bind
-mount, so size it for your score library, not the rootfs), then runs `install.sh`
+none, creates the CT (2 vCPU / 2 GB RAM / **8 GB** rootfs — `/data` lives on the CT rootfs,
+so size the disk for your score library), then runs `install.sh`
 unattended inside. It prints a progress log (`[INFO]`/`[ OK ]`) and a final summary box;
 `--quiet` reduces the output to errors only.
 

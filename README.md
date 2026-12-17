@@ -10,9 +10,6 @@
 [![React](https://img.shields.io/badge/React-18-blue.svg)](frontend/package.json)
 [![Docker](https://img.shields.io/badge/Docker%20image-ghcr.io%2Fbylos%2Flemoncello-blue.svg)](docs/install-docker.md)
 
-> [!NOTE]
-> Issues and pull requests are not enabled at that time. Forks are welcome, though: anyone is encouraged to fork the project, take ownership of it, and contribute improvements to it, in compliance with the terms of the license.
-
 ## Description
 
 Lemoncello is a self-hosted score library, reader and playback server: upload your sheet music once,
@@ -22,7 +19,7 @@ browse it from any browser, and play it back with synchronized audio.
 
 - Global permission levels (guest / standard / admin) with an admin page and per-library visibility grants (restricted libraries visible only to granted users)
 - Score formats: MuseScore (`.mscz`), Guitar Pro (`.gp` / `.gp3` / `.gp4` / `.gp5` / `.gpx`), PDF
-  - **MuseScore (`.mscz`)**: converted to an internal compressed MusicXML (`.mxl`) by MuseScore 4 headless, run as an isolated subprocess (GPL containment); the derived files (MusicXML, thumbnail) are a regenerable cache of the original, with retry/rescan and custom thumbnails
+  - **MuseScore (`.mscz`)**: converted to an internal compressed MusicXML (`.mxl`) by MuseScore 4 headless, run as an isolated subprocess (GPL containment); the derived MusicXML file is a regenerable cache of the original, with retry/rescan and custom thumbnails
   - **Guitar Pro (GP3-GP8)**: read **directly** by alphaTab — never converted, so the tablature is preserved; playable immediately after upload, no conversion step
   - **PDF**: displayed with PDF.js, manual page turning (keyboard, click, tap), with optional associated audio tracks (MP3/OGG, or MIDI rendered to MP3) and track switching during playback; **automatic page turning** synchronized on the audio track via per-track page markers ("this page starts here" button during playback; a marker can anchor 0:00 to any page, e.g. one track per movement)
 - Notation player: alphaTab rendering with alphaSynth audio synthesized in the browser from a soundfont served by the API (per-track mute/solo/volume, playback cursor, per-user playback settings); notation display modes (tablature / standard / both) and a layout selector (parchment with variable bar widths by default)
@@ -33,7 +30,7 @@ browse it from any browser, and play it back with synchronized audio.
 
 **Stack**: FastAPI + PostgreSQL 16 + Celery/Redis backend, React 18 + TypeScript + Vite frontend.
 
-**Status**: early development.
+**Status**: v1.0 (stable).
 See [docs/dev/roadmap.md](docs/dev/roadmap.md) for the milestone plan.
 
 ---
@@ -41,7 +38,7 @@ See [docs/dev/roadmap.md](docs/dev/roadmap.md) for the milestone plan.
 - [X] M0 (project foundation)
 - [X] M1 (application core: local auth libraries with roles, score upload and listing)
 - [X] M2 (conversion pipeline: Celery worker,
-MuseScore 4 headless conversion to `.mxl` + PDF export + thumbnail, metadata extraction,
+MuseScore 4 headless conversion to `.mxl` (PDF export on demand), metadata extraction,
 retry/rescan, custom thumbnails)
 - [X] M3 (notation player: alphaTab + alphaSynth with a
 soundfont served by the API, transport bar, per-track mixer, per-user playback settings)
@@ -161,9 +158,36 @@ cd frontend && pnpm install && pnpm dev                                # fronten
 
 ## Contributing
 
-This project is primarily vibe-coded with Mistral Large 4.
+Issues and pull requests are welcome: bug reports, feature requests, documentation
+fixes, new importers/formats, UI improvements — see the
+[issue tracker](https://github.com/Bylos/lemoncello/issues) and open a
+[pull request](https://github.com/Bylos/lemoncello/pulls). The
+[roadmap](docs/dev/roadmap.md) lists the planned milestones (M10 and beyond) if you
+want a bigger task to take on.
 
-Issues and pull requests are not enabled at that time. Forks are welcome, though: anyone is encouraged to fork the project, take ownership of it, and contribute improvements to it, in compliance with the terms of the license.
+To work on the code:
+
+1. Set up the development environment — **[docs/dev/setup.md](docs/dev/setup.md)**
+   (system packages, uv, pnpm, local PostgreSQL/Redis, test database). The quick start
+   above runs the API (`:8000`, Swagger at `/docs`), the worker and the UI (`:5173`).
+2. Create a branch, make your change, and add a `CHANGELOG.md` entry under
+   `[Unreleased]` describing it (user-facing changes; follow the existing style).
+3. Run the quality gate — all must pass:
+
+   ```bash
+   uv run ruff check && uv run ruff format --check && uv run pytest
+   cd frontend && pnpm build
+   ```
+
+4. Commit with a short conventional-style message (`feat:`, `fix:`, `docs:`, ... —
+   see `git log`) and open the PR. CI runs on every push and must be green; keep PRs
+   focused and describe the change and how you tested it.
+
+Releases are cut by the maintainer from `master` (tag `vX.Y.Z` → CI → wheel + sdist +
+Docker image + GitHub Release, see [docs/dev/release.md](docs/dev/release.md)).
+
+By contributing, you agree that your contributions are licensed under
+[GPL-3.0-or-later](LICENSE), like the rest of the project.
 
 ## License
 
