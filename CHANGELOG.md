@@ -11,6 +11,13 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-17
+
+### Changed
+
+- New high-resolution SVG logo (`frontend/public/logo.svg`) — vector, automatically
+  scaled to every usage (favicon, header, login page).
+
 ### Fixed
 
 - `install.sh` (nginx site): `/auth/oidc/login` and `/auth/oidc/callback` are browser
