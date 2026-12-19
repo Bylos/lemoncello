@@ -867,6 +867,14 @@ button.tab.active {
   color: #fff;
 }
 
+/* Eye toggle (focus one instrument in the mixer): active = the focused instrument,
+   highlighted yellow like the mute button; the other rows show an eye-slash. */
+.toggle-hide.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #000;
+}
+
 /* --- PDF player (M4) --- */
 
 .pdf-page {

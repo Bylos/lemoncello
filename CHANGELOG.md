@@ -11,6 +11,17 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Changed
+
+- **Instrument selection toggles in the notation player mixer**: the "Instrument" dropdown
+  in the transport bar is replaced by an eye button on each mixer row (next to Mute/Solo).
+  All instruments are visible by default (plain eye buttons, no highlight). Clicking an
+  eye selects that instrument (yellow-highlighted plain eye) and hides the others
+  (eye-slash); clicking another eye-slash adds it to the selection so both are shown;
+  clicking a selected eye deselects it. An empty selection returns to the normal
+  all-instruments display. The selection is re-applied when the player is recreated
+  (zoom change).
+
 ## [1.1.1] - 2026-12-19
 
 ### Fixed

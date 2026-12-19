@@ -98,8 +98,11 @@ export default function Player() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [soundfontMissing, setSoundfontMissing] = useState(false);
   const [soundfontError, setSoundfontError] = useState<string | null>(null);
-  const [trackFilter, setTrackFilter] = useState<number | "all">("all");
-  const trackFilterRef = useRef<number | "all">("all");
+  // Selected instruments (eye toggles in the mixer): when the selection is non-empty,
+  // only the selected tracks are rendered (their eye buttons highlighted yellow, plain
+  // eye); the others show an eye-slash. Empty selection = normal display, all visible.
+  const [selectedTracks, setSelectedTracks] = useState<ReadonlySet<number>>(new Set());
+  const selectedTracksRef = useRef<ReadonlySet<number>>(new Set());
   // Default: both staves as authored by the file. "tab"/"standard" apply only to the
   // staves that support them (see StaveCaps) and never raise an error.
   const [displayMode, setDisplayMode] = useState<DisplayMode>("both");
@@ -262,16 +265,12 @@ export default function Player() {
       staveCapsRef.current = caps;
       setStaveAvail(avail);
       applyDisplayMode(score, pickMode(displayModeRef.current, avail), caps);
-      // api.load() without track indexes renders only the FIRST track: always apply
-      // the current instrument filter explicitly (also re-applied after a zoom-triggered
-      // api recreation, since scoreLoaded fires again on the new instance).
+      // api.load() without track indexes renders only the FIRST track: always render
+      // the visible tracks explicitly (also re-applied after a zoom-triggered api
+      // recreation, since scoreLoaded fires again on the new instance).
       const allTracks = score.tracks;
-      const want = trackFilterRef.current;
-      if (want === "all") at.renderTracks(allTracks);
-      else {
-        const t = allTracks.find((x) => x.index === want);
-        if (t) at.renderTracks([t]);
-      }
+      const sel = selectedTracksRef.current;
+      at.renderTracks(sel.size === 0 ? allTracks : allTracks.filter((t) => sel.has(t.index)));
       const rows: MixerRow[] = score.tracks.map((t: Track) => {
         const s = saved.tracks[String(t.index)];
         return {
@@ -387,14 +386,20 @@ export default function Player() {
     at.render();
   };
 
-  const onTrackFilter = (value: string) => {
-    const v: number | "all" = value === "all" ? "all" : Number(value);
-    setTrackFilter(v);
-    trackFilterRef.current = v;
+  // Eye toggle in the mixer: adds/removes an instrument from the selection. With a
+  // non-empty selection only the selected tracks are rendered (their eye buttons
+  // highlighted yellow, plain eye; the others eye-slashed). Empty selection = normal
+  // display with all instruments visible.
+  const toggleTrackVisible = (index: number) => {
+    const next = new Set(selectedTracksRef.current);
+    if (next.has(index)) next.delete(index);
+    else next.add(index);
+    selectedTracksRef.current = next;
+    setSelectedTracks(next);
     const at = apiRef.current;
     const all = at?.score?.tracks ?? [];
     if (!at || all.length === 0) return;
-    at.renderTracks(v === "all" ? all : [all[Number(v)]]);
+    at.renderTracks(next.size === 0 ? all : all.filter((t) => next.has(t.index)));
   };
 
   const updateTrack = (index: number, patch: Partial<Omit<MixerRow, "index" | "name">>) => {
@@ -603,22 +608,6 @@ export default function Player() {
             </option>
           </select>
         </label>
-        {tracks.length > 1 && (
-          <label className="small">
-            Instrument
-            <select
-              value={trackFilter}
-              onChange={(e) => onTrackFilter(e.target.value)}
-            >
-              <option value="all">All instruments</option>
-              {tracks.map((t) => (
-                <option key={t.index} value={t.index}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
         {(soundfonts?.length ?? 0) > 0 && (
           <label className="small">
             Soundfont
@@ -645,6 +634,27 @@ export default function Player() {
             <div key={t.index} className="mixer-row">
               <span className="mixer-name" title={t.name}>{t.name}</span>
               <span className="mixer-controls">
+                <button
+                  className={selectedTracks.has(t.index) ? "toggle toggle-hide active" : "toggle toggle-hide"}
+                  title={
+                    selectedTracks.has(t.index)
+                      ? "Remove this instrument from the selection"
+                      : "Add this instrument to the selection"
+                  }
+                  onClick={() => toggleTrackVisible(t.index)}
+                >
+                  {selectedTracks.size > 0 && !selectedTracks.has(t.index) ? (
+                    <svg viewBox="0 0 16 16" width="14" height="14" aria-label="Show">
+                      <path d="M2 3l12 10M14 8s-2.5-4.5-6-4.5c-1.4 0-2.7.5-3.7 1.3M2 8s2.5 4.5 6 4.5c1.4 0 2.7-.5 3.7-1.3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
+                      <circle cx="8" cy="8" r="1.8" fill="none" stroke="currentColor" strokeWidth="1.4"/>
+                    </svg>
+                  ) : (
+                    <svg viewBox="0 0 16 16" width="14" height="14" aria-label="Hide">
+                      <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/>
+                      <circle cx="8" cy="8" r="1.8" fill="none" stroke="currentColor" strokeWidth="1.4"/>
+                    </svg>
+                  )}
+                </button>
                 <button
                   className={t.mute ? "toggle toggle-mute active" : "toggle toggle-mute"}
                   title="Mute"
