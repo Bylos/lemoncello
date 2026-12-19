@@ -27,16 +27,16 @@ and date, and a fresh empty `[Unreleased]` section is opened.
   `text/javascript` with long-cache.
 
 - **Score unreadable when the browser force-darkens websites (Firefox Android "apply dark
-  theme to sites")**: that setting overrides even an explicit white author background, so a
-  forced-light score renders black-on-black. The notation player now adapts to the system
-  scheme: under `prefers-color-scheme: dark` the score container gets
-  `filter: invert(1) hue-rotate(180deg)` (light notation on a dark background), which
-  stays readable whether or not the browser applies its own dark override. Additionally, an
-  opaque `background: #fff` + `color: #000` + `color-scheme: light` is forced on the whole
-  alphaTab subtree (`.alphaTab`, `.at-surface`, partial divs, surface `svg`/`canvas`),
-  `color-scheme: light` on the player pages, and a white background on the react-pdf page
-  wrapper/canvas in the PDF player (Firefox in plain dark OS paints UA-default dark
-  backgrounds on wrappers that have no explicit background).
+  theme to sites")**: that setting remaps CSS background colors (even an explicit white
+  one) but not SVG presentation attributes, so a forced-light score rendered black-on-black,
+  and inverting the whole container double-applied (light-on-light). Under
+  `prefers-color-scheme: dark` the notation player now uses an explicit dark background
+  on the container subtree (`.player-scroll`, `.at-container`, `.at-surface`, partial
+  divs, `canvas`) and inverts only the `svg` itself (`filter: invert(1)
+  hue-rotate(180deg)`, with the svg kept transparent so the filter does not invert the
+  background), giving light notation on a dark background in every case. For the light scheme, an opaque `background: #fff` +
+  `color-scheme: light` remains forced on the alphaTab subtree, the player pages, and the
+  react-pdf page wrapper/canvas in the PDF player.
 
 ## [1.0.0] - 2026-12-17
 
