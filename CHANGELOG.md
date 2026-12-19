@@ -26,13 +26,17 @@ and date, and a fresh empty `[Unreleased]` section is opened.
   so the worklet's relative import resolves next to it. nginx already serves `.mjs` as
   `text/javascript` with long-cache.
 
-- **Scores unreadable on Firefox in dark theme (mobile)**: the notation player only set
-  a white background on the outer `.player-scroll` / `.at-container`, but alphaTab's
-  intermediate wrappers (`.alphaTab`, `.at-surface`, the surface `svg`/`canvas`) have no
-  explicit background — with the app's dark `color-scheme`, Firefox (notably Android in
-  dark theme) paints those with the UA dark default, so the black notation disappeared on a
-  black background. An opaque `background: #fff` + `color-scheme: light` is now forced on
-  the whole alphaTab subtree, and on the react-pdf page wrapper/canvas in the PDF player.
+- **Score unreadable when the browser force-darkens websites (Firefox Android "apply dark
+  theme to sites")**: that setting overrides even an explicit white author background, so a
+  forced-light score renders black-on-black. The notation player now adapts to the system
+  scheme: under `prefers-color-scheme: dark` the score container gets
+  `filter: invert(1) hue-rotate(180deg)` (light notation on a dark background), which
+  stays readable whether or not the browser applies its own dark override. Additionally, an
+  opaque `background: #fff` + `color: #000` + `color-scheme: light` is forced on the whole
+  alphaTab subtree (`.alphaTab`, `.at-surface`, partial divs, surface `svg`/`canvas`),
+  `color-scheme: light` on the player pages, and a white background on the react-pdf page
+  wrapper/canvas in the PDF player (Firefox in plain dark OS paints UA-default dark
+  backgrounds on wrappers that have no explicit background).
 
 ## [1.0.0] - 2026-12-17
 

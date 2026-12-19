@@ -589,6 +589,10 @@ button.tab.active {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  /* The score area is always light (black notation on white), even though the app
+     theme is dark: opt the whole player page out of the dark color-scheme so the UA
+     (Firefox Android dark theme) never paints default dark backgrounds inside it. */
+  color-scheme: light;
 }
 
 /* Full screen on the PDF page (Fullscreen API on .pdf-page): only the transport bar
@@ -697,10 +701,26 @@ button.tab.active {
    background on the whole subtree so the score always renders black-on-white. */
 .at-container .alphaTab,
 .at-container .at-surface,
+.at-container .at-surface > div,
 .at-container .at-surface svg,
 .at-container canvas {
   background: #fff;
+  color: #000;
   color-scheme: light;
+}
+
+/* Dark system/browser scheme: render the score dark instead of light. Firefox
+   Android's "apply dark theme to websites" overrides author backgrounds (even an
+   explicit white one), so a forced-light score is invisible for users with that
+   setting. Rendering the score dark keeps it readable in every case: with plain
+   dark OS (no website override) the filter below produces light notation on a
+   dark background, and with forced dark the browser only remaps an already-dark
+   score. invert(1)+hue-rotate(180deg) turns the black-on-white SVG into
+   white-on-black while preserving hues. */
+@media (prefers-color-scheme: dark) {
+  .at-container {
+    filter: invert(1) hue-rotate(180deg);
+  }
 }
 
 /* A4 page boundary separators in the notation preview (drawPageSeparators in
