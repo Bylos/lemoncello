@@ -690,6 +690,19 @@ button.tab.active {
   color-scheme: light;
 }
 
+/* alphaTab builds .alphaTab > .at-surface > svg inside .at-container, and none of
+   those wrappers has an explicit background. With the app's dark color-scheme,
+   Firefox (notably Android in dark theme) paints UA-default dark backgrounds on such
+   elements, which makes the black notation invisible. Force an opaque light
+   background on the whole subtree so the score always renders black-on-white. */
+.at-container .alphaTab,
+.at-container .at-surface,
+.at-container .at-surface svg,
+.at-container canvas {
+  background: #fff;
+  color-scheme: light;
+}
+
 /* A4 page boundary separators in the notation preview (drawPageSeparators in
    printScore.ts). The preview itself stays continuous; only the print clone is
    paginated. */
@@ -841,6 +854,15 @@ button.tab.active {
   background: #fff;
   color-scheme: light;
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+}
+
+/* Same dark-theme guard as the notation player: react-pdf renders the page into
+   .react-pdf__Page > canvas, which has no explicit background — Firefox in dark
+   theme would paint it with the UA dark default. Keep the PDF page white. */
+.pdf-page-wrap .react-pdf__Page,
+.pdf-page-wrap canvas {
+  background: #fff;
+  color-scheme: light;
 }
 
 /* Click / tap zones on the page edges for manual page turning. */

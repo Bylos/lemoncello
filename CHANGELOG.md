@@ -26,6 +26,14 @@ and date, and a fresh empty `[Unreleased]` section is opened.
   so the worklet's relative import resolves next to it. nginx already serves `.mjs` as
   `text/javascript` with long-cache.
 
+- **Scores unreadable on Firefox in dark theme (mobile)**: the notation player only set
+  a white background on the outer `.player-scroll` / `.at-container`, but alphaTab's
+  intermediate wrappers (`.alphaTab`, `.at-surface`, the surface `svg`/`canvas`) have no
+  explicit background — with the app's dark `color-scheme`, Firefox (notably Android in
+  dark theme) paints those with the UA dark default, so the black notation disappeared on a
+  black background. An opaque `background: #fff` + `color-scheme: light` is now forced on
+  the whole alphaTab subtree, and on the react-pdf page wrapper/canvas in the PDF player.
+
 ## [1.0.0] - 2026-12-17
 
 ### Added
