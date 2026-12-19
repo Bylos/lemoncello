@@ -1,12 +1,33 @@
 const TOKEN_KEY = "lemoncello_token";
 
+// iOS Safari with "Block All Cookies" enabled makes ANY localStorage access throw a
+// SecurityError — an uncaught throw in the auth init effect would unmount the whole
+// app (blank page). Treat storage as unavailable instead of crashing.
+function safeStorage(): Storage | null {
+  try {
+    return localStorage;
+  } catch {
+    return null;
+  }
+}
+
 export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  try {
+    return safeStorage()?.getItem(TOKEN_KEY) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export function setToken(token: string | null): void {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  else localStorage.removeItem(TOKEN_KEY);
+  try {
+    const s = safeStorage();
+    if (!s) return;
+    if (token) s.setItem(TOKEN_KEY, token);
+    else s.removeItem(TOKEN_KEY);
+  } catch {
+    // storage unavailable (private mode / blocked cookies): stay in memory-less mode
+  }
 }
 
 export class ApiError extends Error {

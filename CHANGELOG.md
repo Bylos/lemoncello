@@ -11,6 +11,19 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-19
+
+### Fixed
+
+- **Black login page on Safari/iOS**: hardening after a user report of a blank page on
+  iOS Safari. (1) `localStorage` access in `api.ts` is now wrapped in try/catch — on iOS
+  with "Block All Cookies" enabled, any storage access throws a SecurityError and the
+  uncaught error in the auth init effect unmounted the whole app. (2) The notation/PDF
+  player pages are now lazy-loaded (`React.lazy` + `Suspense`), so alphaTab/pdfjs
+  (~2 MB) no longer execute their module init on every page, login included — the
+  initial bundle is split (Player/PdfPlayer chunks load on demand). (3) `.app` uses
+  `100dvh` (with `100vh` fallback) for correct viewport height on iOS Safari.
+
 ## [1.1.0] - 2026-12-19
 
 ### Changed

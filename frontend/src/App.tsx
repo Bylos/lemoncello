@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactElement } from "react";
 import { Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { api } from "./api";
 
@@ -7,8 +7,11 @@ import Login from "./pages/Login";
 import OidcCallback from "./pages/OidcCallback";
 import Libraries from "./pages/Libraries";
 import LibraryDetail from "./pages/LibraryDetail";
-import Player from "./pages/Player";
-import PdfPlayer from "./pages/PdfPlayer";
+// The notation/PDF players pull in alphaTab + pdfjs (~2 MB): load them lazily so the
+// login page and the rest of the app never execute their module init (a WebKit/iOS
+// quirk there would otherwise blank every page, login included).
+const Player = lazy(() => import("./pages/Player"));
+const PdfPlayer = lazy(() => import("./pages/PdfPlayer"));
 
 import Admin from "./pages/Admin";
 import Profile from "./pages/Profile";
@@ -111,6 +114,7 @@ export default function App() {
           <UserMenu />
         </header>
       )}
+      <Suspense fallback={<p className="center">Loading…</p>}>
       <Routes>
         <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
         <Route path="/auth/callback" element={<OidcCallback />} />
@@ -164,6 +168,7 @@ export default function App() {
         />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </div>
   );
 }
