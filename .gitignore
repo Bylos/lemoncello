@@ -15,5 +15,6 @@ dist/
 # Data
 /data/
 
-# Frontend generated assets (alphaTab engraving fonts, copied from node_modules by predev/prebuild)
+# Frontend generated assets (alphaTab engraving fonts + alphaTab.core.mjs for the
+# audio worklet, copied from node_modules by predev/prebuild)
 frontend/public/assets/

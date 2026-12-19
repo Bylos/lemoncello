@@ -11,6 +11,21 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Audio playback broken in production builds** (notation player, incl. Guitar Pro):
+  alphaTab's audio worklet is referenced via `new URL("./alphaTab.worklet.mjs", import.meta.url)`
+  passed to `audioWorklet.addModule()` — a pattern Vite does not recognize as a worker, so it
+  treated the ~1.5 KB file as a plain asset and inlined it as a `data:` URL (under the default 4 KB
+  `assetsInlineLimit`). The worklet starts with `import "./alphaTab.core.mjs"`, which can never
+  resolve from a `data:` URL, so the Audio Worklet failed with `TypeError: Erreur lors de la
+  résolution du spécificateur de module « ./alphaTab.core.mjs »` and alphaSynth never started (score
+  rendered, but silent). `build.assetsInlineLimit` now excludes alphaTab files so the worklet is
+  emitted as a real file (`/assets/alphaTab.worklet-*.mjs`), and `alphaTab.core.mjs` is copied to
+  `public/assets/` by `scripts/copy-alphatab-assets.mjs` (renamed from `copy-alphatab-fonts.mjs`)
+  so the worklet's relative import resolves next to it. nginx already serves `.mjs` as
+  `text/javascript` with long-cache.
+
 ## [1.0.0] - 2026-12-17
 
 ### Added

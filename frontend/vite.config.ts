@@ -28,6 +28,22 @@ export default defineConfig({
   optimizeDeps: {
     exclude: ["@coderline/alphatab"],
   },
+  build: {
+    assetsInlineLimit: (filePath) => {
+      // alphaTab's audio worklet is referenced via
+      // `new URL("./alphaTab.worklet.mjs", import.meta.url)` and passed to
+      // `audioWorklet.addModule()`. Vite does not recognize that pattern as a
+      // worker, so it treats the file as a plain asset — and inlines it as a
+      // data: URL (it is ~1.5 KB, under the default 4 KB limit). The worklet
+      // starts with `import "./alphaTab.core.mjs"`, which can never resolve
+      // from a data: URL: "Audio Worklet operation failed: TypeError: ... module
+      // './alphaTab.core.mjs'". Emit it as a real file instead; alphaTab.core.mjs
+      // is copied to public/assets/ by scripts/copy-alphatab-assets.mjs so the
+      // relative import resolves next to the emitted worklet.
+      if (filePath.includes("alphatab")) return false;
+      return undefined;
+    },
+  },
   server: {
     port: 5173,
     proxy: {

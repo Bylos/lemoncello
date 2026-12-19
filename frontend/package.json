@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "predev": "node scripts/copy-alphatab-fonts.mjs",
+    "predev": "node scripts/copy-alphatab-assets.mjs",
     "dev": "vite",
-    "prebuild": "node scripts/copy-alphatab-fonts.mjs",
+    "prebuild": "node scripts/copy-alphatab-assets.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },
