@@ -11,6 +11,8 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-19
+
 ### Changed
 
 - **Unified genre/tag/instrument filter** in library score lists: the separate
