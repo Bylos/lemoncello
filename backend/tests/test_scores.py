@@ -156,7 +156,7 @@ def test_listing_pagination_sorting_filters(client, admin, library):
     ).json()["items"][0]["id"]
     client.patch(
         f"/scores/{first_score_id}",
-        json={"tags": ["etude"], "instruments": ["piano"]},
+        json={"genre": "Classical", "tags": ["etude"], "instruments": ["piano"]},
         headers=admin["headers"],
     )
 
@@ -189,27 +189,47 @@ def test_listing_pagination_sorting_filters(client, admin, library):
     )
     assert len(r.json()["items"]) == 1
 
+    # Single genre/tag/instrument filter, substring (ilike) like the title/composer
+    # search — not an exact array match.
     r = client.get(
-        f"/libraries/{library['id']}/scores", headers=admin["headers"], params={"tag": "etude"}
+        f"/libraries/{library['id']}/scores", headers=admin["headers"], params={"meta": "etude"}
     )
     assert r.json()["total"] == 1
     r = client.get(
-        f"/libraries/{library['id']}/scores", headers=admin["headers"], params={"tag": "nope"}
+        f"/libraries/{library['id']}/scores", headers=admin["headers"], params={"meta": "nope"}
     )
     assert r.json()["total"] == 0
+    # substring, case-insensitive: "ETU" matches tag "etude"
+    r = client.get(
+        f"/libraries/{library['id']}/scores", headers=admin["headers"], params={"meta": "ETU"}
+    )
+    assert r.json()["total"] == 1
 
     r = client.get(
         f"/libraries/{library['id']}/scores",
         headers=admin["headers"],
-        params={"instrument": "piano"},
+        params={"meta": "piano"},
     )
     assert r.json()["total"] == 1 and r.json()["items"][0]["id"] == first_score_id
+    # substring on instruments: "pia" matches "piano"
+    r = client.get(
+        f"/libraries/{library['id']}/scores", headers=admin["headers"], params={"meta": "pia"}
+    )
+    assert r.json()["total"] == 1
     r = client.get(
         f"/libraries/{library['id']}/scores",
         headers=admin["headers"],
-        params={"instrument": "violin"},
+        params={"meta": "violin"},
     )
     assert r.json()["total"] == 0
+
+    # genre is covered by the same filter
+    r = client.get(
+        f"/libraries/{library['id']}/scores",
+        headers=admin["headers"],
+        params={"meta": "class"},
+    )
+    assert r.json()["total"] == 1 and r.json()["items"][0]["id"] == first_score_id
 
     r = client.get(
         f"/libraries/{library['id']}/scores", headers=admin["headers"], params={"q": "alpha"}

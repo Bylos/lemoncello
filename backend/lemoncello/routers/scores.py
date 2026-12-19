@@ -400,8 +400,7 @@ def _list_scores(
     db: Session,
     user: User,
     library_id: uuid.UUID | None,
-    tag: str | None,
-    instrument: str | None,
+    meta: str | None,
     q: str | None,
     score_status: ScoreStatus | None,
     sort: str,
@@ -421,10 +420,18 @@ def _list_scores(
                 status_code=status.HTTP_403_FORBIDDEN, detail="No access to this library"
             )
         stmt = stmt.where(Score.library_id == library_id)
-    if tag is not None:
-        stmt = stmt.where(Score.tags.contains([tag]))
-    if instrument is not None:
-        stmt = stmt.where(Score.instruments.contains([instrument]))
+    if meta:
+        # Single genre/tag/instrument filter, same substring mechanism as `q`:
+        # case-insensitive ILIKE '%…%' on the genre column and on the joined
+        # tags/instruments arrays.
+        like = f"%{meta}%"
+        stmt = stmt.where(
+            or_(
+                Score.genre.ilike(like),
+                func.array_to_string(Score.tags, " ").ilike(like),
+                func.array_to_string(Score.instruments, " ").ilike(like),
+            )
+        )
     if score_status is not None:
         stmt = stmt.where(Score.status == score_status)
     if q:
@@ -447,8 +454,7 @@ def list_scores(
     db: Session = Depends(get_db),
     view: Literal["list", "grid"] = Query(default="grid"),
     library_id: uuid.UUID | None = None,
-    tag: str | None = None,
-    instrument: str | None = None,
+    meta: str | None = None,
     q: str | None = None,
     status: ScoreStatus | None = None,
     sort: Literal[
@@ -458,9 +464,7 @@ def list_scores(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
 ) -> PaginatedScores:
-    return _list_scores(
-        db, user, library_id, tag, instrument, q, status, sort, order, page, page_size
-    )
+    return _list_scores(db, user, library_id, meta, q, status, sort, order, page, page_size)
 
 
 @router.get("/libraries/{library_id}/scores", response_model=PaginatedScores)
@@ -468,8 +472,7 @@ def list_library_scores(
     library_id: uuid.UUID,
     ctx: tuple[User, Session, Library] = Depends(require_library_access()),
     view: Literal["list", "grid"] = Query(default="grid"),
-    tag: str | None = None,
-    instrument: str | None = None,
+    meta: str | None = None,
     q: str | None = None,
     status: ScoreStatus | None = None,
     sort: Literal[
@@ -480,9 +483,7 @@ def list_library_scores(
     page_size: int = Query(default=20, ge=1, le=100),
 ) -> PaginatedScores:
     user, db, _library = ctx
-    return _list_scores(
-        db, user, library_id, tag, instrument, q, status, sort, order, page, page_size
-    )
+    return _list_scores(db, user, library_id, meta, q, status, sort, order, page, page_size)
 
 
 @router.get("/scores/{score_id}", response_model=ScoreOut)

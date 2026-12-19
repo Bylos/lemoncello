@@ -11,6 +11,15 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Changed
+
+- **Unified genre/tag/instrument filter** in library score lists: the separate
+  `tag` and `instrument` query params (exact array match) are replaced by a single
+  `meta` param on `GET /scores` and `GET /libraries/{id}/scores`, and the library page
+  shows one "Filter genre / tag / instrument" input instead of two. Like the
+  title/composer search (`q`), it is a case-insensitive substring match
+  (`ILIKE '%…%'`) over `genre`, `tags` and `instruments`.
+
 ### Fixed
 
 - **Audio playback broken in production builds** (notation player, incl. Guitar Pro):

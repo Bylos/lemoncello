@@ -501,8 +501,7 @@ export default function LibraryDetail() {
   const [view, setView] = useState<"grid" | "list">("grid");
   const [sort, setSort] = useState<Sort>("title");
   const [order, setOrder] = useState<"asc" | "desc">("asc");
-  const [tag, setTag] = useState("");
-  const [instrument, setInstrument] = useState("");
+  const [meta, setMeta] = useState("");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [error, setError] = useState<string | null>(null);
@@ -514,13 +513,12 @@ export default function LibraryDetail() {
   });
 
   const { data: scores } = useQuery({
-    queryKey: ["scores", id, view, sort, order, tag, instrument, q, page],
+    queryKey: ["scores", id, view, sort, order, meta, q, page],
     queryFn: () =>
       api<PaginatedScores>(
         `/libraries/${id}/scores?view=${view}&sort=${sort}&order=${order}` +
           `&page=${page}&page_size=${pageSize}` +
-          (tag ? `&tag=${encodeURIComponent(tag)}` : "") +
-          (instrument ? `&instrument=${encodeURIComponent(instrument)}` : "") +
+          (meta ? `&meta=${encodeURIComponent(meta)}` : "") +
           (q ? `&q=${encodeURIComponent(q)}` : ""),
       ),
     // Poll while conversions are running so statuses move to ready/failed on their own.
@@ -604,18 +602,10 @@ export default function LibraryDetail() {
           }}
         />
         <input
-          placeholder="Tag filter"
-          value={tag}
+          placeholder="Filter genre / tag / instrument"
+          value={meta}
           onChange={(e) => {
-            setTag(e.target.value);
-            setPage(1);
-          }}
-        />
-        <input
-          placeholder="Instrument filter"
-          value={instrument}
-          onChange={(e) => {
-            setInstrument(e.target.value);
+            setMeta(e.target.value);
             setPage(1);
           }}
         />
