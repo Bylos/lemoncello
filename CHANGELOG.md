@@ -11,6 +11,8 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-19
+
 ### Changed
 
 - **Instrument selection toggles in the notation player mixer**: the "Instrument" dropdown
