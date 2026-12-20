@@ -11,6 +11,17 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Added
+
+- **String tuning display on tab staves in the notation player**: each tab staff now
+  shows its tuning inline at the left of the first system (alphaTab 1.9
+  `TuningDisplayMode.Staff`) — every note name faces its tab line (alphaTab renders
+  note names with flats: Db, Eb…). Guitar Pro files declare the tuning hidden per
+  track when authored (`perTrackDisplayTuning=false` for every track); the player
+  clears that per-track map so the tuning is always shown on tab staves. Staves
+  without tablature (percussion, standard-notation-only) are skipped by alphaTab
+  itself.
+
 ## [1.1.2] - 2026-12-19
 
 ### Changed

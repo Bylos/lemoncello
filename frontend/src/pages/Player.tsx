@@ -265,6 +265,14 @@ export default function Player() {
       staveCapsRef.current = caps;
       setStaveAvail(avail);
       applyDisplayMode(score, pickMode(displayModeRef.current, avail), caps);
+      // String tuning inline at the left of the first system (alphaTab 1.9
+      // TuningDisplayMode.Staff): each note name faces its tab line, first system only.
+      // Guitar Pro files declare perTrackDisplayTuning=false for every track (tuning
+      // hidden when authored), so the per-track map is cleared to actually show it.
+      // Staves without tablature (percussion, standard-only) are skipped by alphaTab.
+      score.stylesheet.globalDisplayTuning = true;
+      score.stylesheet.tuningDisplayMode = model.TuningDisplayMode.Staff;
+      score.stylesheet.perTrackDisplayTuning = null;
       // api.load() without track indexes renders only the FIRST track: always render
       // the visible tracks explicitly (also re-applied after a zoom-triggered api
       // recreation, since scoreLoaded fires again on the new instance).
