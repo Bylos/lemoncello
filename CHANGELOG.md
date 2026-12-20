@@ -11,6 +11,8 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-20
+
 ### Added
 
 - **String tuning display on tab staves in the notation player**: each tab staff now
