@@ -691,9 +691,11 @@ export default function LibraryDetail() {
           <thead>
             <tr>
               <th>Title</th>
-              <th>Composer</th>
+              <th>Type</th>
+              <th>Artist</th>
+              <th>Genre</th>
+              <th>Instruments</th>
               <th>Status</th>
-              <th>File</th>
             </tr>
           </thead>
           <tbody>
@@ -709,10 +711,16 @@ export default function LibraryDetail() {
                   )}
                 </td>
                 <td>
-                  <span className="composer-line">
-                    <span>{s.composer ?? "—"}</span>
+                  {SOURCE_BADGES[s.source_files[0]?.format ?? ""] ? (
                     <SourceBadges score={s} />
-                  </span>
+                  ) : (
+                    "—"
+                  )}
+                </td>
+                <td className="small">{s.composer ?? "—"}</td>
+                <td className="small">{s.genre ?? "—"}</td>
+                <td className="small">
+                  {s.instruments.length > 0 ? s.instruments.join(", ") : "—"}
                 </td>
                 <td>
                   <StatusBadge status={s.status} />
@@ -721,9 +729,6 @@ export default function LibraryDetail() {
                       Retry
                     </button>
                   )}
-                </td>
-                <td className="small">
-                  {s.source_files[0]?.filename_original ?? "—"}{" "}
                   <ScoreMenu
                     score={s}
                     canManage={canManage}

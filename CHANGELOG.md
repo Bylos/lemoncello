@@ -11,6 +11,13 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Changed
+
+- **Library list view columns**: the list view now shows Title / Type (source badge) /
+  Artist / Genre / Instruments (full comma-separated list) / Status, with artist, genre
+  and instruments in small font. The File column is removed; the row action menu (⋮)
+  sits in the Status cell.
+
 ## [1.1.3] - 2026-12-20
 
 ### Added
