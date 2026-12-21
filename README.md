@@ -24,8 +24,8 @@ browse it from any browser, and play it back with synchronized audio.
   - **Guitar Pro (GP3-GP8)**: read directly; playable immediately after upload (using AlphaTab / AlphaSynth)
   - **PDF**: manual page turning (keyboard, click, tap), with optional associated audio tracks (MP3/OGG, or MIDI rendered to MP3); 
   **automatic page turning** synchronized on the audio track via per-track page markers ("this page starts here" button)
-- Notation player: per-track mute/solo/volume, playback cursor, per-user playback settings; notation display modes (tablature / standard / both) and a layout selector (parchment with variable bar widths by default)
-- Download: Original source file PDF / MuseScore / Guitar Pro / MIDI / audio, converted MusicXML `.mxl`
+- Notation player: per-track mute/solo/volume, playback cursor, per-user playback settings; notation display modes (tablature / standard / both), layout selector (parchment with variable bar widths by default), track focus selector and fullscreen mode
+- Download: original source file PDF / MuseScore / Guitar Pro / MIDI / audio, converted MusicXML `.mxl`
 - Print to PDF from the notation player toolbar based on the current rendering (layout / notation / instruments)
 - Authentication: local accounts plus optional SSO through any external OIDC provider
 - Global permission levels (guest / standard / admin) with an admin page and per-library visibility grants
