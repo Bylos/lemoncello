@@ -11,6 +11,12 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Added
+
+- **Demo GIF at the top of the README**: `docs/demo.gif` (1600×900, 12 s, 2.6 MB,
+  captured with ScreenToGif) showing library navigation and playback, displayed right
+  after the badges.
+
 ### Changed
 
 - **Library list view columns**: the list view now shows Title / Type (source badge) /

@@ -10,6 +10,8 @@
 [![React](https://img.shields.io/badge/React-18-blue.svg)](frontend/package.json)
 [![Docker](https://img.shields.io/badge/Docker%20image-ghcr.io%2Fbylos%2Flemoncello-blue.svg)](docs/install-docker.md)
 
+![Demo](docs/demo.gif)
+
 ## Description
 
 Lemoncello is a self-hosted score library, reader and playback server: upload your sheet music once,
