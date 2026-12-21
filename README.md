@@ -19,42 +19,21 @@ browse it from any browser, and play it back with synchronized audio.
 
 ## Features
 
-- Global permission levels (guest / standard / admin) with an admin page and per-library visibility grants (restricted libraries visible only to granted users)
 - Score formats: MuseScore (`.mscz`), Guitar Pro (`.gp` / `.gp3` / `.gp4` / `.gp5` / `.gpx`), PDF
-  - **MuseScore (`.mscz`)**: converted to an internal compressed MusicXML (`.mxl`) by MuseScore 4 headless, run as an isolated subprocess (GPL containment); the derived MusicXML file is a regenerable cache of the original, with retry/rescan and custom thumbnails
-  - **Guitar Pro (GP3-GP8)**: read **directly** by alphaTab — never converted, so the tablature is preserved; playable immediately after upload, no conversion step
-  - **PDF**: displayed with PDF.js, manual page turning (keyboard, click, tap), with optional associated audio tracks (MP3/OGG, or MIDI rendered to MP3) and track switching during playback; **automatic page turning** synchronized on the audio track via per-track page markers ("this page starts here" button during playback; a marker can anchor 0:00 to any page, e.g. one track per movement)
-- Notation player: alphaTab rendering with alphaSynth audio synthesized in the browser from a soundfont served by the API (per-track mute/solo/volume, playback cursor, per-user playback settings); notation display modes (tablature / standard / both) and a layout selector (parchment with variable bar widths by default)
-- Download: Original PDF / MuseScore / Guitar Pro / MIDI / audio, converted MusicXML `.mxl`
-- Print to PDF from the notation player toolbar: For MuseScore and GuitarPro files, browser print dialog on the current rendering (layout / notation / instruments honored), paginated into A4 pages cut between staves
-- Authentication: local accounts (argon2id) plus optional SSO through any external OIDC provider
-- Deployment: manual install (`install.sh` + systemd + bundled nginx serving the web UI on the LAN, API on loopback), one-command Proxmox LXC install (`proxmox-ct.sh`), Docker Compose (`ghcr.io/bylos/lemoncello`)
+  - **MuseScore (`.mscz`)**: converted to an internal compressed MusicXML (`.mxl`) by MuseScore 4 headless, rendered with AlphaTab / AlphaSynth
+  - **Guitar Pro (GP3-GP8)**: read directly; playable immediately after upload (using AlphaTab / AlphaSynth)
+  - **PDF**: manual page turning (keyboard, click, tap), with optional associated audio tracks (MP3/OGG, or MIDI rendered to MP3); 
+  **automatic page turning** synchronized on the audio track via per-track page markers ("this page starts here" button)
+- Notation player: per-track mute/solo/volume, playback cursor, per-user playback settings; notation display modes (tablature / standard / both) and a layout selector (parchment with variable bar widths by default)
+- Download: Original source file PDF / MuseScore / Guitar Pro / MIDI / audio, converted MusicXML `.mxl`
+- Print to PDF from the notation player toolbar based on the current rendering (layout / notation / instruments)
+- Authentication: local accounts plus optional SSO through any external OIDC provider
+- Global permission levels (guest / standard / admin) with an admin page and per-library visibility grants
+- Deployment: one-command manual install, one-command Proxmox LXC install (`proxmox-ct.sh`), Docker Compose (`ghcr.io/bylos/lemoncello`)
 
 **Stack**: FastAPI + PostgreSQL 16 + Celery/Redis backend, React 18 + TypeScript + Vite frontend.
 
-**Status**: v1.0 (stable).
-See [docs/dev/roadmap.md](docs/dev/roadmap.md) for the milestone plan.
-
----
-
-- [X] M0 (project foundation)
-- [X] M1 (application core: local auth libraries with roles, score upload and listing)
-- [X] M2 (conversion pipeline: Celery worker,
-MuseScore 4 headless conversion to `.mxl` (PDF export on demand), metadata extraction,
-retry/rescan, custom thumbnails)
-- [X] M3 (notation player: alphaTab + alphaSynth with a
-soundfont served by the API, transport bar, per-track mixer, per-user playback settings)
-- [X] M4 (PDF player: PDF.js + manual page turning + audio tracks, and release mechanics:
-single version source, `/health` with DB/Redis status, tag → GitHub Release with
-wheel + sdist)
-- [X] M5 (OIDC single sign-on via an external IdP: Authorization Code + PKCE,
-auto-provisioning and account linking, `HIDE_LOCAL_LOGIN` OIDC-only mode, first local
-account as bootstrap admin — self-registration is bootstrap-only, then admin-created)
-- [X] M6 (manual install channel: `install.sh` + systemd + ops CLI + `doctor`)
-- [X] M7 (admin page, global permission levels guest/standard/admin, library visibility matrix, user profile)
-- [X] M8 (download with format choice & automatic PDF page turning during audio playback)
-- [X] M9 (Proxmox LXC script and Docker Compose publication channels)
-- [ ] M10 (metadata scrapping, planned after v1.0 release)
+**Status**: v1.0+ (stable).
 
 ## Installation
 
@@ -67,8 +46,7 @@ distribution; the manual install also supports Debian 12+ and Ubuntu 24.04 LTS+.
 - **Proxmox LXC script** (one command creates the LXC container and installs Lemoncello
   unattended) — see [docs/install-lxc.md](docs/install-lxc.md).
 - **Manual install** (`install.sh` + systemd units on a clean Debian 12+ / Ubuntu 24.04+
-  system, Debian 13 is recommended) — the first functional channel; see 
-  [docs/install-manual.md](docs/install-manual.md).
+  system, Debian 13 is recommended) —  see   [docs/install-manual.md](docs/install-manual.md).
 
 ### Docker Compose
 
