@@ -11,8 +11,31 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-23
+
 ### Added
 
+- **Native MusicXML, alphaTex and Capella import**: `.musicxml` / `.xml` / `.mxl`,
+  `.atex` and `.capx` sources are treated like Guitar Pro — detected by content,
+  `ready` at upload with no MuseScore conversion, and played directly by alphaTab
+  from the source file. Detection sniffs root elements for plain XML (`score-partwise`
+  vs CapXML `<gallery>`/`<pageObjects>` markers), alphaTex meta commands (`\title`,
+  `\tempo`, …), and zip containers — a `score.xml` entry is disambiguated between
+  compressed MusicXML (`.mxl`) and Capella (`.capx`) by sniffing the document root,
+  and `container.xml` rootfiles are checked before the `.mscz` rule since both formats
+  ship a `META-INF/container.xml`. Title/composer are pre-filled from
+  `movement-title`/`creator` (MusicXML) and `\title`/`\music` (alphaTex); CapXML
+  exposes no usable metadata. Type badges: green MusicXML, violet alphaTex, teal
+  Capella. The `source_format` PG enum gains `musicxml`, `alphatex` and `capella`
+  (Alembic migrations `e5f6a7b8c9d0`, `f6a7b8c9d0e1`). alphaTex and Capella stay out
+  of the on-demand MuseScore PDF export (MuseScore cannot read them) — the browser
+  print button still works since it prints the alphaTab rendering.
+- **Global score search on the home page**: the same title/composer and
+  genre/tag/instrument filters as the library detail page, backed by `GET /scores`
+  which already scopes results to the libraries visible to the user. While any filter
+  is non-empty the library tiles are hidden and the matching scores are listed with
+  their library name; clearing the filters manually or via the new cross button brings
+  the tiles back.
 - **Demo GIF at the top of the README**: `docs/demo.gif` (1600×900, 12 s, 2.6 MB,
   captured with ScreenToGif) showing library navigation and playback, displayed right
   after the badges.
@@ -23,6 +46,14 @@ and date, and a fresh empty `[Unreleased]` section is opened.
   Artist / Genre / Instruments (full comma-separated list) / Status, with artist, genre
   and instruments in small font. The File column is removed; the row action menu (⋮)
   sits in the Status cell.
+
+### Fixed
+
+- **Gray notes on secondary voices in the notation player**: alphaTab paints notes of
+  secondary voices (`voice.index !== 0`) with `secondaryGlyphColor`, which defaults to
+  black at alpha 100/255 (~40% opacity) and therefore looks gray on white. The player
+  now aligns `secondaryGlyphColor` on `mainGlyphColor` so all voices render in the same
+  opaque color.
 
 ## [1.1.3] - 2026-12-20
 
