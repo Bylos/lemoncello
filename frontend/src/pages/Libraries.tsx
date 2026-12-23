@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api, ApiError, getToken } from "../api";
 import { useAuth } from "../auth";
-import type { Library } from "../types";
+import type { Library, PaginatedScores } from "../types";
+import { playerRoute, SOURCE_BADGES, SourceBadges, StatusBadge } from "../scoreUi";
 
 /** Cover fetched with the Bearer token (an <img src> cannot send it → 401).
  * `nonce` changes after each cover upload so the image refetches. */
@@ -142,6 +143,50 @@ export default function Libraries() {
     queryFn: () => api<Library[]>("/libraries"),
   });
 
+  // Global search (home page): the same two filters as the library detail page, but
+  // scoped by the API (GET /scores) to every library visible to the user. While any
+  // filter is non-empty the library tiles are hidden and the matching scores are
+  // listed instead; clearing the filters (manually or via the cross button) brings
+  // the tiles back.
+  const [q, setQ] = useState("");
+  const [meta, setMeta] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 12;
+  const searching = q.trim() !== "" || meta.trim() !== "";
+
+  const { data: globalScores, isLoading: globalLoading } = useQuery({
+    queryKey: ["global-scores", q, meta, page],
+    queryFn: () =>
+      api<PaginatedScores>(
+        `/scores?sort=title&order=asc&page=${page}&page_size=${pageSize}` +
+          (q ? `&q=${encodeURIComponent(q)}` : "") +
+          (meta ? `&meta=${encodeURIComponent(meta)}` : ""),
+      ),
+    enabled: searching,
+    // Same polling as the library page: statuses move to ready/failed on their own.
+    refetchInterval: (query) =>
+      (query.state.data?.items ?? []).some(
+        (s) => s.status === "pending" || s.status === "processing",
+      )
+        ? 3000
+        : false,
+  });
+
+  const libraryNames = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const lib of libraries ?? []) names.set(lib.id, lib.name);
+    return names;
+  }, [libraries]);
+
+  const clearFilters = () => {
+    setQ("");
+    setMeta("");
+    setPage(1);
+  };
+
+  const total = globalScores?.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["libraries"] });
     setCoverNonce((n) => n + 1);
@@ -172,62 +217,162 @@ export default function Libraries() {
         </div>
       </div>
       {error && <p className="error">{error}</p>}
-      {isLoading && <p>Loading…</p>}
-      <div className="grid">
-        {(libraries ?? []).map((lib) => (
-          <div key={lib.id} className="card lib-card">
-            <div className="card-title-row">
-              <Link to={`/libraries/${lib.id}`} className="lib-title-link">
-                <h3>{lib.name}</h3>
-              </Link>
-              {canManage && (
-                <span className="menu-anchor">
-                  <button
-                    className="ghost menu-btn"
-                    title="Actions"
-                    onClick={() => setMenuFor(menuFor === lib.id ? null : lib.id)}
-                  >
-                    ⋮
-                  </button>
-                  {menuFor === lib.id && (
-                    <span className="menu">
+      <div className="toolbar">
+        <input
+          placeholder="Search title/composer"
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setPage(1);
+          }}
+        />
+        <input
+          placeholder="Filter genre / tag / instrument"
+          value={meta}
+          onChange={(e) => {
+            setMeta(e.target.value);
+            setPage(1);
+          }}
+        />
+        {searching && (
+          <button
+            className="ghost"
+            title="Clear filters"
+            aria-label="Clear filters"
+            onClick={clearFilters}
+          >
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path
+                d="M3 3 L13 13 M13 3 L3 13"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+        )}
+      </div>
+      {searching ? (
+        <>
+          {globalLoading && <p className="muted">Loading…</p>}
+          <table className="score-table">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Library</th>
+                <th>Type</th>
+                <th>Artist</th>
+                <th>Genre</th>
+                <th>Instruments</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(globalScores?.items ?? []).map((s) => (
+                <tr key={s.id}>
+                  <td>
+                    {playerRoute(s) ? (
+                      <Link className="title-link" to={playerRoute(s)!}>
+                        {s.title}
+                      </Link>
+                    ) : (
+                      s.title
+                    )}
+                  </td>
+                  <td className="small">{libraryNames.get(s.library_id) ?? "—"}</td>
+                  <td>
+                    {SOURCE_BADGES[s.source_files[0]?.format ?? ""] ? (
+                      <SourceBadges score={s} />
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td className="small">{s.composer ?? "—"}</td>
+                  <td className="small">{s.genre ?? "—"}</td>
+                  <td className="small">
+                    {s.instruments.length > 0 ? s.instruments.join(", ") : "—"}
+                  </td>
+                  <td>
+                    <StatusBadge status={s.status} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {globalScores && total === 0 && <p className="muted">No score matches.</p>}
+          <div className="pager">
+            <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
+              ← Prev
+            </button>
+            <span>
+              page {page} / {pages} ({total} scores)
+            </span>
+            <button disabled={page >= pages} onClick={() => setPage(page + 1)}>
+              Next →
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          {isLoading && <p>Loading…</p>}
+          <div className="grid">
+            {(libraries ?? []).map((lib) => (
+              <div key={lib.id} className="card lib-card">
+                <div className="card-title-row">
+                  <Link to={`/libraries/${lib.id}`} className="lib-title-link">
+                    <h3>{lib.name}</h3>
+                  </Link>
+                  {canManage && (
+                    <span className="menu-anchor">
                       <button
-                        onClick={() => {
-                          setMenuFor(null);
-                          setDialog(lib);
-                        }}
+                        className="ghost menu-btn"
+                        title="Actions"
+                        onClick={() => setMenuFor(menuFor === lib.id ? null : lib.id)}
                       >
-                        Edit library
+                        ⋮
                       </button>
-                      <button
-                        className="danger"
-                        onClick={() => {
-                          setMenuFor(null);
-                          if (window.confirm(`Delete library "${lib.name}"?`))
-                            deleteLibrary.mutate(lib.id);
-                        }}
-                      >
-                        Delete Library
-                      </button>
+                      {menuFor === lib.id && (
+                        <span className="menu">
+                          <button
+                            onClick={() => {
+                              setMenuFor(null);
+                              setDialog(lib);
+                            }}
+                          >
+                            Edit library
+                          </button>
+                          <button
+                            className="danger"
+                            onClick={() => {
+                              setMenuFor(null);
+                              if (window.confirm(`Delete library "${lib.name}"?`))
+                                deleteLibrary.mutate(lib.id);
+                            }}
+                          >
+                            Delete Library
+                          </button>
+                        </span>
+                      )}
                     </span>
                   )}
-                </span>
-              )}
-            </div>
-            <Link to={`/libraries/${lib.id}`} className="lib-cover-link">
-              <div className="lib-cover">
-                {lib.has_cover && <LibCover libraryId={lib.id} nonce={coverNonce} />}
+                </div>
+                <Link to={`/libraries/${lib.id}`} className="lib-cover-link">
+                  <div className="lib-cover">
+                    {lib.has_cover && <LibCover libraryId={lib.id} nonce={coverNonce} />}
+                  </div>
+                </Link>
+                <p className="muted">{lib.description ?? ""}</p>
+                <p className="muted small">
+                  {lib.score_count} score{lib.score_count === 1 ? "" : "s"}
+                  {lib.is_restricted ? " · restricted" : ""}
+                </p>
               </div>
-            </Link>
-            <p className="muted">{lib.description ?? ""}</p>
-            <p className="muted small">
-              {lib.score_count} score{lib.score_count === 1 ? "" : "s"}
-              {lib.is_restricted ? " · restricted" : ""}
-            </p>
+            ))}
           </div>
-        ))}
-      </div>
-      {libraries && libraries.length === 0 && <p className="muted">No library yet.</p>}
+          {libraries && libraries.length === 0 && <p className="muted">No library yet.</p>}
+        </>
+      )}
       {menuFor && <div className="menu-backdrop" onClick={() => setMenuFor(null)} />}
       {dialog !== null && (
         <LibraryDialog

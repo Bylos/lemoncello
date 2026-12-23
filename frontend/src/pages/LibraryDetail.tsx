@@ -10,80 +10,21 @@ import type {
   PaginatedScores,
   Score,
 } from "../types";
+import {
+  ALPHATAB_NATIVE_FORMATS,
+  playerRoute,
+  SOURCE_BADGES,
+  SourceBadges,
+  StatusBadge,
+} from "../scoreUi";
 
 const SORTS = ["title", "composer", "created_at", "status"] as const;
 
-/** Only pending/processing get a badge: no badge means ready (failed shows its error). */
-function StatusBadge({ status }: { status: string }) {
-  if (status !== "pending" && status !== "processing") return null;
-  return <span className={`badge badge-${status}`}>{status}</span>;
-}
-
-/** Automatic source-type badge: brand color of the matching app — Adobe (Acrobat)
- * red for PDF, MuseScore blue, Guitar Pro orange. Always shown, never removable:
- * it is derived from the source file, not stored in the score's tags. A small music
- * note is added next to the PDF badge while the score has audio tracks. */
-const SOURCE_BADGES: Record<string, { label: string; color: string }> = {
-  mscz: { label: "MuseScore", color: "#0065bf" },
-  gp: { label: "Guitar Pro", color: "#f58220" },
-  gpx: { label: "Guitar Pro", color: "#f58220" },
-  gp5: { label: "Guitar Pro", color: "#f58220" },
-  pdf: { label: "PDF", color: "#fa0f00" },
-};
-
-function SourceBadges({ score }: { score: Score }) {
-  const fmt = score.source_files[0]?.format ?? "";
-  const badge = SOURCE_BADGES[fmt];
-  if (!badge) return null;
-  return (
-    <span className="source-badges">
-      <span
-        className="chip source-chip"
-        style={{ background: badge.color }}
-        title={`Source: ${badge.label} (automatic tag)`}
-      >
-        {badge.label}
-      </span>
-      {fmt === "pdf" && score.audio_tracks.length > 0 && (
-        <span
-          className="chip source-chip source-chip-audio"
-          style={{ background: badge.color }}
-          title="Audio track attached"
-        >
-          ♪
-        </span>
-      )}
-    </span>
-  );
-}
 type Sort = (typeof SORTS)[number];
-
-/** Guitar Pro formats (GP3-GP8) are imported natively by alphaTab, tablature kept —
- * they never go through the MuseScore conversion and are playable from the source file. */
-const ALPHATAB_NATIVE_FORMATS = new Set(["gp", "gpx", "gp5"]);
 
 /** Notation formats (.mscz + Guitar Pro): the file itself is rendered with audio in the
  * notation player, so attaching audio tracks (a PDF-player feature) makes no sense. */
 const NOTATION_FORMATS = new Set(["mscz", ...ALPHATAB_NATIVE_FORMATS]);
-
-/** Ready scores with a derived .mxl (converted .mscz) or a native Guitar Pro source
- * file open in the notation player. */
-function isPlayable(s: Score): boolean {
-  if (s.status !== "ready") return false;
-  if (s.derived_files.some((f) => f.kind === "musicxml")) return true;
-  return ALPHATAB_NATIVE_FORMATS.has(s.source_files[0]?.format ?? "");
-}
-
-/** Routing by type (M3/M4): a PDF source opens the PDF player; a converted notation
- * score opens the notation player; a score with only a derived PDF export (e.g. a
- * still-pending .mscz cannot happen — pending has no export yet) also uses the PDF. */
-function playerRoute(s: Score): string | null {
-  const src = s.source_files[0]?.format;
-  if (src === "pdf") return `/scores/${s.id}/pdf`;
-  if (isPlayable(s)) return `/scores/${s.id}/play`;
-  if (s.derived_files.some((f) => f.kind === "pdf_export")) return `/scores/${s.id}/pdf`;
-  return null;
-}
 
 /** Fetch a file with the Bearer token and trigger the browser download. */
 async function downloadFile(scoreId: string, fileId: string, filename: string) {

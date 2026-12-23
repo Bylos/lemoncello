@@ -272,6 +272,48 @@ def test_global_scores_listing_scoped_to_visible_libraries(
     assert r.status_code == 200
 
 
+def test_global_scores_listing_filters(client, admin, make_user, set_level, library):
+    """Home-page global search: the q/meta filters of GET /scores apply across all
+    visible libraries and never leak scores of a restricted library without a grant."""
+    other = set_level(make_user("other@example.com"), "standard")
+    other_lib = client.post(
+        "/libraries", json={"name": "Other lib"}, headers=other["headers"]
+    ).json()
+    r = _upload(client, admin["headers"], library["id"], "Alpha.pdf", PDF_BYTES)
+    assert r.status_code == 201, r.text
+    alpha = r.json()
+    client.patch(
+        f"/scores/{alpha['id']}",
+        json={"genre": "Classical", "tags": ["etude"], "instruments": ["piano"]},
+        headers=admin["headers"],
+    )
+    _upload(client, other["headers"], other_lib["id"], "Beta.pdf", PDF_BYTES + b"x")
+
+    # q and meta match across libraries for a non-admin user.
+    r = client.get("/scores", headers=other["headers"], params={"q": "alph"})
+    assert r.json()["total"] == 1
+    assert r.json()["items"][0]["title"] == "Alpha"
+    r = client.get("/scores", headers=other["headers"], params={"meta": "etude"})
+    assert r.json()["total"] == 1
+    r = client.get("/scores", headers=other["headers"], params={"meta": "pia"})
+    assert r.json()["total"] == 1
+
+    # Restrict the admin's library: the filters must not leak its scores anymore (M7).
+    r = client.patch(
+        f"/admin/libraries/{library['id']}/visibility",
+        json={"is_restricted": True},
+        headers=admin["headers"],
+    )
+    assert r.status_code == 200, r.text
+    r = client.get("/scores", headers=other["headers"], params={"q": "alph"})
+    assert r.json()["total"] == 0
+    r = client.get("/scores", headers=other["headers"], params={"meta": "etude"})
+    assert r.json()["total"] == 0
+    # ... while the admin still finds them.
+    r = client.get("/scores", headers=admin["headers"], params={"q": "alph"})
+    assert r.json()["total"] == 1
+
+
 def test_download_source_file(client, admin, make_user, library, uploaded_pdf):
     # any user can read (and download) an unrestricted library by default — M7
     member = make_user("member@example.com")
