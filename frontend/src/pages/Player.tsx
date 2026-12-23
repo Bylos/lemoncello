@@ -194,6 +194,12 @@ export default function Player() {
     settings.display.scale = zoomRef.current;
     settings.display.layoutMode =
       layoutMode === "parchment" ? LayoutMode.Parchment : LayoutMode.Page;
+    // alphaTab paints secondary voices (voice.index !== 0) with secondaryGlyphColor,
+    // which defaults to black at alpha 100/255 (~40% opacity) — gray on white.
+    // Align them on the main glyph color (opaque black by default); assigned by
+    // reference so a future change of mainGlyphColor in this block applies to both.
+    settings.display.resources.secondaryGlyphColor =
+      settings.display.resources.mainGlyphColor;
 
     const at = new AlphaTabApi(containerRef.current, settings);
     apiRef.current = at;
