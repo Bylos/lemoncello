@@ -22,8 +22,9 @@ const SORTS = ["title", "composer", "created_at", "status"] as const;
 
 type Sort = (typeof SORTS)[number];
 
-/** Notation formats (.mscz + Guitar Pro): the file itself is rendered with audio in the
- * notation player, so attaching audio tracks (a PDF-player feature) makes no sense. */
+/** Notation formats (.mscz + everything alphaTab imports natively): the file itself
+ * is rendered with audio in the notation player, so attaching audio tracks (a
+ * PDF-player feature) makes no sense. */
 const NOTATION_FORMATS = new Set(["mscz", ...ALPHATAB_NATIVE_FORMATS]);
 
 /** Fetch a file with the Bearer token and trigger the browser download. */

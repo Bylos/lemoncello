@@ -53,6 +53,80 @@ def mscz_bytes() -> bytes:
     return buf.getvalue()
 
 
+MUSICXML_BYTES = b"""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
+<score-partwise version="4.0">
+  <movement-title>Etude in C</movement-title>
+  <identification>
+    <creator type="composer">Jane Composer</creator>
+  </identification>
+  <part-list>
+    <score-part id="P1"><part-name>Flute</part-name></score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>1</divisions>
+        <key><fifths>0</fifths></key>
+        <time><beats>4</beats><beat-type>4</beat-type></time>
+        <clef><sign>G</sign><line>2</line></clef>
+      </attributes>
+      <note>
+        <pitch><step>C</step><octave>4</octave></pitch>
+        <duration>4</duration>
+        <type>whole</type>
+      </note>
+    </measure>
+  </part>
+</score-partwise>
+"""
+
+
+def mxl_bytes() -> bytes:
+    """Compressed MusicXML (.mxl): standard container.xml + the score document."""
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr(
+            "META-INF/container.xml",
+            b'<container><rootfiles><rootfile full-path="score.musicxml" '
+            b'media-type="application/vnd.recordare.musicxml+xml"/></rootfiles></container>',
+        )
+        zf.writestr("score.musicxml", MUSICXML_BYTES)
+    return buf.getvalue()
+
+
+ALPHATEX_BYTES = b"""\\title "Etude alphaTex"
+\\music "Jane Composer"
+\\tempo 120
+1.1.1:4 1.1.2:4 | 1.1.3:2 1.1.4:2 |
+"""
+
+CAPXML_BYTES = b"""<?xml version="1.0" encoding="UTF-8"?>
+<score>
+  <info>
+    <comment>Minimal CapXML for detection tests</comment>
+  </info>
+  <gallery/>
+  <pageObjects/>
+  <systems/>
+</score>
+"""
+
+
+def capx_bytes() -> bytes:
+    """Capella .capx: a zip whose score.xml entry holds the CapXML document."""
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("score.xml", CAPXML_BYTES)
+    return buf.getvalue()
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _prepare_database():
     with _test_engine.begin() as conn:

@@ -38,18 +38,43 @@ logger = logging.getLogger("lemoncello.conversion")
 
 # Formats converted through MuseScore. Only .mscz needs it: converting Guitar Pro
 # files to MusicXML flattens the tablature into standard notation, while alphaTab
-# imports GP natively (see ALPHATAB_NATIVE_FORMATS). The other formats (gp/gpx/gp5,
-# pdf, midi, mp3, ogg) go straight to `ready` at upload time.
+# imports GP, MusicXML, alphaTex and Capella natively (see ALPHATAB_NATIVE_FORMATS).
+# The other formats (gp/gpx/gp5, musicxml, alphatex, capella, pdf, midi, mp3, ogg)
+# go straight to `ready` at upload time.
 CONVERTIBLE_FORMATS = frozenset({SourceFormat.mscz})
 
-# Guitar Pro formats (GP3-GP8: .gp/.gp3/.gp4 -> "gp", .gp5, .gpx) read directly by
-# alphaTab, tablature included — never converted through MuseScore.
-ALPHATAB_NATIVE_FORMATS = frozenset({SourceFormat.gp, SourceFormat.gpx, SourceFormat.gp5})
+# Formats read directly by alphaTab — never converted through MuseScore: Guitar Pro
+# (GP3-GP8: .gp/.gp3/.gp4 -> "gp", .gp5, .gpx), tablature included, MusicXML
+# (.musicxml/.xml/.mxl), alphaTex (plain text with \ commands) and Capella
+# (.capx zip with a score.xml CapXML document, or raw CapXML).
+ALPHATAB_NATIVE_FORMATS = frozenset(
+    {
+        SourceFormat.gp,
+        SourceFormat.gpx,
+        SourceFormat.gp5,
+        SourceFormat.musicxml,
+        SourceFormat.alphatex,
+        SourceFormat.capella,
+    }
+)
 
-# Source formats MuseScore can render to PDF on demand (M8 export). PDF/audio sources
-# have no notation to export. Note: a Guitar Pro source exported through MuseScore
-# loses its tablature (flattened to standard notation) — alphaTab playback keeps it.
-PDF_EXPORTABLE_FORMATS = CONVERTIBLE_FORMATS | ALPHATAB_NATIVE_FORMATS
+# Source formats MuseScore can read for on-demand PDF export (M8): .mscz natively,
+# Guitar Pro and MusicXML via its importers. Note: a Guitar Pro source exported
+# through MuseScore loses its tablature (flattened to standard notation) — alphaTab
+# playback keeps it. alphaTex and Capella are alphaTab-only (MuseScore cannot read
+# them), so they are deliberately NOT in this set — the browser print button still
+# works for them since it prints the alphaTab rendering. Kept explicit (not derived
+# from ALPHATAB_NATIVE_FORMATS) so future alphaTab-only formats are not accidentally
+# exposed to the MuseScore export.
+PDF_EXPORTABLE_FORMATS = frozenset(
+    {
+        SourceFormat.mscz,
+        SourceFormat.gp,
+        SourceFormat.gpx,
+        SourceFormat.gp5,
+        SourceFormat.musicxml,
+    }
+)
 
 CUSTOM_THUMBNAIL_PREFIX = "custom"
 
@@ -246,9 +271,37 @@ def _pdf_info_string(data: bytes, key: str) -> str | None:
     return m.group(1).decode("latin-1").strip() or None
 
 
+def _musicxml_bytes(path: Path) -> bytes:
+    """Raw MusicXML document bytes: the file itself, or the rootfile declared in the
+    container of a compressed .mxl (falls back to the first .xml/.musicxml entry)."""
+    if not zipfile.is_zipfile(path):
+        return path.read_bytes()
+    with zipfile.ZipFile(path) as zf:
+        names = zf.namelist()
+        rootfile = None
+        if "META-INF/container.xml" in names:
+            m = re.search(rb'full-path="([^"]+)"', zf.read("META-INF/container.xml"))
+            if m:
+                rootfile = m.group(1).decode("utf-8", "replace")
+        if rootfile and rootfile in names:
+            return zf.read(rootfile)
+        for name in names:
+            if name.endswith((".musicxml", ".xml")):
+                return zf.read(name)
+    return b""
+
+
+def _alphatex_meta(text: str, command: str) -> str | None:
+    """Value of an alphaTex meta command, e.g. \\title "..." -> the quoted text."""
+    m = re.search(rf'(?m)^[ \t]*\\{command}[ \t]+"([^"]*)"', text)
+    return (m.group(1).strip() or None) if m else None
+
+
 def extract_embedded_metadata(path: Path, fmt: SourceFormat) -> dict:
     """Best-effort metadata read directly from the source file (no MuseScore needed):
-    .mscz metaTags, .gpx score.gpif, PDF /Info dictionary."""
+    .mscz metaTags, .gpx score.gpif, MusicXML movement-title/creator, alphaTex
+    \\title/\\music meta commands, PDF /Info. Capella CapXML exposes no usable
+    title/composer metadata (its info block only carries author/comment)."""
     meta: dict = {}
     try:
         if fmt == SourceFormat.mscz:
@@ -266,6 +319,21 @@ def extract_embedded_metadata(path: Path, fmt: SourceFormat) -> dict:
                     meta["composer"] = _find_text(root, "Artist") or _find_text(
                         root, "Score", "Composer"
                     )
+        elif fmt == SourceFormat.musicxml:
+            root = ET.fromstring(_musicxml_bytes(path))
+            meta["title"] = _find_text(root, "movement-title") or _find_text(
+                root, "work", "work-title"
+            )
+            creators = [c for c in root.iter() if _local(c.tag) == "creator"]
+            composer = next((c for c in creators if c.get("type") == "composer"), None)
+            if composer is None and creators:
+                composer = creators[0]
+            if composer is not None:
+                meta["composer"] = (composer.text or "").strip() or None
+        elif fmt == SourceFormat.alphatex:
+            text = path.read_bytes().decode("utf-8", "replace")
+            meta["title"] = _alphatex_meta(text, "title")
+            meta["composer"] = _alphatex_meta(text, "music") or _alphatex_meta(text, "artist")
         elif fmt == SourceFormat.pdf:
             data = path.read_bytes()[:65536]
             meta["title"] = _pdf_info_string(data, "Title")
@@ -369,7 +437,10 @@ def export_pdf(score_id: uuid.UUID) -> None:
 
         if source is None or SourceFormat(source.format) not in PDF_EXPORTABLE_FORMATS:
             fmt = source.format.value if source else None
-            _fail(f"PDF export is only available for notation sources, not {fmt!r}")
+            _fail(
+                f"PDF export is not available for {fmt!r} sources "
+                "(MuseScore cannot read this format)"
+            )
             return
         src = Path(source.storage_path)
         if not src.is_file():

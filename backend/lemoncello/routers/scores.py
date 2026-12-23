@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import re
 import shutil
 import urllib.request
 import uuid
@@ -90,13 +91,37 @@ _MIME_FORMATS: dict[str, SourceFormat] = {
 _ZIP_FORMATS = {SourceFormat.mscz, SourceFormat.gpx}
 # Formats python-magic cannot identify: accepted only with a matching extension.
 # GP3/GP4 are the same binary family as GP ("gp"); GP5 and the ZIP-based GP6+ (.gp/.gpx)
-# have their own handling above.
+# have their own handling above. .mxl/.musicxml are accepted by extension when the
+# header is not a readable archive (large files) — same limitation as large .mscz.
 _OPAQUE_FORMATS = {
     "gp": SourceFormat.gp,
     "gp3": SourceFormat.gp,
     "gp4": SourceFormat.gp,
     "gp5": SourceFormat.gp5,
+    "mxl": SourceFormat.musicxml,
+    "musicxml": SourceFormat.musicxml,
+    "capx": SourceFormat.capella,
 }
+
+# MIME types libmagic reports for XML documents: XML-based score formats (MusicXML,
+# raw Capella CapXML) are only distinguishable from any other XML by sniffing their
+# root markers (detect_format).
+_XML_MIMES = frozenset(
+    {
+        "text/xml",
+        "application/xml",
+        "application/vnd.recordare.musicxml+xml",
+        "application/vnd.recordare.musicxml",
+    }
+)
+
+# alphaTex is plain text whose meta commands start a line with a backslash
+# (\\title "...", \\tempo 120, ...): sniffing a known command identifies the format
+# without accepting arbitrary text files.
+_ALPHATEX_META_RE = re.compile(
+    rb"(?m)^[ \t]*\\(title|subtitle|artist|album|words|music|copyright|instructions"
+    rb"|notices|tab|tempo|capo|tuning|track|staff|instrument|clef|key|timesignature)\b"
+)
 
 
 def detect_format(head: bytes, filename: str) -> SourceFormat | None:
@@ -104,12 +129,33 @@ def detect_format(head: bytes, filename: str) -> SourceFormat | None:
     mime = magic.from_buffer(head, mime=True)
     if mime in _MIME_FORMATS:
         return _MIME_FORMATS[mime]
-    # ZIP-based formats (mscz, gpx): trust the container, not the exact MIME string,
-    # which varies across libmagic versions (application/zip, x-zip-compressed, octet-stream…).
+    # ZIP-based formats (mscz, gpx, mxl, capx): trust the container, not the exact
+    # MIME string, which varies across libmagic versions (application/zip,
+    # x-zip-compressed, octet-stream…).
     if "zip" in mime or zipfile.is_zipfile(io.BytesIO(head)):
         return _detect_zip_format(head)
+    ext = Path(filename).suffix.lower().lstrip(".")
+    # XML-based score formats (MusicXML, raw Capella CapXML): libmagic only reports
+    # a generic XML MIME type, so sniff root markers — an unrelated .xml file must
+    # not be accepted as a score.
+    if mime in _XML_MIMES or ext in ("musicxml", "xml", "capx"):
+        if b"score-partwise" in head or b"score-timewise" in head:
+            return SourceFormat.musicxml
+        if b"<gallery" in head or b"<pageObjects" in head:
+            return SourceFormat.capella
+        if ext == "musicxml" and mime == "application/octet-stream":
+            # Binary content renamed .musicxml (e.g. a large .mxl whose central
+            # directory is beyond the header): trust the extension-specific suffix.
+            return SourceFormat.musicxml
+        # else fall through: maybe an opaque binary with a known extension.
+    # alphaTex is plain text with backslash meta commands (official extension .atex):
+    # sniff a known command — arbitrary text files must not be accepted as scores.
+    if mime.startswith("text/") or ext in ("alphatex", "atex"):
+        if _ALPHATEX_META_RE.search(head):
+            return SourceFormat.alphatex
+        if mime.startswith("text/"):
+            return None
     if mime == "application/octet-stream":
-        ext = Path(filename).suffix.lower().lstrip(".")
         return _OPAQUE_FORMATS.get(ext)
     return None
 
@@ -118,14 +164,35 @@ def _detect_zip_format(head: bytes) -> SourceFormat | None:
     try:
         with zipfile.ZipFile(io.BytesIO(head)) as zf:
             names = set(zf.namelist())
+            container = (
+                zf.read("META-INF/container.xml") if "META-INF/container.xml" in names else b""
+            )
+            score_xml = b""
+            if "score.xml" in names:
+                with zf.open("score.xml") as entry:
+                    score_xml = entry.read(4096)
     except zipfile.BadZipFile:
         return None
-    # Only the header was read: if it is not a complete archive, fall back to the
-    # filename extension for zip-based formats.
-    if any(n == "META-INF/container.xml" or n.endswith(".mscx") for n in names):
+    # Unambiguous container declarations first.
+    if b"vnd.recordare.musicxml" in container:
+        return SourceFormat.musicxml
+    if any(n.endswith(".mscz") for n in names) or b".mscz" in container:
         return SourceFormat.mscz
     if any(n.endswith("score.gpif") or n.startswith("Content/") for n in names):
         return SourceFormat.gpx
+    # A score.xml entry is either a compressed MusicXML (.mxl — MuseScore writes a
+    # container without media-type) or a Capella .capx: sniff the document root to
+    # tell them apart (MusicXML root is score-partwise, CapXML root is <score>).
+    if score_xml:
+        if b"score-partwise" in score_xml or b"score-timewise" in score_xml:
+            return SourceFormat.musicxml
+        if b"<score" in score_xml:
+            return SourceFormat.capella
+    if container and (b'.musicxml"' in container or b'.xml"' in container):
+        return SourceFormat.musicxml
+    if "META-INF/container.xml" in names:
+        # Legacy fallback: any other container.xml zip was classified as mscz.
+        return SourceFormat.mscz
     return None
 
 
@@ -741,6 +808,9 @@ _SOURCE_FORMAT_LABELS: dict[str, str] = {
     SourceFormat.gp.value: "Guitar Pro (.gp)",
     SourceFormat.gpx.value: "Guitar Pro (.gpx)",
     SourceFormat.gp5.value: "Guitar Pro 5 (.gp5)",
+    SourceFormat.musicxml.value: "MusicXML (.musicxml/.xml/.mxl)",
+    SourceFormat.alphatex.value: "alphaTex",
+    SourceFormat.capella.value: "Capella (.capx)",
     SourceFormat.pdf.value: "PDF",
     SourceFormat.midi.value: "MIDI (.mid)",
     SourceFormat.mp3.value: "MP3 audio",
@@ -816,8 +886,8 @@ def export_pdf(
 
     Any library member may trigger it (a derived file is a cache of files they can
     already read). Always re-queues (202 ``queued``) so each click regenerates and
-    overwrites the cached PDF. 409 when the source is not a notation format
-    (PDF/MIDI/audio).
+    overwrites the cached PDF. 409 when MuseScore cannot read the source format
+    (PDF/MIDI/audio, alphaTex, Capella).
     """
     score = get_score_with_access(score_id, None, user, db)
     source = score.source_files[0] if score.source_files else None
@@ -825,7 +895,10 @@ def export_pdf(
         fmt = source.format.value if source is not None else None
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"PDF export is only available for notation sources, not {fmt!r}",
+            detail=(
+                f"PDF export is not available for {fmt!r} sources "
+                "(MuseScore cannot read this format)"
+            ),
         )
     worker.enqueue_pdf_export(score.id)
     response.status_code = status.HTTP_202_ACCEPTED
@@ -882,16 +955,19 @@ def get_player_info(
     db: Session = Depends(get_db),
 ) -> ScorePlayerOut:
     """Routing info for the player page. ``playable`` is True for ready scores with a
-    derived MusicXML (.mxl, converted .mscz) or with a Guitar Pro source file that
-    alphaTab imports natively (tablature preserved — GP files are never converted via
-    MuseScore). ``play_file_id`` is the file the player loads: the .mxl when present,
-    otherwise the GP source file. PDF scores are routed to the PDF player (M4)."""
+    derived MusicXML (.mxl, converted .mscz) or with a source file alphaTab imports
+    natively — Guitar Pro (tablature preserved), MusicXML (.musicxml/.xml/.mxl),
+    alphaTex or Capella (.capx); those are never converted via MuseScore.
+    ``play_file_id`` is the file the player loads: the derived .mxl when present,
+    otherwise the native source file. PDF scores are routed to the PDF player (M4)."""
     score = get_score_with_access(score_id, None, user, db)
     musicxml = next((f for f in score.derived_files if f.kind == DerivedKind.musicxml), None)
     source_format = score.source_files[0].format if score.source_files else None
-    gp_source = next((f for f in score.source_files if f.format in ALPHATAB_NATIVE_FORMATS), None)
+    native_source = next(
+        (f for f in score.source_files if f.format in ALPHATAB_NATIVE_FORMATS), None
+    )
     ready = score.status == ScoreStatus.ready
-    play_file = musicxml or gp_source
+    play_file = musicxml or native_source
     return ScorePlayerOut(
         score_id=score.id,
         title=score.title,

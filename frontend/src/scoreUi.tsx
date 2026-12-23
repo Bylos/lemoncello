@@ -7,14 +7,18 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 /** Automatic source-type badge: brand color of the matching app — Adobe (Acrobat)
- * red for PDF, MuseScore blue, Guitar Pro orange. Always shown, never removable:
- * it is derived from the source file, not stored in the score's tags. A small music
- * note is added next to the PDF badge while the score has audio tracks. */
+ * red for PDF, MuseScore blue, Guitar Pro orange, MusicXML green, alphaTex violet,
+ * Capella teal. Always shown, never removable: it is derived from the source file,
+ * not stored in the score's tags. A small music note is added next to the PDF badge
+ * while the score has audio tracks. */
 export const SOURCE_BADGES: Record<string, { label: string; color: string }> = {
   mscz: { label: "MuseScore", color: "#0065bf" },
   gp: { label: "Guitar Pro", color: "#f58220" },
   gpx: { label: "Guitar Pro", color: "#f58220" },
   gp5: { label: "Guitar Pro", color: "#f58220" },
+  musicxml: { label: "MusicXML", color: "#2f9e44" },
+  alphatex: { label: "alphaTex", color: "#7c3aed" },
+  capella: { label: "Capella", color: "#0f766e" },
   pdf: { label: "PDF", color: "#fa0f00" },
 };
 
@@ -44,9 +48,17 @@ export function SourceBadges({ score }: { score: Score }) {
   );
 }
 
-/** Guitar Pro formats (GP3-GP8) are imported natively by alphaTab, tablature kept —
- * they never go through the MuseScore conversion and are playable from the source file. */
-export const ALPHATAB_NATIVE_FORMATS = new Set(["gp", "gpx", "gp5"]);
+/** Formats imported natively by alphaTab — they never go through the MuseScore
+ * conversion and are playable from the source file: Guitar Pro (GP3-GP8, tablature
+ * kept), MusicXML (.musicxml/.xml/.mxl), alphaTex (plain text) and Capella (.capx). */
+export const ALPHATAB_NATIVE_FORMATS = new Set([
+  "gp",
+  "gpx",
+  "gp5",
+  "musicxml",
+  "alphatex",
+  "capella",
+]);
 
 /** Ready scores with a derived .mxl (converted .mscz) or a native Guitar Pro source
  * file open in the notation player. */

@@ -32,7 +32,8 @@ interface MixerRow {
 }
 
 /** Playable in the notation player with a file alphaTab loads: the derived .mxl
- * (converted .mscz) or a Guitar Pro source file (GP3-GP8, tablature preserved). */
+ * (converted .mscz) or a natively-imported source file (Guitar Pro GP3-GP8,
+ * tablature preserved, MusicXML, alphaTex or Capella). */
 function playableInNotationPlayer(p: ScorePlayerOut | undefined): boolean {
   return !!p?.playable && !!p.play_file_id;
 }
@@ -311,8 +312,9 @@ export default function Player() {
       try {
         // Cache the bytes: the api is recreated on zoom change and must not refetch.
         if (!scoreBytesRef.current) {
-          // .mxl (converted .mscz) or the Guitar Pro source file — alphaTab detects
-          // the format from the bytes and imports GP natively, tablature included.
+          // .mxl (converted .mscz) or a natively-imported source file (Guitar Pro,
+          // MusicXML, alphaTex, Capella) — alphaTab detects the format from the
+          // bytes and imports it natively, tablature included.
           const scoreFile = await apiBlob(
             `/scores/${id}/files/${player.play_file_id}/download`,
           );

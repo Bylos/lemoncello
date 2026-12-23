@@ -6,7 +6,15 @@ import uuid
 import zipfile
 
 import pytest
-from conftest import PDF_BYTES, mscz_bytes
+from conftest import (
+    ALPHATEX_BYTES,
+    CAPXML_BYTES,
+    MUSICXML_BYTES,
+    PDF_BYTES,
+    capx_bytes,
+    mscz_bytes,
+    mxl_bytes,
+)
 
 
 def _upload(client, headers, library_id, filename, content, title=None):
@@ -87,6 +95,95 @@ def test_upload_gp3_gp4_detected_by_extension(client, admin, library, enqueued_c
         assert r.json()["source_files"][0]["format"] == fmt
         assert r.json()["status"] == "ready"
     assert len(enqueued_conversions) == 0
+
+
+def test_upload_musicxml_ready_without_conversion(client, admin, library, enqueued_conversions):
+    """MusicXML is read directly by alphaTab: ready at upload, never enqueued for
+    conversion, and title/composer are pre-filled from the document itself."""
+    r = _upload(client, admin["headers"], library["id"], "etude.musicxml", MUSICXML_BYTES)
+    assert r.status_code == 201, r.text
+    score = r.json()
+    assert score["source_files"][0]["format"] == "musicxml"
+    assert score["status"] == "ready"
+    assert score["title"] == "Etude in C"
+    assert score["composer"] == "Jane Composer"
+    assert score["derived_files"] == []
+    assert enqueued_conversions == []
+
+
+def test_upload_mxl_compressed_musicxml_detected_via_container(client, admin, library):
+    """A .mxl zip must be detected as MusicXML via its container rootfile — not as
+    mscz (both formats ship a META-INF/container.xml)."""
+    r = _upload(client, admin["headers"], library["id"], "etude.mxl", mxl_bytes())
+    assert r.status_code == 201, r.text
+    assert r.json()["source_files"][0]["format"] == "musicxml"
+    assert r.json()["status"] == "ready"
+
+
+def test_upload_mxl_with_musescore_style_container(client, admin, library):
+    """Regression: MuseScore-written .mxl containers declare no media-type, only
+    full-path="score.xml" — detection must still see MusicXML, not mscz."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr(
+            "META-INF/container.xml",
+            '<container><rootfiles><rootfile full-path="score.xml">'
+            "</rootfile></rootfiles></container>",
+        )
+        zf.writestr("score.xml", MUSICXML_BYTES)
+    r = _upload(client, admin["headers"], library["id"], "etude.mxl", buf.getvalue())
+    assert r.status_code == 201, r.text
+    assert r.json()["source_files"][0]["format"] == "musicxml"
+
+
+def test_upload_non_musicxml_xml_rejected(client, admin, library):
+    """An unrelated XML document is not a score: the root-element sniff rejects it,
+    and a plain-text file renamed .musicxml is rejected too (extension trust only
+    applies to binary content)."""
+    r = _upload(client, admin["headers"], library["id"], "random.xml", b"<foo><bar/></foo>")
+    assert r.status_code == 415
+    r = _upload(client, admin["headers"], library["id"], "fake.musicxml", b"plain text")
+    assert r.status_code == 415
+
+
+def test_upload_alphatex_ready_without_conversion(client, admin, library, enqueued_conversions):
+    """alphaTex is plain text read directly by alphaTab: ready at upload, never
+    enqueued, title/composer pre-filled from the \\title/\\music meta commands."""
+    r = _upload(client, admin["headers"], library["id"], "etude.alphatex", ALPHATEX_BYTES)
+    assert r.status_code == 201, r.text
+    score = r.json()
+    assert score["source_files"][0]["format"] == "alphatex"
+    assert score["status"] == "ready"
+    assert score["title"] == "Etude alphaTex"
+    assert score["composer"] == "Jane Composer"
+    assert score["derived_files"] == []
+    assert enqueued_conversions == []
+
+
+def test_upload_capx_detected_via_score_xml_entry(client, admin, library):
+    """A .capx zip holds its CapXML in a score.xml entry — detected as Capella, not
+    confused with a compressed MusicXML .mxl (which also has a score.xml entry)."""
+    r = _upload(client, admin["headers"], library["id"], "etude.capx", capx_bytes())
+    assert r.status_code == 201, r.text
+    assert r.json()["source_files"][0]["format"] == "capella"
+    assert r.json()["status"] == "ready"
+
+
+def test_upload_raw_capxml_detected(client, admin, library):
+    """Raw CapXML (no zip) is detected via its distinctive <gallery>/<pageObjects>
+    markers, not as generic XML."""
+    r = _upload(client, admin["headers"], library["id"], "etude.xml", CAPXML_BYTES)
+    assert r.status_code == 201, r.text
+    assert r.json()["source_files"][0]["format"] == "capella"
+
+
+def test_upload_plain_text_rejected(client, admin, library):
+    """Arbitrary text is not alphaTex: without a known backslash meta command the
+    upload is rejected, even with an .alphatex extension."""
+    r = _upload(client, admin["headers"], library["id"], "notes.txt", b"just some text")
+    assert r.status_code == 415
+    r = _upload(client, admin["headers"], library["id"], "fake.alphatex", b"plain text")
+    assert r.status_code == 415
 
 
 def test_duplicate_upload_detected_via_checksum(client, admin, library, uploaded_pdf):

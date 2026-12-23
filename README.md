@@ -19,17 +19,17 @@ browse it from any browser, and play it back with synchronized audio.
 
 ## Features
 
-- Score formats: MuseScore (`.mscz`), Guitar Pro (`.gp` / `.gp3` / `.gp4` / `.gp5` / `.gpx`), PDF
-  - **MuseScore (`.mscz`)**: converted to an internal compressed MusicXML (`.mxl`) by MuseScore 4 headless, rendered with AlphaTab / AlphaSynth
-  - **Guitar Pro (GP3-GP8)**: read directly; playable immediately after upload (using AlphaTab / AlphaSynth)
+- Score formats: MuseScore (`.mscz`), Guitar Pro (`.gp` / `.gp3` / `.gp4` / `.gp5` / `.gpx`), MusicXML (`.musicxml` / `.xml` / `.mxl`), alphaTex, Capella (`.capx`), PDF
+  - **Guitar Pro (GP3-GP8), MusicXML, Capella, alphaTex**: read directly by AlphaTab (natively supported format); playable immediately after upload
+  - **MuseScore**: converted to an internal compressed MusicXML (`.mxl`) by MuseScore 4 headless, rendered with AlphaTab / AlphaSynth
   - **PDF**: manual page turning (keyboard, click, tap), with optional associated audio tracks (MP3/OGG, or MIDI rendered to MP3); 
   **automatic page turning** synchronized on the audio track via per-track page markers ("this page starts here" button)
-- Notation player: per-track mute/solo/volume, playback cursor, per-user playback settings; notation display modes (tablature / standard / both), layout selector (parchment with variable bar widths by default), track focus selector and fullscreen mode
-- Download: original source file PDF / MuseScore / Guitar Pro / MIDI / audio, converted MusicXML `.mxl`
+- Notation player: per-track mute/solo/volume, playback cursor, per-user playback settings; notation display modes (tablature / standard / both), layout selector (parchment with variable bar widths by default), **track focus** selector and **fullscreen** mode
+- Download: original source file PDF / MuseScore / Guitar Pro / MusicXML / alphaTex / Capella / MIDI / audio, converted MusicXML `.mxl`
 - Print to PDF from the notation player toolbar based on the current rendering (layout / notation / instruments)
 - Authentication: local accounts plus optional SSO through any external OIDC provider
 - Global permission levels (guest / standard / admin) with an admin page and per-library visibility grants
-- Deployment: one-command manual install, one-command Proxmox LXC install (`proxmox-ct.sh`), Docker Compose (`ghcr.io/bylos/lemoncello`)
+- Deployment: one-command manual install (`install.sh`), one-command Proxmox LXC install (`proxmox-ct.sh`), Docker Compose (`ghcr.io/bylos/lemoncello`)
 
 **Stack**: FastAPI + PostgreSQL 16 + Celery/Redis backend, React 18 + TypeScript + Vite frontend.
 

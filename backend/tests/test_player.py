@@ -5,7 +5,7 @@ import uuid
 from pathlib import Path
 
 import pytest
-from conftest import PDF_BYTES, mscz_bytes
+from conftest import ALPHATEX_BYTES, MUSICXML_BYTES, PDF_BYTES, capx_bytes, mscz_bytes
 from sqlalchemy import select
 
 
@@ -114,6 +114,65 @@ def test_player_info_guitar_pro_is_playable_from_source_file(
     assert body["source_format"] == "gp5"
     assert body["status"] == "ready"
     # The player loads the GP source file itself, not a derived file.
+    assert body["play_file_id"] == score["source_files"][0]["id"]
+    assert score["derived_files"] == []
+
+
+def test_player_info_musicxml_is_playable_from_source_file(
+    client, admin, library, enqueued_conversions
+):
+    """MusicXML files are read directly by alphaTab: ready at upload, never converted,
+    and the player loads the source file (no derived .mxl)."""
+    r = _upload(client, admin["headers"], library["id"], "etude.musicxml", MUSICXML_BYTES)
+    assert r.status_code == 201, r.text
+    score = r.json()
+    assert score["status"] == "ready"
+    assert enqueued_conversions == []
+    r = client.get(f"/scores/{score['id']}/player", headers=admin["headers"])
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["playable"] is True
+    assert body["source_format"] == "musicxml"
+    assert body["status"] == "ready"
+    # The player loads the MusicXML source file itself, not a derived file.
+    assert body["play_file_id"] == score["source_files"][0]["id"]
+    assert score["derived_files"] == []
+
+
+def test_player_info_alphatex_is_playable_from_source_file(
+    client, admin, library, enqueued_conversions
+):
+    """alphaTex is read directly by alphaTab: ready at upload, never converted, and
+    the player loads the source file."""
+    r = _upload(client, admin["headers"], library["id"], "etude.alphatex", ALPHATEX_BYTES)
+    assert r.status_code == 201, r.text
+    score = r.json()
+    assert score["status"] == "ready"
+    assert enqueued_conversions == []
+    r = client.get(f"/scores/{score['id']}/player", headers=admin["headers"])
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["playable"] is True
+    assert body["source_format"] == "alphatex"
+    assert body["play_file_id"] == score["source_files"][0]["id"]
+    assert score["derived_files"] == []
+
+
+def test_player_info_capella_is_playable_from_source_file(
+    client, admin, library, enqueued_conversions
+):
+    """Capella .capx is read directly by alphaTab: ready at upload, never converted,
+    and the player loads the source file."""
+    r = _upload(client, admin["headers"], library["id"], "etude.capx", capx_bytes())
+    assert r.status_code == 201, r.text
+    score = r.json()
+    assert score["status"] == "ready"
+    assert enqueued_conversions == []
+    r = client.get(f"/scores/{score['id']}/player", headers=admin["headers"])
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["playable"] is True
+    assert body["source_format"] == "capella"
     assert body["play_file_id"] == score["source_files"][0]["id"]
     assert score["derived_files"] == []
 
