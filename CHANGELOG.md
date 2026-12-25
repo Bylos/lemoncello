@@ -11,15 +11,7 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
-### Fixed
-
-- **i18n key-check script hardcoded an absolute path**: `frontend/scripts/check-i18n-keys.mjs`
-  resolved the locales directory from a dev-machine absolute path, which broke
-  `pnpm build` in the Docker image build and on CI runners (ENOENT on scandir).
-  Paths are now resolved relative to the script location, so the build works
-  from any checkout location.
-
-## [1.3.0] - 2026-12-25
+## [1.3.1] - 2026-12-25
 
 ### Added
 
@@ -86,6 +78,14 @@ and date, and a fresh empty `[Unreleased]` section is opened.
   the rule — LAN address `http://<lan-ip>:8080` or public HTTPS domain behind the
   reverse proxy, never the loopback-only API port `:8000`. docs/dev/m5-verification.md
   updated accordingly.
+
+### Fixed
+
+- **i18n key-check script hardcoded an absolute path**: `frontend/scripts/check-i18n-keys.mjs`
+  resolved the locales directory from a dev-machine absolute path, which broke
+  `pnpm build` in the Docker image build and on CI runners (ENOENT on scandir).
+  Paths are now resolved relative to the script location, so the build works
+  from any checkout location.
 
 ## [1.2.0] - 2026-12-23
 
