@@ -29,6 +29,8 @@ browse it from any browser, and play it back with synchronized audio.
 - Print to PDF from the notation player toolbar based on the current rendering (layout / notation / instruments)
 - Authentication: local accounts plus optional SSO through any external OIDC provider
 - Global permission levels (guest / standard / admin) with an admin page and per-library visibility grants
+- Multilingual UI : 12 languages (English, French, Spanish, German, Portuguese, Italian, Dutch, Polish, Russian, Arabic, Chinese, Japanese) — the instance-wide interface language is set by an admin from the admin page, backend error messages stay in English.
+_Translation is made using AI and needs review_.
 - Deployment: one-command manual install (`install.sh`), one-command Proxmox LXC install (`proxmox-ct.sh`), Docker Compose (`ghcr.io/bylos/lemoncello`)
 
 **Stack**: FastAPI + PostgreSQL 16 + Celery/Redis backend, React 18 + TypeScript + Vite frontend.

@@ -13,6 +13,34 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ### Added
 
+- **Frontend internationalization (12 languages)**: the whole UI is now
+  translatable (i18next + react-i18next), with English as the source and fallback
+  language and dictionaries for French, Spanish, German, Portuguese, Italian,
+  Dutch, Polish, Russian, Arabic, Chinese (simplified) and Japanese
+  (`frontend/src/locales/`, ~200 keys covering every page, with interpolation
+  and CLDR plural rules per language — including the complex Polish/Russian and
+  six-category Arabic plurals; Arabic switches the UI to RTL — menus anchor on
+  the logical inline edge (CSS `inset-inline-end`) so they open inside the
+  screen — while the score rendering surfaces (alphaTab, PDF viewer, print
+  clone) stay explicitly LTR, notation reading left-to-right worldwide). The
+  instance-wide UI language is set by an admin from the new « Interface language »
+  section of the admin page — `GET/PUT /admin/settings/language` (admin only,
+  validated against the supported languages), stored in the new `app_settings`
+  table (Alembic migration `a7b8c9d0e1f2`) — and exposed publicly as the
+  `language` field of `GET /auth/config`, so the SPA (login page included) picks
+  it before authentication; the admin's own session switches immediately, other
+  users get the new language at their next page load. Backend error messages
+  deliberately stay in English: they are developer-facing (bug reports), not
+  user-facing UI; a database schema behind the code (migration not applied)
+  raises an explicit « run alembic upgrade head » error instead of a generic 500.
+  `frontend/scripts/check-i18n-keys.mjs` (wired into `pnpm build`, also available
+  as `pnpm check:i18n`) fails the build when a `t()` key used in the code is
+  missing from any dictionary, when locale key sets diverge, or when a plural
+  form is incomplete. Tests: `backend/tests/test_i18n.py` (default language,
+  401/403 permissions, admin round-trip, public config exposure, every supported
+  language accepted, unsupported language rejected, explicit missing-table
+  error).
+
 - **OIDC display name and portal link**: the new `OIDC_NAME` setting (default `SSO`)
   labels the login page button (« Sign in with <OIDC_NAME> ») and a
   « Back to <OIDC_NAME> » link sits under it, pointing at the new optional
