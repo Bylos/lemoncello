@@ -4,9 +4,13 @@
 // and each plural key must provide the _other form plus its CLDR plural categories.
 // Wired into `pnpm build`; also runnable standalone via `pnpm check:i18n`.
 import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const SRC = "/mnt/c/Workspace/Personnel/Projects/lemoncello/lemoncello-software/frontend/src";
+// Paths are resolved relative to this script, never absolutely: the build runs
+// from the repository root on a dev machine, from /build in the Docker image
+// and from the runner workspace in CI — all different absolute locations.
+const SRC = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
 const LOCALES = join(SRC, "locales");
 
 const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/;

@@ -11,6 +11,14 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Fixed
+
+- **i18n key-check script hardcoded an absolute path**: `frontend/scripts/check-i18n-keys.mjs`
+  resolved the locales directory from a dev-machine absolute path, which broke
+  `pnpm build` in the Docker image build and on CI runners (ENOENT on scandir).
+  Paths are now resolved relative to the script location, so the build works
+  from any checkout location.
+
 ## [1.3.0] - 2026-12-25
 
 ### Added
