@@ -76,6 +76,8 @@ def test_config_oidc_disabled_by_default(client):
     # Empty database: registration is open (bootstrap admin) and the local form shows.
     assert r.json() == {
         "oidc_enabled": False,
+        "oidc_name": "SSO",
+        "oidc_issuer": None,
         "registration_open": True,
         "local_login_visible": True,
     }
@@ -87,9 +89,19 @@ def test_config_oidc_enabled(client, oidc_on):
     r = client.get("/auth/config")
     assert r.json() == {
         "oidc_enabled": True,
+        "oidc_name": "SSO",
+        "oidc_issuer": "https://idp.example.com",
         "registration_open": True,
         "local_login_visible": True,
     }
+
+
+def test_config_oidc_name_custom(client, oidc_on, monkeypatch):
+    """OIDC_NAME labels the SSO button and the back link on the login page."""
+    monkeypatch.setattr(settings, "oidc_name", "Authentik")
+    cfg = client.get("/auth/config").json()
+    assert cfg["oidc_name"] == "Authentik"
+    assert cfg["oidc_issuer"] == "https://idp.example.com"
 
 
 def test_config_hide_local_login_only_with_oidc(client, oidc_on, monkeypatch):

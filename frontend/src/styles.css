@@ -302,6 +302,18 @@ button.tab.active {
   color: var(--accent);
 }
 
+.sso-back {
+  display: block;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.sso-back:hover {
+  color: var(--accent);
+}
+
 .form-row {
   display: flex;
   flex-direction: column;

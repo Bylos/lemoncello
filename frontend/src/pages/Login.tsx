@@ -121,8 +121,13 @@ export default function Login() {
             {/* Full-page navigation to the API route: in dev the Vite proxy forwards
                 /auth/oidc/* to the backend, in production the reverse proxy does. */}
             <a className="sso-button" href="/auth/oidc/login">
-              Sign in with SSO
+              Sign in with {config.oidc_name}
             </a>
+            {config.oidc_issuer && (
+              <a className="sso-back" href={config.oidc_issuer}>
+                ↩ Back to {config.oidc_name}
+              </a>
+            )}
           </>
         )}
       </form>

@@ -11,6 +11,13 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Added
+
+- **OIDC display name**: the new `OIDC_NAME` setting (default `SSO`) labels the login
+  page button (« Sign in with <OIDC_NAME> ») and adds a « Back to <OIDC_NAME> » link
+  under it, pointing at `OIDC_ISSUER`. Both values are exposed by the public
+  `GET /auth/config` (`oidc_name`, `oidc_issuer`).
+
 ## [1.2.0] - 2026-12-23
 
 ### Added

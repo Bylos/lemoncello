@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     oidc_client_secret: str | None = None
     # Defaults to {BASE_URL}/auth/oidc/callback when unset.
     oidc_redirect_uri: str | None = None
+    # Display name of the SSO provider on the login page: the button reads
+    # "Sign in with <OIDC_NAME>" and a "Back to <OIDC_NAME>" link (pointing at
+    # OIDC_ISSUER) sits under it. Purely cosmetic, defaults to "SSO".
+    oidc_name: str = "SSO"
 
     # OIDC-only mode: when True and OIDC is enabled, the login page shows only the
     # SSO button — the local email/password form is hidden (and stays usable via

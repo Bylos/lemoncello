@@ -64,10 +64,14 @@ class PasswordChange(BaseModel):
 class AuthConfig(BaseModel):
     """Public auth capabilities (GET /auth/config): drives the login page —
     create-account form while no local account exists (bootstrap admin),
-    SSO button when OIDC is configured, and the local form is hidden in
-    OIDC-only mode (HIDE_LOCAL_LOGIN=true)."""
+    SSO button when OIDC is configured (labelled with the OIDC_NAME display
+    name, plus a "Back to <name>" link to the issuer), and the local form is
+    hidden in OIDC-only mode (HIDE_LOCAL_LOGIN=true). The issuer is public by
+    design: starting the SSO flow redirects the browser to it anyway."""
 
     oidc_enabled: bool
+    oidc_name: str
+    oidc_issuer: str | None
     registration_open: bool
     local_login_visible: bool
 

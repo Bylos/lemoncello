@@ -52,6 +52,8 @@ def auth_config(db: Session = Depends(get_db)) -> AuthConfig:
     admin), and whether the local login form is visible (hidden in OIDC-only mode)."""
     return AuthConfig(
         oidc_enabled=oidc.oidc_enabled(),
+        oidc_name=settings.oidc_name,
+        oidc_issuer=settings.oidc_issuer,
         registration_open=_local_account_count(db) == 0,
         local_login_visible=oidc.local_login_visible(),
     )

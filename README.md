@@ -103,6 +103,7 @@ OIDC_ISSUER=https://auth.example.com/application/o/lemoncello/   # exact issuer 
 OIDC_CLIENT_ID=...
 OIDC_CLIENT_SECRET=...
 # OIDC_REDIRECT_URI=                     # defaults to {BASE_URL}/auth/oidc/callback
+# OIDC_NAME=SSO                           # login button label: "Sign in with <OIDC_NAME>"
 # HIDE_LOCAL_LOGIN=false                  # true = the login page shows only the SSO button
 ```
 
