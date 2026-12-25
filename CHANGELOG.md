@@ -11,6 +11,8 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-25
+
 ### Added
 
 - **Responsive notation-player mixer**: the mixer no longer squeezes the score
