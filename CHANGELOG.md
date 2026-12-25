@@ -22,6 +22,9 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ### Changed
 
+- **`base_url` setting default aligned** on the browser-facing origin convention:
+  `http://localhost:5173` instead of `http://localhost:8000` — only used to build
+  the default OIDC redirect URI when `BASE_URL` is unset.
 - **`BASE_URL` documented as the browser-facing origin of the instance** (used to build
   the OIDC redirect URI `{BASE_URL}/auth/oidc/callback`): `.env.example` now defaults
   to `http://localhost:5173` (the Vite dev server proxies `/auth/oidc/*` to the API on

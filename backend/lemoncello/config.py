@@ -24,7 +24,11 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://lemoncello:lemoncello@localhost:5432/lemoncello"
     redis_url: str = "redis://localhost:6379/0"
     data_dir: str = "/data"
-    base_url: str = "http://localhost:8000"
+    # Browser-facing origin of the instance, used to build the default OIDC redirect
+    # URI ({BASE_URL}/auth/oidc/callback). The default matches the dev template: the
+    # Vite server on :5173 proxies /auth/oidc/* to the API on :8000. Production: set
+    # BASE_URL to the LAN address or the public HTTPS domain behind the reverse proxy.
+    base_url: str = "http://localhost:5173"
 
     jwt_secret: str = "change-me-in-production-32bytes!!"
     jwt_algorithm: str = "HS256"
