@@ -138,13 +138,14 @@ ENCRYPTION_KEY=$(openssl rand -base64 32) APP_URL=http://localhost:1411 ./pocket
    If the physical key is troublesome, pick **“This device” / Windows Hello** instead —
    `localhost` is a secure context. Prefer Chrome or Edge for security keys.
 2. In the Pocket-ID admin: **OIDC Clients → Add client** → name « Lemoncello », redirect
-   URI `http://localhost:8000/auth/oidc/callback` → note the **Client ID** and **Client
+   URI `http://localhost:5173/auth/oidc/callback` → note the **Client ID** and **Client
    Secret**. Also create a test user (**Users**) with its own passkey — that is the account
    you will use for the SSO button.
-3. `.env` at the **repository root**:
+3. `.env` at the **repository root** (BASE_URL is the browser-facing origin: the Vite
+   dev server proxies `/auth/oidc/*` to the API on :8000):
 
 ```bash
-BASE_URL=http://localhost:8000
+BASE_URL=http://localhost:5173
 FRONTEND_URL=http://localhost:5173
 OIDC_ISSUER=http://localhost:1411
 OIDC_CLIENT_ID=<client id from Pocket-ID>
@@ -183,7 +184,7 @@ curl -s http://127.0.0.1:8000/auth/config
     logged in before (covered by `test_oidc.py`).
 
 Alternative IdP: **Keycloak** (`./kc.sh start-dev --http-port=8080`, needs Java 17+), client
-in a realm with redirect URI `http://localhost:8000/auth/oidc/callback`, then
+in a realm with redirect URI `http://localhost:5173/auth/oidc/callback`, then
 `OIDC_ISSUER=http://localhost:8080/realms/<realm>`.
 
 ## Validation criteria mapping

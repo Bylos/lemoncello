@@ -47,7 +47,7 @@ VERSION=latest
 WHEEL=""
 FRONTEND_DIST=""
 WEB_PORT=8080
-BASE_URL=http://localhost:8000
+BASE_URL=http://localhost:8080
 UPGRADE=0
 
 APP_USER=lemoncello
@@ -350,6 +350,10 @@ write_env_file() {
 DATABASE_URL=postgresql+psycopg://lemoncello:lemoncello@localhost:5432/lemoncello
 REDIS_URL=redis://localhost:6379/0
 DATA_DIR=$DATA_DIR
+# Public origin as seen from the user's browser — used to build the OIDC redirect
+# URI ({BASE_URL}/auth/oidc/callback, to register exactly at the IdP). Set it to the
+# LAN address (http://<lan-ip>:8080) or your public HTTPS domain behind the reverse
+# proxy. The API itself stays on 127.0.0.1:8000, never browser-reachable.
 BASE_URL=$BASE_URL
 FRONTEND_URL=$BASE_URL
 JWT_SECRET=$secret

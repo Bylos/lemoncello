@@ -18,6 +18,17 @@ and date, and a fresh empty `[Unreleased]` section is opened.
   under it, pointing at `OIDC_ISSUER`. Both values are exposed by the public
   `GET /auth/config` (`oidc_name`, `oidc_issuer`).
 
+### Changed
+
+- **`BASE_URL` documented as the browser-facing origin of the instance** (used to build
+  the OIDC redirect URI `{BASE_URL}/auth/oidc/callback`): `.env.example` now defaults
+  to `http://localhost:5173` (the Vite dev server proxies `/auth/oidc/*` to the API on
+  `:8000`), `scripts/install.sh` writes `http://localhost:8080` instead of
+  `http://localhost:8000` into `/etc/lemoncello.env`, and the template comments state
+  the rule — LAN address `http://<lan-ip>:8080` or public HTTPS domain behind the
+  reverse proxy, never the loopback-only API port `:8000`. docs/dev/m5-verification.md
+  updated accordingly.
+
 ## [1.2.0] - 2026-12-23
 
 ### Added
