@@ -81,6 +81,7 @@ def test_config_oidc_disabled_by_default(client):
         "oidc_issuer": None,
         "registration_open": True,
         "local_login_visible": True,
+        "language": "en",
     }
     # No SSO entry point when OIDC is not configured.
     assert client.get("/auth/oidc/login", follow_redirects=False).status_code == 404
@@ -95,6 +96,7 @@ def test_config_oidc_enabled(client, oidc_on):
         "oidc_issuer": "https://idp.example.com",
         "registration_open": True,
         "local_login_visible": True,
+        "language": "en",
     }
 
 

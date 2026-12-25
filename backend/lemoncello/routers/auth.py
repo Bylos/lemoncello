@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from lemoncello import oidc
 from lemoncello.config import settings
 from lemoncello.deps import get_current_user, get_db
+from lemoncello.i18n import get_language
 from lemoncello.models import User, UserLevel
 from lemoncello.schemas import (
     AuthConfig,
@@ -49,7 +50,9 @@ def _local_account_count(db: Session) -> int:
 def auth_config(db: Session = Depends(get_db)) -> AuthConfig:
     """Public auth capabilities for the login page: SSO availability, whether the
     create-account form is shown (only while no local account exists — the bootstrap
-    admin), and whether the local login form is visible (hidden in OIDC-only mode)."""
+    admin), and whether the local login form is visible (hidden in OIDC-only mode).
+    Also exposes the instance-wide UI language so the SPA translates itself before
+    authentication."""
     return AuthConfig(
         oidc_enabled=oidc.oidc_enabled(),
         oidc_name=settings.oidc_name,
@@ -57,6 +60,7 @@ def auth_config(db: Session = Depends(get_db)) -> AuthConfig:
         oidc_issuer=settings.oidc_issuer,
         registration_open=_local_account_count(db) == 0,
         local_login_visible=oidc.local_login_visible(),
+        language=get_language(db),
     )
 
 

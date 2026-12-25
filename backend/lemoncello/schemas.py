@@ -4,8 +4,9 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from lemoncello.i18n import SUPPORTED_LANGUAGES
 from lemoncello.models import (
     AudioFormat,
     DerivedKind,
@@ -69,7 +70,9 @@ class AuthConfig(BaseModel):
     when OIDC_HOST is set, no fallback to the issuer), and the local form is
     hidden in OIDC-only mode
     (HIDE_LOCAL_LOGIN=true). The issuer is public by design: starting the SSO
-    flow redirects the browser to it anyway."""
+    flow redirects the browser to it anyway. `language` is the instance-wide UI
+    language (admin setting) so the SPA can translate itself before authentication.
+    """
 
     oidc_enabled: bool
     oidc_name: str
@@ -77,6 +80,7 @@ class AuthConfig(BaseModel):
     oidc_issuer: str | None
     registration_open: bool
     local_login_visible: bool
+    language: str
 
 
 # --- libraries ---
@@ -150,6 +154,24 @@ class LibraryVisibilityOut(BaseModel):
 
 class VisibilityUpdate(BaseModel):
     is_restricted: bool
+
+
+class LanguageOut(BaseModel):
+    """The instance-wide UI language (admin settings)."""
+
+    language: str
+
+
+class LanguageUpdate(BaseModel):
+    language: str
+
+    @field_validator("language")
+    @classmethod
+    def supported_language(cls, v: str) -> str:
+        if v not in SUPPORTED_LANGUAGES:
+            supported = ", ".join(SUPPORTED_LANGUAGES)
+            raise ValueError(f"Unsupported language '{v}' (supported: {supported})")
+        return v
 
 
 # --- scores ---

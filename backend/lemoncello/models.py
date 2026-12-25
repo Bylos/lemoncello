@@ -310,3 +310,16 @@ class PageSync(Base):
 
     score: Mapped[Score] = relationship(back_populates="page_syncs")
     audio_track: Mapped[AudioTrack] = relationship(back_populates="page_syncs")
+
+
+class AppSetting(Base):
+    """Instance-wide key/value settings (e.g. the UI language), editable by
+    admins from the admin page. Keys are stable identifiers, not user input."""
+
+    __tablename__ = "app_settings"
+
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    value: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=_now
+    )

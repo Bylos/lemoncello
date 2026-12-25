@@ -9,11 +9,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from lemoncello.deps import get_db, require_admin
+from lemoncello.i18n import get_language, set_language
 from lemoncello.models import Library, LibraryUserGrant, User, UserLevel
 from lemoncello.schemas import (
     AdminUserCreate,
     AdminUserOut,
     AdminUserUpdate,
+    LanguageOut,
+    LanguageUpdate,
     LibraryGrantOut,
     LibraryVisibilityOut,
     VisibilityUpdate,
@@ -231,3 +234,25 @@ def remove_grant(
     db.delete(grant)
     db.commit()
     return _visibility_out(db, library)
+
+
+# --- instance settings (UI language) ---
+
+
+@router.get("/settings/language", response_model=LanguageOut)
+def read_language(
+    admin: User = Depends(require_admin), db: Session = Depends(get_db)
+) -> LanguageOut:
+    """The instance-wide UI language (default English when never set)."""
+    return LanguageOut(language=get_language(db))
+
+
+@router.put("/settings/language", response_model=LanguageOut)
+def write_language(
+    payload: LanguageUpdate,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> LanguageOut:
+    """Set the instance-wide UI language. Takes effect for every user at their
+    next page load (the SPA reads it from the public GET /auth/config)."""
+    return LanguageOut(language=set_language(db, payload.language))
