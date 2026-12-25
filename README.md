@@ -35,6 +35,18 @@ browse it from any browser, and play it back with synchronized audio.
 
 **Status**: v1.0+ (stable).
 
+## Future versions
+
+Planned future functionality includes:
+
+- **Metadata enrichment** for classical and modern music, with suggestions previewed and confirmed before changes are applied.
+- **Online annotations** for PDF and notation scores, with visibility, permissions and anchor formats decided up front.
+- **An installable PWA** for the application shell, with static assets and application updates. It requires a reverse proxy and HTTPS supplied by the user; without HTTPS, PWA installation and the service worker are unavailable in production. Offline score packages are not included at this stage.
+- **Explicit, read-only offline downloads** for individual scores and their visible annotations, with background downloads and automatic updates of online changes.
+- **Offline annotations and synchronization**, with the conflict-resolution strategy defined before implementation.
+
+Metadata that is not automatically enriched will remain manually editable. These are general directions, not fixed commitments; priorities and scope may evolve.
+
 ## Installation
 
 Lemoncello can be installed in three ways, from the most automated to the most hands-on.
@@ -142,7 +154,7 @@ Issues and pull requests are welcome: bug reports, feature requests, documentati
 fixes, new importers/formats, UI improvements — see the
 [issue tracker](https://github.com/Bylos/lemoncello/issues) and open a
 [pull request](https://github.com/Bylos/lemoncello/pulls). The
-[roadmap](docs/dev/roadmap.md) lists the planned milestones (M10 and beyond) if you
+[roadmap](docs/dev/roadmap.md) describes current development priorities if you
 want a bigger task to take on.
 
 To work on the code:

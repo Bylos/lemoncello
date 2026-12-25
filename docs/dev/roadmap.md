@@ -27,7 +27,12 @@ flowchart LR
   M6 --> M8
   M7 --> M8
   M8 --> M9["M9 Proxmox community script and Docker publication channels"]
-  M9 --> M10["M10 Metadata scrapping"]
+  M9 --> M10["M10 Metadata enrichment"]
+  M9 --> M11["M11 Installable PWA shell"]
+  M11 --> M12["M12 Read-only offline downloads"]
+  M9 --> M13["M13 Online annotations"]
+  M12 --> M14["M14 Offline annotations and synchronization"]
+  M13 --> M14
 ```
 
 ---
@@ -203,15 +208,92 @@ Depends only on M5 (not on M6) — can run in parallel with M6. **Supersedes the
 - [ ] Proxmox: one command creates the CT and installs Lemoncello unattended via `install.sh`.
 - [ ] Docker: `compose up` → green `/health` → score upload → conversion OK; image published to GHCR on tag.
 
-## M10: Metadata scraping (depends on M1) (1-2 weeks)
+## M10: Metadata enrichment (depends on M1) (1-2 weeks)
 
 **Scope**
-- **IMSLP first** (score-level metadata: composer, work title, opus…), then MusicBrainz (recording-level metadata).
-- Triggered by a manager+ from the score edition UI; results shown as a **preview before applying**; never overwrites a non-empty field without explicit confirmation.
+- Enrich only the existing user-editable fields `title`, `composer`, `genre` and `instruments`. `composer` is a functional **artist/composer** field: composer for classical music, artist or group for modern music. Do not add a `year` field.
+- **MusicBrainz first**, limited to `title` and `composer`:
+  - classical: search a **Work** and use its title and explicit composer relationship;
+  - modern: search a **Recording** and use its title and artist credit;
+  - show the entity type and the proposed value for each field so that performer and composer are not silently confused.
+- `genre` and `instruments` remain manual in this milestone. Do not automatically import MusicBrainz genre tags or turn recording performers/tablature tracks into score instrumentation.
+- Triggered by a user with metadata-edit permission (`standard` or `admin`) from the score edition UI; results shown as a **preview before applying**; never overwrites a non-empty field without explicit confirmation.
+- No external links, score/file import or download, and no new Work/Recording/Edition tables. IMSLP is only a possible later classical prototype for `title` and `composer`; Songsterr is excluded while external links are out of scope.
+- MusicBrainz API constraints: contactable `User-Agent`, at most one request/second on average per IP, handle 503 responses, and no periodic polling.
 
 **Validation criteria**
-- [ ] Search IMSLP by title/composer → preview → apply fills the empty metadata fields; existing fields untouched without confirmation.
-- [ ] MusicBrainz lookup works on a known recording; pytest with mocked HTTP responses; manual scenario in the UI.
+- [ ] Classical Work search → preview → apply fills empty `title`/`composer` fields; existing values remain untouched without explicit confirmation.
+- [ ] Modern Recording search → preview → apply fills empty `title`/`composer` fields with the recording title and artist credit.
+- [ ] `genre` and `instruments` remain manually editable and are not changed by the enrichment flow.
+- [ ] The flow adds no external link, score file or `year` value to the score.
+- [ ] Pytest with mocked HTTP responses covers Work/Recording mapping, field-preservation rules, permissions, rate limiting and 503 handling; the manual UI scenario passes.
+- [ ] The complete global quality gate remains green and blocking.
+
+## M11: Installable PWA shell
+
+**Scope**
+- Installable application shell independent of the business model: manifest, icons and static service worker.
+- Application update management.
+- Production verification of alphaTab/PDF.js assets and their workers.
+- External prerequisite: the reverse proxy and HTTPS remain the user's responsibility and are not integrated into the project. Document that PWA installation and the service worker require a secure context and are unavailable in production without user-provided HTTPS, except for localhost development.
+- No score package and no business IndexedDB schema at this stage.
+- If worker behavior with a service worker is uncertain, build a disposable prototype before M12 rather than merging a production abstraction that is not yet needed.
+
+**Validation criteria**
+- [ ] The app can be installed behind a user-provided HTTPS reverse proxy with the expected manifest and icons.
+- [ ] The static service worker serves the shell and assets, and an application update is managed correctly.
+- [ ] The documentation states the external HTTPS/reverse-proxy prerequisite and the unavailability of PWA features without HTTPS; no proxy or TLS configuration is added to the application.
+- [ ] alphaTab/PDF.js assets and workers work in the production build with the service worker enabled.
+- [ ] No score package or business IndexedDB schema is introduced, and the complete global quality gate remains green.
+
+## M12: Read-only offline downloads
+
+**Scope**
+- Explicit download, one score at a time.
+- Offline reading of files and annotations already visible to the user; local modification is excluded.
+- Data isolated per user and purged at logout.
+- Online reconnection when the JWT expires.
+- Manual package deletion.
+- Automatic updates of online modifications.
+- Background downloads.
+
+**Validation criteria**
+- [ ] A user can explicitly download one score and read its files and visible annotations offline.
+- [ ] Downloaded data is isolated between users and purged at logout.
+- [ ] An expired JWT triggers the online reconnection flow.
+- [ ] Manual package deletion removes the downloaded data.
+- [ ] Online modifications are automatically reflected in the downloaded data, and a background download can complete and be read offline.
+- [ ] No offline modification is introduced, and the complete global quality gate remains green.
+
+## M13: Online annotations
+
+**Scope**
+- Before coding, settle and document the structuring decisions: private and/or shared visibility; who can create, read, update and delete; and the PDF and alphaTab anchor formats.
+- Build the PostgreSQL schema and API for online PDF and alphaTab annotations according to those decisions.
+- If both private and shared visibility are retained, design them immediately in one table and in the authorization queries. Adding them later would require a migration and a permission rewrite.
+- The anchor model can be JSONB validated by Pydantic, with two concrete variants: PDF and notation.
+- Mutualize the automated permission tests; each reader adds only a manual anchor-positioning scenario.
+- Outside the initial scope: replies and discussions, real time, freehand drawing, mentions and notifications, and offline modification.
+
+**Validation criteria**
+- [ ] The visibility, CRUD permission matrix and anchor-format decisions are documented before implementation.
+- [ ] The PostgreSQL migration applies and the API supports the annotation lifecycle for the chosen visibility rules.
+- [ ] The mutualized automated permission tests cover every decided create/read/update/delete rule.
+- [ ] Pydantic validates both anchor variants, and the manual positioning scenario passes in each reader with stable anchors after reload.
+- [ ] The complete global quality gate remains green and blocking.
+
+## M14: Offline annotations and synchronization
+
+**Scope**
+- Add offline annotations and synchronization.
+- Define the conflict-resolution strategy before choosing or building the synchronization mechanism.
+- No generic outbox or other specific synchronization mechanism is prescribed at this stage.
+
+**Validation criteria**
+- [ ] The conflict-resolution strategy is documented, including concurrent online and offline changes.
+- [ ] The manual offline-annotation and synchronization scenario follows that strategy.
+- [ ] Conflict cases resolve according to the documented rules without violating annotation permissions.
+- [ ] The complete global quality gate remains green and blocking.
 
 ## Releases & publication channels
 
@@ -229,17 +311,6 @@ Rules:
 - The alpha (0.x) may break the config format; freeze it before the channel 2 catalog submission and the channel 3 `latest` image.
 - Support matrix: Debian 12+ and Ubuntu 24.04 LTS+ (bare metal, VM or LXC).
 - Concrete gaps vs. the current code, closed in M4 (release mechanics) and M6 (channel 1): `/health` lacks version and DB/Redis status; the version is duplicated in `pyproject.toml` and `api.py`; there is no `[project.scripts]` ops CLI; the wheel is buildable (hatchling) but no release workflow exists.
-
----
-
-## Identified risks and mitigations
-
-| Risk | Milestone | Mitigation |
-|---|---|---|
-| MuseScore CLI fails silently on some files | M2 | Always check the output file exists, not the exit code; log full stderr into `failed` |
-| alphaSynth audio fidelity insufficient to the ear | M3 | Test early with a real piece; MuseScore General soundfont as first choice |
-| Conversion performance on large volumes | M2 | Bounded Celery concurrency, a single `xvfb-run -a` at a time initially |
-| `library_roles` permissions complex to test | M1 | Parametrized tests by role × endpoint from M1, no late catch-up |
 
 ## Global validation criteria (every milestone)
 

@@ -104,7 +104,7 @@ Central entity: a logical score, independent of its files.
 | id | UUID PK | |
 | library_id | FK libraries | |
 | title | TEXT | extracted from the file at import, editable |
-| composer | TEXT NULL | |
+| composer | TEXT NULL | editable artist/composer: composer for classical works, artist or group for modern music |
 | arranger | TEXT NULL | |
 | genre / instruments / tags | TEXT[] or via a `tags` table | grid filters |
 | duration_seconds | INT NULL | computed at conversion |
@@ -197,6 +197,32 @@ stateDiagram-v2
   failed --> processing : manual retry
   ready --> processing : regeneration (converter upgrade)
 ```
+
+### 2.5. Metadata enrichment (M10)
+
+M10 enriches only the existing user-editable fields `title`, `composer`, `genre` and `instruments`. The `composer` column is a functional **artist/composer** field: it holds the composer for classical music and the artist or group for modern music. There is no `year` field in this scope.
+
+MusicBrainz is the initial external metadata source, limited to `title` and `composer`: a Work supplies the classical title and composer relationship, while a Recording supplies the modern title and artist credit. `genre` and `instruments` remain manual until their licensing and semantics are validated. In particular, recording performers and tablature tracks must not be treated as the instrumentation of a Lemoncello score.
+
+The enrichment flow is user-triggered, previewed field by field, and never overwrites a non-empty field without explicit confirmation. It does not retrieve or store external links or score files, and it does not introduce Work/Recording/Edition tables. IMSLP is only a possible later classical source for `title` and `composer`; Songsterr is excluded while external links are out of scope.
+
+### 2.7. Installable PWA shell (M11)
+
+M11 is deliberately independent of the business model and limited to an installable application shell: manifest, icons and static service worker, application updates, and production verification of alphaTab/PDF.js assets. The reverse proxy and HTTPS remain the user's responsibility and are not integrated into the project. M11 documents that PWA installation and the service worker require a secure context and are unavailable in production without user-provided HTTPS, except for localhost development. It includes no score package and no business IndexedDB schema. If worker behavior with a service worker is uncertain, a disposable prototype may be built before M11 to avoid introducing an unused production abstraction.
+
+### 2.8. Read-only offline downloads (M12)
+
+M12 provides explicit downloads, one score at a time, for offline reading of files and annotations already visible to the user. Local data is isolated per user. Manual package deletion is supported. An expired JWT requires online reconnection. Automatic updates of online changes and background downloads are included, while local modification remains outside this read-only milestone.
+
+### 2.6. Online annotations (M13)
+
+Before implementation, M13 must settle the structuring decisions: private and/or shared visibility, who can create, read, update and delete annotations, and the PDF and alphaTab anchor formats. If both visibilities are retained, they are designed immediately in one table and in the authorization queries rather than added through a later migration and permission rewrite.
+
+The anchor model can use JSONB validated by Pydantic, with two concrete variants: PDF and notation. Automated permission tests are shared across readers; each reader adds only a manual anchor-positioning scenario. Replies and discussions, real time, freehand drawing, mentions and notifications, and offline modification are outside the initial scope.
+
+### 2.9. Offline annotations and synchronization (M14)
+
+M14 adds offline annotations and their synchronization. Its first structuring task is to define the conflict-resolution strategy; no particular queue, outbox or synchronization mechanism is prescribed before that decision.
 
 ## 3. Technology choices per component
 
@@ -293,7 +319,9 @@ Transport bar identical in both modes; the per-track mixer applies to the notati
 
 **Network scope**: the application serves **plain HTTP on a local port** (e.g. `127.0.0.1:8000` or the LXC's LAN IP). **TLS, HTTPS, domain name and reverse proxy are out of the application's scope**: the user is responsible for adding the necessary security in front of it (Caddy, Nginx, Traefik, or an existing central reverse proxy). The application embeds no certificate and no proxy configuration; it only handles standard forwarding headers (`X-Forwarded-For`, etc.) via ASGI, and the public base URL is a parameter (`BASE_URL`) used for OIDC redirects and generated links.
 
-**Documented edge requirements** (user's responsibility): an HTTP proxy to the application's local port, a sufficiently large upload limit for score files (e.g. 100 MB), HTTPS recommended when exposed to the Internet and **effectively required for OIDC** (stable callback URL and secure browser context).
+These statements remain valid for M12: the project does not add HTTPS or reverse-proxy configuration.
+
+**Documented edge requirements** (user's responsibility): an HTTP proxy to the application's local port, a sufficiently large upload limit for score files (e.g. 100 MB), HTTPS recommended when exposed to the Internet and **effectively required for OIDC** (stable callback URL and secure browser context). From M12, user-provided HTTPS is also required for PWA installation and the service worker in production; without it, those PWA features are unavailable, except for localhost development.
 
 #### Installation procedure (to be maintained in the project, e.g. `docs/install-lxc.md`)
 
@@ -335,3 +363,9 @@ The only GPL component (MuseScore) is isolated as a containerized subprocess.
 4. **PDF player**: PDF.js + `<audio>`, manual page turning; MIDI via alphaTab.
 5. **OIDC compatibility**: generic OIDC client (authlib), compatible with any external IdP; no embedded IdP.
 6. **M8**: download with format choice and automatic PDF page turning (`page_syncs`).
+7. **Publication channels**: Proxmox and Docker Compose distribution.
+8. **Metadata enrichment**: user-reviewed suggestions from external music catalogs.
+9. **Installable PWA shell**: static shell/assets and application updates, with user-provided HTTPS as an external prerequisite.
+10. **Read-only offline downloads**: explicit per-score downloads, visible annotations, per-user isolation, background downloads and automatic updates.
+11. **Online annotations**: PDF/alphaTab annotations with visibility and CRUD permissions decided up front, plus stable anchors.
+12. **Offline annotations and synchronization**: conflict-resolution strategy defined before the synchronization mechanism.
