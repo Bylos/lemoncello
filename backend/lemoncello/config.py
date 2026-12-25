@@ -37,9 +37,14 @@ class Settings(BaseSettings):
     # Defaults to {BASE_URL}/auth/oidc/callback when unset.
     oidc_redirect_uri: str | None = None
     # Display name of the SSO provider on the login page: the button reads
-    # "Sign in with <OIDC_NAME>" and a "Back to <OIDC_NAME>" link (pointing at
-    # OIDC_ISSUER) sits under it. Purely cosmetic, defaults to "SSO".
+    # "Sign in with <OIDC_NAME>" and a "Back to <OIDC_NAME>" link sits under it.
+    # Purely cosmetic, defaults to "SSO".
     oidc_name: str = "SSO"
+    # Base URL of the identity provider (e.g. https://my-authentik.com), targeted by
+    # the login page "Back to <OIDC_NAME>" link — distinct from OIDC_ISSUER, which
+    # must stay the exact issuer advertised by the IdP. The link is shown only when
+    # OIDC_HOST is set (no fallback to the issuer).
+    oidc_host: str | None = None
 
     # OIDC-only mode: when True and OIDC is enabled, the login page shows only the
     # SSO button — the local email/password form is hidden (and stays usable via

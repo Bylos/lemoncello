@@ -29,6 +29,10 @@ export default function Login() {
   );
   const [busy, setBusy] = useState(false);
 
+  // Target of the "Back to" link: the OIDC_HOST portal only — no fallback to
+  // the issuer, and no link at all when OIDC_HOST is unset.
+  const oidcBackUrl = config?.oidc_host || null;
+
   useEffect(() => {
     api<AuthConfig>("/auth/config")
       .then((c) => {
@@ -123,8 +127,8 @@ export default function Login() {
             <a className="sso-button" href="/auth/oidc/login">
               Sign in with {config.oidc_name}
             </a>
-            {config.oidc_issuer && (
-              <a className="sso-back" href={config.oidc_issuer}>
+            {oidcBackUrl && (
+              <a className="sso-back" href={oidcBackUrl}>
                 ↩ Back to {config.oidc_name}
               </a>
             )}

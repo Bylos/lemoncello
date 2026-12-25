@@ -357,11 +357,15 @@ DATA_DIR=$DATA_DIR
 BASE_URL=$BASE_URL
 FRONTEND_URL=$BASE_URL
 JWT_SECRET=$secret
-# OIDC single sign-on (optional; leave unset to disable — local accounts only)
-# OIDC_ISSUER=
+# OIDC single sign-on (optional — SSO is disabled when OIDC_ISSUER/CLIENT_ID/CLIENT_SECRET
+# are unset; the app is an OIDC client only, no IdP is embedded)
+# OIDC_HOST=https://auth.example.com
+# OIDC_ISSUER=https://auth.example.com/application/o/lemoncello/
 # OIDC_CLIENT_ID=
 # OIDC_CLIENT_SECRET=
 # OIDC_REDIRECT_URI=   (defaults to {BASE_URL}/auth/oidc/callback)
+# OIDC_NAME=SSO   (display name on the login page: "Sign in with <OIDC_NAME>" button
+# plus a "Back to <OIDC_NAME>" link pointing at OIDC_HOST)
 # HIDE_LOCAL_LOGIN=false   (true = login page shows only the SSO button; OIDC only.
 # Self-registration is bootstrap-only: the first local account on an empty server
 # becomes the admin, then accounts are created by an admin)

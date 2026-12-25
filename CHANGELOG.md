@@ -13,10 +13,12 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ### Added
 
-- **OIDC display name**: the new `OIDC_NAME` setting (default `SSO`) labels the login
-  page button (« Sign in with <OIDC_NAME> ») and adds a « Back to <OIDC_NAME> » link
-  under it, pointing at `OIDC_ISSUER`. Both values are exposed by the public
-  `GET /auth/config` (`oidc_name`, `oidc_issuer`).
+- **OIDC display name and portal link**: the new `OIDC_NAME` setting (default `SSO`)
+  labels the login page button (« Sign in with <OIDC_NAME> ») and a
+  « Back to <OIDC_NAME> » link sits under it, pointing at the new optional
+  `OIDC_HOST` setting (base URL of the IdP, e.g. `https://my-authentik.com`) —
+  the link is shown only when `OIDC_HOST` is set, with no fallback to the
+  issuer. `GET /auth/config` exposes `oidc_name`, `oidc_host` and `oidc_issuer`.
 
 ### Changed
 

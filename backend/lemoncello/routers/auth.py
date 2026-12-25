@@ -53,6 +53,7 @@ def auth_config(db: Session = Depends(get_db)) -> AuthConfig:
     return AuthConfig(
         oidc_enabled=oidc.oidc_enabled(),
         oidc_name=settings.oidc_name,
+        oidc_host=settings.oidc_host,
         oidc_issuer=settings.oidc_issuer,
         registration_open=_local_account_count(db) == 0,
         local_login_visible=oidc.local_login_visible(),

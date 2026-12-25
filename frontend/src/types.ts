@@ -15,11 +15,13 @@ export interface User {
 
 /** Public auth capabilities (GET /auth/config): drives the login page — create-account
  * form while no local account exists (bootstrap admin), SSO button when OIDC is
- * configured (labelled with oidc_name, plus a "Back to" link to oidc_issuer),
- * local form hidden in OIDC-only mode. */
+ * configured (labelled with oidc_name, plus a "Back to" link to oidc_host — shown
+ * only when oidc_host is set, no fallback to the issuer), local form hidden in
+ * OIDC-only mode. */
 export interface AuthConfig {
   oidc_enabled: boolean;
   oidc_name: string;
+  oidc_host: string | null;
   oidc_issuer: string | null;
   registration_open: boolean;
   local_login_visible: boolean;

@@ -261,11 +261,11 @@ Python is the right choice here: the backend is orchestration; all audio/notatio
 |---|---|
 | SSO compatibility | **generic OIDC client**: discovery (`.well-known/openid-configuration`), Authorization Code + PKCE flow, token exchange, `sub` → user mapping |
 | API-side library | **authlib** (Python) |
-| Configuration | environment variables: `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI`; OIDC disabled when unset |
+| Configuration | environment variables: `OIDC_HOST` (base URL of the IdP, e.g. `https://my-authentik.com` — target of the login page back link, shown only when set, no fallback to the issuer), `OIDC_ISSUER` (exact issuer advertised by the IdP), `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI`, `OIDC_NAME` (login page label: button + back link, default `SSO`); OIDC disabled when unset |
 | Direct authentication | local accounts, **argon2id** hashing (passlib); account creation always supported (mandatory when OIDC is disabled, configurable server-side otherwise) |
 | OIDC auto-provisioning | **on first OIDC login, an account is created automatically** if none exists (matching on `oidc_subject`, then on email depending on settings); otherwise the existing account is used |
 | Roles | application-level (admin, library_role); the IdP only provides identity, optional group claim for automatic admin role |
-| UX | login form with email + password fields, **plus a "Sign in with SSO" button shown only if OIDC is enabled in the server settings** |
+| UX | login form with email + password fields, **plus a "Sign in with <OIDC_NAME>" button shown only if OIDC is enabled in the server settings, and a "Back to <OIDC_NAME>" link shown only when `OIDC_HOST` is set** |
 
 The two modes coexist: a user can have a local account, an OIDC account, or both linked (same `users` row, both `password_hash` and `oidc_subject` set).
 

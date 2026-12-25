@@ -97,14 +97,15 @@ env file (`/etc/lemoncello.env` for the LXC/manual installs, `lemoncello.env` ne
 (`systemctl restart lemoncello-api lemoncello-worker`, or `docker compose up -d` again):
 
 ```bash
-BASE_URL=https://scores.example.com       # public HTTPS URL — required for OIDC redirects
+BASE_URL=https://scores.example.com       # public origin of the instance, as seen from the browser — builds the redirect URI below
 FRONTEND_URL=https://scores.example.com   # same origin, served through your reverse proxy
+OIDC_HOST=https://auth.example.com        # base URL of the issuer
 OIDC_ISSUER=https://auth.example.com/application/o/lemoncello/   # exact issuer advertised by the IdP (trailing slash optional)
 OIDC_CLIENT_ID=...
 OIDC_CLIENT_SECRET=...
-# OIDC_REDIRECT_URI=                     # defaults to {BASE_URL}/auth/oidc/callback
-# OIDC_NAME=SSO                           # login button label: "Sign in with <OIDC_NAME>"
-# HIDE_LOCAL_LOGIN=false                  # true = the login page shows only the SSO button
+# OIDC_REDIRECT_URI=                      # defaults to {BASE_URL}/auth/oidc/callback
+# OIDC_NAME=SSO                           # login page label: "Sign in with <OIDC_NAME>" button + "Back to <OIDC_NAME>" link
+# HIDE_LOCAL_LOGIN=false                  # true = the login page shows only the SSO button (ignored when OIDC is off)
 ```
 
 Register this redirect URI at the IdP:
@@ -124,7 +125,11 @@ scores.example.com {
 Example with Authentik: create an OAuth2/OpenID provider (confidential client, the
 redirect URI above, scopes `openid`/`email`/`profile`), then an application bound to that
 provider, and use the provider's issuer URL
-(`https://<authentik-host>/application/o/<app-slug>/`) as `OIDC_ISSUER`.
+(`https://<authentik-host>/application/o/<app-slug>/`) as `OIDC_ISSUER`. Set
+`OIDC_HOST=https://<authentik-host>` (the portal root, without the
+`/application/o/<app-slug>/` path) so the login page's back link returns to the
+Authentik portal, and `OIDC_NAME` to the label you want on the SSO button and the
+back link (default `SSO`).
 
 Accounts are matched by email: the first OIDC login with a given email creates the
 account (or links it to the existing local account). The bootstrap admin is still the

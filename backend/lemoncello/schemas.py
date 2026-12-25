@@ -65,12 +65,15 @@ class AuthConfig(BaseModel):
     """Public auth capabilities (GET /auth/config): drives the login page —
     create-account form while no local account exists (bootstrap admin),
     SSO button when OIDC is configured (labelled with the OIDC_NAME display
-    name, plus a "Back to <name>" link to the issuer), and the local form is
-    hidden in OIDC-only mode (HIDE_LOCAL_LOGIN=true). The issuer is public by
-    design: starting the SSO flow redirects the browser to it anyway."""
+    name, plus a "Back to <name>" link to the OIDC_HOST portal — shown only
+    when OIDC_HOST is set, no fallback to the issuer), and the local form is
+    hidden in OIDC-only mode
+    (HIDE_LOCAL_LOGIN=true). The issuer is public by design: starting the SSO
+    flow redirects the browser to it anyway."""
 
     oidc_enabled: bool
     oidc_name: str
+    oidc_host: str | None
     oidc_issuer: str | None
     registration_open: bool
     local_login_visible: bool

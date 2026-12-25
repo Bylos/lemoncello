@@ -77,6 +77,7 @@ def test_config_oidc_disabled_by_default(client):
     assert r.json() == {
         "oidc_enabled": False,
         "oidc_name": "SSO",
+        "oidc_host": None,
         "oidc_issuer": None,
         "registration_open": True,
         "local_login_visible": True,
@@ -90,6 +91,7 @@ def test_config_oidc_enabled(client, oidc_on):
     assert r.json() == {
         "oidc_enabled": True,
         "oidc_name": "SSO",
+        "oidc_host": None,
         "oidc_issuer": "https://idp.example.com",
         "registration_open": True,
         "local_login_visible": True,
@@ -101,6 +103,15 @@ def test_config_oidc_name_custom(client, oidc_on, monkeypatch):
     monkeypatch.setattr(settings, "oidc_name", "Authentik")
     cfg = client.get("/auth/config").json()
     assert cfg["oidc_name"] == "Authentik"
+    assert cfg["oidc_issuer"] == "https://idp.example.com"
+
+
+def test_config_oidc_host_portal_url(client, oidc_on, monkeypatch):
+    """OIDC_HOST is the portal URL targeted by the login page back link,
+    distinct from the issuer advertised by the IdP."""
+    monkeypatch.setattr(settings, "oidc_host", "https://auth.example.com")
+    cfg = client.get("/auth/config").json()
+    assert cfg["oidc_host"] == "https://auth.example.com"
     assert cfg["oidc_issuer"] == "https://idp.example.com"
 
 
