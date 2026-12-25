@@ -1,10 +1,13 @@
 import { useState, type FormEvent } from "react";
 
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ApiError } from "../api";
 
 import { useAuth } from "../auth";
+
+import { applyLanguage, LANGUAGE_NAMES, SUPPORTED_LANGUAGES } from "../i18n";
 
 import type { AdminUser, LibraryVisibility, UserLevel } from "../types";
 
@@ -18,6 +21,7 @@ function levelBadgeClass(level: UserLevel): string {
  * registration gate). */
 function CreateUserForm() {
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -47,7 +51,7 @@ function CreateUserForm() {
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
       queryClient.invalidateQueries({ queryKey: ["admin-libraries"] });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Creation failed");
+      setError(err instanceof ApiError ? err.message : t("admin.creationFailed"));
     } finally {
       setSaving(false);
     }
@@ -55,13 +59,13 @@ function CreateUserForm() {
 
   return (
     <form className="card admin-create-form" onSubmit={submit}>
-      <h3>Create a local user</h3>
+      <h3>{t("admin.createLocalUser")}</h3>
       {error && <p className="error small">{error}</p>}
       <table className="form-table">
         <tbody>
           <tr>
             <td>
-              <label htmlFor="cu-email">Email</label>
+              <label htmlFor="cu-email">{t("common.email")}</label>
             </td>
             <td>
               <input
@@ -75,7 +79,7 @@ function CreateUserForm() {
           </tr>
           <tr>
             <td>
-              <label htmlFor="cu-password">Password (min 8 chars)</label>
+              <label htmlFor="cu-password">{t("admin.passwordMin8")}</label>
             </td>
             <td>
               <input
@@ -90,7 +94,7 @@ function CreateUserForm() {
           </tr>
           <tr>
             <td>
-              <label htmlFor="cu-name">Display name</label>
+              <label htmlFor="cu-name">{t("common.displayName")}</label>
             </td>
             <td>
               <input
@@ -103,7 +107,7 @@ function CreateUserForm() {
           </tr>
           <tr>
             <td>
-              <label htmlFor="cu-level">Level</label>
+              <label htmlFor="cu-level">{t("common.level")}</label>
             </td>
             <td>
               <select
@@ -113,7 +117,7 @@ function CreateUserForm() {
               >
                 {LEVELS.map((l) => (
                   <option key={l} value={l}>
-                    {l}
+                    {t(`levels.${l}`)}
                   </option>
                 ))}
               </select>
@@ -123,7 +127,7 @@ function CreateUserForm() {
       </table>
       <div className="modal-actions">
         <button type="submit" disabled={saving}>
-          {saving ? "Creating…" : "Create user"}
+          {saving ? t("admin.creating") : t("admin.createUser")}
         </button>
       </div>
     </form>
@@ -133,6 +137,7 @@ function CreateUserForm() {
 function UsersTable() {
   const queryClient = useQueryClient();
   const { user: currentUser } = useAuth();
+  const { t } = useTranslation();
   const [error, setError] = useState<string | null>(null);
   const { data: users, isLoading } = useQuery({
     queryKey: ["admin-users"],
@@ -150,7 +155,7 @@ function UsersTable() {
       setError(null);
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
     },
-    onError: (err) => setError(err instanceof ApiError ? err.message : "Level change failed"),
+    onError: (err) => setError(err instanceof ApiError ? err.message : t("admin.levelChangeFailed")),
   });
 
   const deleteUser = useMutation({
@@ -160,21 +165,21 @@ function UsersTable() {
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
       queryClient.invalidateQueries({ queryKey: ["admin-libraries"] });
     },
-    onError: (err) => setError(err instanceof ApiError ? err.message : "Delete failed"),
+    onError: (err) => setError(err instanceof ApiError ? err.message : t("common.deleteFailed")),
   });
 
   return (
     <section>
-      <h3>Users</h3>
+      <h3>{t("admin.users")}</h3>
       {error && <p className="error small">{error}</p>}
-      {isLoading && <p>Loading…</p>}
+      {isLoading && <p>{t("common.loading")}</p>}
       <table className="score-table">
         <thead>
           <tr>
-            <th>User</th>
-            <th>Email</th>
-            <th>Accounts</th>
-            <th>Level</th>
+            <th>{t("admin.user")}</th>
+            <th>{t("common.email")}</th>
+            <th>{t("admin.accounts")}</th>
+            <th>{t("common.level")}</th>
             <th />
           </tr>
         </thead>
@@ -184,7 +189,7 @@ function UsersTable() {
               <td>{u.display_name}</td>
               <td className="small">{u.email}</td>
               <td className="small">
-                {u.has_password && <span className="chip">local</span>}
+                {u.has_password && <span className="chip">{t("admin.localChip")}</span>}
                 {u.has_oidc && <span className="chip">SSO</span>}
               </td>
               <td>
@@ -196,11 +201,11 @@ function UsersTable() {
                 >
                   {LEVELS.map((l) => (
                     <option key={l} value={l}>
-                      {l}
+                      {t(`levels.${l}`)}
                     </option>
                   ))}
                 </select>{" "}
-                <span className={levelBadgeClass(u.level)}>{u.level}</span>
+                <span className={levelBadgeClass(u.level)}>{t(`levels.${u.level}`)}</span>
               </td>
               <td>
                 <button
@@ -208,15 +213,15 @@ function UsersTable() {
                   disabled={u.id === currentUser?.id}
                   title={
                     u.id === currentUser?.id
-                      ? "You cannot delete your own account"
-                      : `Delete user ${u.email}? Grants and playback settings are removed.`
+                      ? t("admin.cannotDeleteSelf")
+                      : t("admin.deleteUserConfirm", { email: u.email })
                   }
                   onClick={() => {
-                    if (window.confirm(`Delete user ${u.email}? Grants and playback settings are removed.`))
+                    if (window.confirm(t("admin.deleteUserConfirm", { email: u.email })))
                       deleteUser.mutate(u.id);
                   }}
                 >
-                  Delete
+                  {t("common.delete")}
                 </button>
               </td>
             </tr>
@@ -231,6 +236,7 @@ function UsersTable() {
  * list; admins always see every library regardless. */
 function VisibilityMatrix() {
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
   const [error, setError] = useState<string | null>(null);
   const { data: libraries } = useQuery({
     queryKey: ["admin-libraries"],
@@ -256,7 +262,7 @@ function VisibilityMatrix() {
       setError(null);
       refresh();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Visibility change failed");
+      setError(err instanceof ApiError ? err.message : t("admin.visibilityChangeFailed"));
     }
   };
 
@@ -268,17 +274,14 @@ function VisibilityMatrix() {
       setError(null);
       refresh();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Grant change failed");
+      setError(err instanceof ApiError ? err.message : t("admin.grantChangeFailed"));
     }
   };
 
   return (
     <section>
-      <h3>Library visibility</h3>
-      <p className="muted small">
-        By default every library is visible to every user. Restrict a library to an
-        explicit list of users; admins always see all libraries.
-      </p>
+      <h3>{t("admin.libraryVisibility")}</h3>
+      <p className="muted small">{t("admin.visibilityHelp")}</p>
       {error && <p className="error small">{error}</p>}
       {(libraries ?? []).map((lib) => {
         const grantedIds = new Set(lib.grants.map((g) => g.user_id));
@@ -292,7 +295,7 @@ function VisibilityMatrix() {
                   checked={lib.is_restricted}
                   onChange={(e) => setRestricted(lib.library_id, e.target.checked)}
                 />{" "}
-                restricted to the users below
+                {t("admin.restrictedToUsersBelow")}
               </label>
             </div>
             {lib.is_restricted && (
@@ -308,29 +311,78 @@ function VisibilityMatrix() {
                   </label>
                 ))}
                 {lib.grants.length === 0 && (
-                  <p className="muted small">No grants yet: only admins can see this library.</p>
+                  <p className="muted small">{t("admin.noGrantsYet")}</p>
                 )}
               </div>
             )}
           </div>
         );
       })}
-      {libraries && libraries.length === 0 && <p className="muted">No library yet.</p>}
+      {libraries && libraries.length === 0 && <p className="muted">{t("common.noLibraryYet")}</p>}
+    </section>
+  );
+}
+
+/** Instance-wide UI language (frontend i18n): stored server-side (app_settings),
+ * applied immediately for this admin and picked up by every user at their next
+ * page load via the public GET /auth/config. */
+function LanguageSettings() {
+  const queryClient = useQueryClient();
+  const { t, i18n } = useTranslation();
+  const [error, setError] = useState<string | null>(null);
+  const { data } = useQuery({
+    queryKey: ["admin-language"],
+    queryFn: () => api<{ language: string }>("/admin/settings/language"),
+  });
+  const current = data?.language ?? i18n.language;
+
+  const change = async (language: string) => {
+    try {
+      await api("/admin/settings/language", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ language }),
+      });
+      setError(null);
+      await applyLanguage(language);
+      queryClient.invalidateQueries({ queryKey: ["admin-language"] });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t("admin.languageChangeFailed"));
+    }
+  };
+
+  return (
+    <section>
+      <h3>{t("admin.languageTitle")}</h3>
+      <p className="muted small">{t("admin.languageHelp")}</p>
+      {error && <p className="error small">{error}</p>}
+      <label className="small">
+        {t("admin.languageLabel")}{" "}
+        <select value={current} onChange={(e) => void change(e.target.value)}>
+          {SUPPORTED_LANGUAGES.map((l) => (
+            <option key={l} value={l}>
+              {LANGUAGE_NAMES[l]}
+            </option>
+          ))}
+        </select>
+      </label>
     </section>
   );
 }
 
 export default function Admin() {
+  const { t } = useTranslation();
   return (
     <main className="page">
       <div className="page-head">
         <div className="page-title">
-          <h2>Administration</h2>
+          <h2>{t("app.administration")}</h2>
         </div>
       </div>
       <UsersTable />
       <CreateUserForm />
       <VisibilityMatrix />
+      <LanguageSettings />
     </main>
   );
 }

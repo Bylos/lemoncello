@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { api, ApiError } from "../api";
@@ -27,6 +28,7 @@ function buildPreferences(soundfont: string): Record<string, unknown> {
  * form, on save the JSON is generated from the form. */
 export default function Profile() {
   const { user, refreshUser } = useAuth();
+  const { t } = useTranslation();
   const [displayName, setDisplayName] = useState(user?.display_name ?? "");
   const [soundfont, setSoundfont] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -69,7 +71,7 @@ export default function Profile() {
     },
     onError: (err) => {
       setSaved(false);
-      setError(err instanceof ApiError ? err.message : "Save failed");
+      setError(err instanceof ApiError ? err.message : t("common.saveFailed"));
     },
   });
 
@@ -100,7 +102,7 @@ export default function Profile() {
     },
     onError: (err) => {
       setPwSaved(false);
-      setPwError(err instanceof ApiError ? err.message : "Password change failed");
+      setPwError(err instanceof ApiError ? err.message : t("profile.passwordChangeFailed"));
     },
   });
 
@@ -108,7 +110,7 @@ export default function Profile() {
     e.preventDefault();
     setPwError(null);
     if (newPassword !== confirmPassword) {
-      setPwError("The new passwords do not match");
+      setPwError(t("profile.passwordsDontMatch"));
       return;
     }
     changePassword.mutate({ current_password: currentPassword, new_password: newPassword });
@@ -119,25 +121,25 @@ export default function Profile() {
     <main className="page">
       <div className="page-head">
         <div className="page-title">
-          <h2>Profile</h2>
+          <h2>{t("app.profile")}</h2>
         </div>
       </div>
       {error && <p className="error">{error}</p>}
-      {saved && <p className="small">Saved.</p>}
+      {saved && <p className="small">{t("common.saved")}</p>}
       <div className="card profile-card">
         <p>
-          <span className="muted">Email:</span> {user.email}
+          <span className="muted">{t("common.email")}:</span> {user.email}
         </p>
         <p>
-          <span className="muted">Level:</span>{" "}
-          <span className="badge">{user.level}</span>
+          <span className="muted">{t("common.level")}:</span>{" "}
+          <span className="badge">{t(`levels.${user.level}`)}</span>
         </p>
         <form onSubmit={submitName}>
           <table className="form-table">
             <tbody>
               <tr>
                 <td>
-                  <label htmlFor="profile-name">Display name</label>
+                  <label htmlFor="profile-name">{t("common.displayName")}</label>
                 </td>
                 <td>
                   <input
@@ -151,7 +153,7 @@ export default function Profile() {
           </table>
           <div className="modal-actions">
             <button type="submit" disabled={save.isPending}>
-              Save name
+              {t("profile.saveName")}
             </button>
           </div>
         </form>
@@ -160,7 +162,7 @@ export default function Profile() {
             <tbody>
               <tr>
                 <td>
-                  <label htmlFor="profile-soundfont">Soundfont (player)</label>
+                  <label htmlFor="profile-soundfont">{t("profile.soundfontPlayer")}</label>
                 </td>
                 <td>
                   {soundfontsAvailable ? (
@@ -170,20 +172,19 @@ export default function Profile() {
                       onChange={(e) => setSoundfont(e.target.value)}
                     >
                       <option value="">
-                        Default ({soundfonts.find((s) => s.is_default)?.name ?? soundfonts[0].name})
+                        {t("profile.defaultSoundfont", {
+                          name: soundfonts.find((s) => s.is_default)?.name ?? soundfonts[0].name,
+                        })}
                       </option>
                       {soundfonts.map((s) => (
                         <option key={s.name} value={s.name}>
                           {s.name}
-                          {s.is_default ? " (default)" : ""}
+                          {s.is_default ? t("common.defaultSuffix") : ""}
                         </option>
                       ))}
                     </select>
                   ) : (
-                    <p className="muted small">
-                      No soundfont configured on the server (SOUNDFONTS_DIR is empty) — the
-                      player will stay silent until one is installed.
-                    </p>
+                    <p className="muted small">{t("profile.noSoundfont")}</p>
                   )}
                 </td>
               </tr>
@@ -191,20 +192,20 @@ export default function Profile() {
           </table>
           <div className="modal-actions">
             <button type="submit" disabled={save.isPending || !soundfontsAvailable}>
-              Save preferences
+              {t("profile.savePreferences")}
             </button>
           </div>
         </form>
         {user.is_local && (
           <form onSubmit={submitPassword}>
-            <h3>Change password</h3>
+            <h3>{t("profile.changePassword")}</h3>
             {pwError && <p className="error">{pwError}</p>}
-            {pwSaved && <p className="small">Password changed.</p>}
+            {pwSaved && <p className="small">{t("profile.passwordChanged")}</p>}
             <table className="form-table">
               <tbody>
                 <tr>
                   <td>
-                    <label htmlFor="pw-current">Current password</label>
+                    <label htmlFor="pw-current">{t("profile.currentPassword")}</label>
                   </td>
                   <td>
                     <input
@@ -219,7 +220,7 @@ export default function Profile() {
                 </tr>
                 <tr>
                   <td>
-                    <label htmlFor="pw-new">New password</label>
+                    <label htmlFor="pw-new">{t("profile.newPassword")}</label>
                   </td>
                   <td>
                     <input
@@ -235,7 +236,7 @@ export default function Profile() {
                 </tr>
                 <tr>
                   <td>
-                    <label htmlFor="pw-confirm">Confirm new password</label>
+                    <label htmlFor="pw-confirm">{t("profile.confirmNewPassword")}</label>
                   </td>
                   <td>
                     <input
@@ -253,7 +254,7 @@ export default function Profile() {
             </table>
             <div className="modal-actions">
               <button type="submit" disabled={changePassword.isPending}>
-                Change password
+                {t("profile.changePassword")}
               </button>
             </div>
           </form>

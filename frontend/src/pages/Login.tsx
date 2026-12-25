@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 
+import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 
 import { api } from "../api";
@@ -17,6 +18,7 @@ import type { AuthConfig } from "../types";
  * - otherwise: the plain local login form. */
 export default function Login() {
   const { login, register } = useAuth();
+  const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const [config, setConfig] = useState<AuthConfig | null>(null);
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -51,7 +53,7 @@ export default function Login() {
     e.preventDefault();
     setError(null);
     if (mode === "register" && password !== confirmPassword) {
-      setError("The passwords do not match");
+      setError(t("login.passwordsDontMatch"));
       return;
     }
     setBusy(true);
@@ -59,7 +61,7 @@ export default function Login() {
       if (mode === "login") await login(email, password);
       else await register(email, password, displayName || email.split("@")[0]);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong");
+      setError(err instanceof ApiError ? err.message : t("common.somethingWentWrong"));
     } finally {
       setBusy(false);
     }
@@ -71,29 +73,27 @@ export default function Login() {
         <img className="login-logo" src="/logo.svg" alt="Lemoncello" />
         <h1>Lemoncello</h1>
         {registrationOpen && (
-          <p className="small muted">
-            Create the first account — it becomes the server administrator.
-          </p>
+          <p className="small muted">{t("login.createFirstAccount")}</p>
         )}
         {localLoginVisible && (
           <>
             {mode === "register" && registrationOpen && (
               <input
-                placeholder="Display name"
+                placeholder={t("common.displayName")}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
               />
             )}
             <input
               type="email"
-              placeholder="Email"
+              placeholder={t("common.email")}
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
             <input
               type="password"
-              placeholder="Password (min 8 characters)"
+              placeholder={t("login.passwordPlaceholder")}
               required
               minLength={8}
               value={password}
@@ -102,7 +102,7 @@ export default function Login() {
             {mode === "register" && registrationOpen && (
               <input
                 type="password"
-                placeholder="Confirm password"
+                placeholder={t("login.confirmPassword")}
                 required
                 minLength={8}
                 value={confirmPassword}
@@ -111,7 +111,7 @@ export default function Login() {
             )}
             {error && <p className="error">{error}</p>}
             <button type="submit" disabled={busy}>
-              {busy ? "…" : mode === "login" ? "Sign in" : "Create account"}
+              {busy ? "…" : mode === "login" ? t("login.signIn") : t("login.createAccount")}
             </button>
           </>
         )}
@@ -119,17 +119,17 @@ export default function Login() {
           <>
             {localLoginVisible && (
               <div className="sso-divider">
-                <span>or</span>
+                <span>{t("login.or")}</span>
               </div>
             )}
             {/* Full-page navigation to the API route: in dev the Vite proxy forwards
                 /auth/oidc/* to the backend, in production the reverse proxy does. */}
             <a className="sso-button" href="/auth/oidc/login">
-              Sign in with {config.oidc_name}
+              {t("login.signInWith", { name: config.oidc_name })}
             </a>
             {oidcBackUrl && (
               <a className="sso-back" href={oidcBackUrl}>
-                ↩ Back to {config.oidc_name}
+                {t("login.backTo", { name: config.oidc_name })}
               </a>
             )}
           </>

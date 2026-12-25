@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactElement } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { api } from "./api";
 
@@ -18,7 +19,8 @@ import Profile from "./pages/Profile";
 
 function RequireAuth({ children }: { children: ReactElement }) {
   const { user, loading } = useAuth();
-  if (loading) return <p className="center">Loading…</p>;
+  const { t } = useTranslation();
+  if (loading) return <p className="center">{t("common.loading")}</p>;
   if (!user) return <Navigate to="/login" replace />;
   return children;
 }
@@ -26,12 +28,13 @@ function RequireAuth({ children }: { children: ReactElement }) {
 /** Admin-only route (M7): a non-admin gets an explicit 403 page, not a redirect. */
 function RequireAdmin({ children }: { children: ReactElement }) {
   const { user, loading } = useAuth();
-  if (loading) return <p className="center">Loading…</p>;
+  const { t } = useTranslation();
+  if (loading) return <p className="center">{t("common.loading")}</p>;
   if (!user) return <Navigate to="/login" replace />;
   if (user.level !== "admin")
     return (
       <main className="page">
-        <p className="error">403 — Administration is reserved for admin users.</p>
+        <p className="error">{t("app.adminOnly")}</p>
       </main>
     );
   return children;
@@ -41,6 +44,7 @@ function RequireAdmin({ children }: { children: ReactElement }) {
  * Profile, Administration (admin only), Sign out. */
 function UserMenu() {
   const { user, logout } = useAuth();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   if (!user) return null;
@@ -57,7 +61,7 @@ function UserMenu() {
               navigate("/profile");
             }}
           >
-            Profile
+            {t("app.profile")}
           </button>
           {user.level === "admin" && (
             <button
@@ -66,7 +70,7 @@ function UserMenu() {
                 navigate("/admin");
               }}
             >
-              Administration
+              {t("app.administration")}
             </button>
           )}
           <button
@@ -75,7 +79,7 @@ function UserMenu() {
               logout();
             }}
           >
-            Sign out
+            {t("app.signOut")}
           </button>
         </span>
       )}
@@ -99,11 +103,12 @@ function BrandVersion() {
 
 export default function App() {
   const { user } = useAuth();
+  const { t } = useTranslation();
   return (
     <div className="app">
       {user && (
         <header className="topbar">
-          <Link to="/" className="brand" title="Lemoncello — home">
+          <Link to="/" className="brand" title={t("app.homeTitle")}>
             <img className="brand-logo" src="/logo.svg" alt="" />
             <span>
               Lemoncello
@@ -114,7 +119,7 @@ export default function App() {
           <UserMenu />
         </header>
       )}
-      <Suspense fallback={<p className="center">Loading…</p>}>
+      <Suspense fallback={<p className="center">{t("common.loading")}</p>}>
       <Routes>
         <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
         <Route path="/auth/callback" element={<OidcCallback />} />

@@ -1,9 +1,12 @@
+import { useTranslation } from "react-i18next";
+
 import type { Score } from "./types";
 
 /** Only pending/processing get a badge: no badge means ready (failed shows its error). */
 export function StatusBadge({ status }: { status: string }) {
+  const { t } = useTranslation();
   if (status !== "pending" && status !== "processing") return null;
-  return <span className={`badge badge-${status}`}>{status}</span>;
+  return <span className={`badge badge-${status}`}>{t(`status.${status}`)}</span>;
 }
 
 /** Automatic source-type badge: brand color of the matching app — Adobe (Acrobat)
@@ -23,6 +26,7 @@ export const SOURCE_BADGES: Record<string, { label: string; color: string }> = {
 };
 
 export function SourceBadges({ score }: { score: Score }) {
+  const { t } = useTranslation();
   const fmt = score.source_files[0]?.format ?? "";
   const badge = SOURCE_BADGES[fmt];
   if (!badge) return null;
@@ -31,7 +35,7 @@ export function SourceBadges({ score }: { score: Score }) {
       <span
         className="chip source-chip"
         style={{ background: badge.color }}
-        title={`Source: ${badge.label} (automatic tag)`}
+        title={t("scoreUi.sourceBadgeTitle", { label: badge.label })}
       >
         {badge.label}
       </span>
@@ -39,7 +43,7 @@ export function SourceBadges({ score }: { score: Score }) {
         <span
           className="chip source-chip source-chip-audio"
           style={{ background: badge.color }}
-          title="Audio track attached"
+          title={t("scoreUi.audioTrackAttached")}
         >
           ♪
         </span>

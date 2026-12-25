@@ -17,7 +17,8 @@ export interface User {
  * form while no local account exists (bootstrap admin), SSO button when OIDC is
  * configured (labelled with oidc_name, plus a "Back to" link to oidc_host — shown
  * only when oidc_host is set, no fallback to the issuer), local form hidden in
- * OIDC-only mode. */
+ * OIDC-only mode. `language` is the instance-wide UI language (admin setting)
+ * the SPA reads before authentication to translate itself. */
 export interface AuthConfig {
   oidc_enabled: boolean;
   oidc_name: string;
@@ -25,6 +26,7 @@ export interface AuthConfig {
   oidc_issuer: string | null;
   registration_open: boolean;
   local_login_visible: boolean;
+  language: string;
 }
 
 export interface Library {

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { AlphaTabApi, LayoutMode, model, PlayerMode, ScrollMode, Settings, synth } from "@coderline/alphatab";
@@ -41,6 +42,7 @@ function playableInNotationPlayer(p: ScorePlayerOut | undefined): boolean {
 export default function Player() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
+  const { t } = useTranslation();
   const { data: player, isLoading, error } = useQuery({
     queryKey: ["player", id],
     queryFn: () => api<ScorePlayerOut>(`/scores/${id}/player`),
@@ -230,7 +232,9 @@ export default function Player() {
         setEnd(e.endTime);
       });
       p.soundFontLoadFailed.on((e) =>
-        setSoundfontError(`Soundfont failed to load: ${(e as Error)?.message ?? e}`),
+        setSoundfontError(
+          t("player.soundfontLoadFailed", { message: (e as Error)?.message ?? String(e) }),
+        ),
       );
       (async () => {
         try {
@@ -286,11 +290,11 @@ export default function Player() {
       const allTracks = score.tracks;
       const sel = selectedTracksRef.current;
       at.renderTracks(sel.size === 0 ? allTracks : allTracks.filter((t) => sel.has(t.index)));
-      const rows: MixerRow[] = score.tracks.map((t: Track) => {
-        const s = saved.tracks[String(t.index)];
+      const rows: MixerRow[] = score.tracks.map((track: Track) => {
+        const s = saved.tracks[String(track.index)];
         return {
-          index: t.index,
-          name: t.name || `Track ${t.index + 1}`,
+          index: track.index,
+          name: track.name || t("player.trackFallback", { number: track.index + 1 }),
           mute: s?.mute ?? false,
           solo: s?.solo ?? false,
           volume: s?.volume ?? 1,
@@ -322,7 +326,7 @@ export default function Player() {
         }
         at.load(scoreBytesRef.current);
       } catch (e) {
-        setLoadError(e instanceof ApiError ? e.message : "Cannot load the score file");
+        setLoadError(e instanceof ApiError ? e.message : t("player.cannotLoadScoreFile"));
       }
       // The soundfont is loaded from the playerReady handler above (api.loadSoundFont
       // is a no-op before the player worker exists).
@@ -434,16 +438,23 @@ export default function Player() {
 
   // Back link: to the score's library when known, to the root otherwise.
   const backTo = player ? `/libraries/${player.library_id}` : "/";
-  const backLabel = player ? `← ${player.library_name}` : "← Libraries";
+  const backLabel = player ? `← ${player.library_name}` : t("common.backToLibraries");
 
-  if (isLoading) return <main className="page"><p className="center">Loading…</p></main>;
+  if (isLoading)
+    return (
+      <main className="page">
+        <p className="center">{t("common.loading")}</p>
+      </main>
+    );
   if (error || !player) {
     return (
       <main className="page">
         <p className="error">
-          {error instanceof ApiError ? error.message : "Cannot load this score"}
+          {error instanceof ApiError ? error.message : t("common.cannotLoadScore")}
         </p>
-        <p><Link to={backTo}>{backLabel}</Link></p>
+        <p>
+          <Link to={backTo}>{backLabel}</Link>
+        </p>
       </main>
     );
   }
@@ -451,21 +462,25 @@ export default function Player() {
     // Routing by type: a PDF/audio/MIDI score must never open the notation player.
     const reason =
       player.source_format === "pdf"
-        ? "PDF scores are played in the PDF player."
+        ? t("player.reasonPdf")
         : player.status === "pending" || player.status === "processing"
-          ? "This score is still being converted — it becomes playable once ready."
+          ? t("player.reasonConverting")
           : player.status === "failed"
-            ? "The conversion of this score failed — retry it from the library page."
-            : "Only .mscz scores (converted to .mxl) and Guitar Pro files open in the notation player.";
+            ? t("player.reasonFailed")
+            : t("player.reasonUnsupported");
     return (
       <main className="page">
         <div className="page-title">
           <h2>{player.title}</h2>
-          <Link to={backTo} className="muted small">{backLabel}</Link>
+          <Link to={backTo} className="muted small">
+            {backLabel}
+          </Link>
         </div>
         <p className="muted">{reason}</p>
         {player.source_format === "pdf" && (
-          <p><Link to={`/scores/${player.score_id}/pdf`}>Open in the PDF player →</Link></p>
+          <p>
+            <Link to={`/scores/${player.score_id}/pdf`}>{t("player.openInPdfPlayer")}</Link>
+          </p>
         )}
       </main>
     );
@@ -481,9 +496,7 @@ export default function Player() {
       </div>
       {loadError && <p className="error">{loadError}</p>}
       {soundfontMissing && (
-        <p className="error small">
-          No soundfont configured (SOUNDFONTS_DIR) — the score renders but stays silent.
-        </p>
+        <p className="error small">{t("player.noSoundfont")}</p>
       )}
       {soundfontError && <p className="error small">{soundfontError}</p>}
       <div className="transport">
@@ -491,21 +504,26 @@ export default function Player() {
           className="icon-btn"
           onClick={togglePlay}
           disabled={!loaded || !synthReady}
-          title={playing ? "Pause" : "Play"}
+          title={playing ? t("common.pause") : t("common.play")}
         >
           {playing ? (
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-label="Pause">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-label={t("common.pause")}>
               <rect x="3" y="2" width="4" height="12" fill="currentColor" />
               <rect x="9" y="2" width="4" height="12" fill="currentColor" />
             </svg>
           ) : (
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-label="Play">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-label={t("common.play")}>
               <path d="M4 2 L14 8 L4 14 Z" fill="currentColor" />
             </svg>
           )}
         </button>
-        <button className="icon-btn ghost" onClick={stop} disabled={!loaded} title="Stop">
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-label="Stop">
+        <button
+          className="icon-btn ghost"
+          onClick={stop}
+          disabled={!loaded}
+          title={t("common.stop")}
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-label={t("common.stop")}>
             <rect x="3" y="3" width="10" height="10" fill="currentColor" />
           </svg>
         </button>
@@ -521,7 +539,7 @@ export default function Player() {
         />
         <span className="time">{fmtTime(end)}</span>
         <label className="small">
-          Tempo
+          {t("player.tempo")}
           <input
             type="range"
             min={0.5}
@@ -533,7 +551,7 @@ export default function Player() {
           <span>{tempo.toFixed(2)}×</span>
         </label>
         <label className="small">
-          Zoom
+          {t("common.zoom")}
           <input
             type="range"
             min={0.5}
@@ -551,8 +569,8 @@ export default function Player() {
             if (containerRef.current) void printScoreToPdf(containerRef.current, apiRef.current);
           }}
           disabled={!loaded}
-          title="Print to PDF (browser print dialog, A4 pages cut between staves)"
-          aria-label="Print to PDF"
+          title={t("player.printToPdfTitle")}
+          aria-label={t("player.printToPdf")}
         >
           <svg viewBox="0 0 16 16" width="16" height="16">
             <path
@@ -567,14 +585,19 @@ export default function Player() {
         <button
           className="icon-btn ghost"
           onClick={toggleFullscreen}
-          title={fullscreen ? "Exit full screen" : "Full screen"}
+          title={fullscreen ? t("common.exitFullscreen") : t("common.fullscreen")}
         >
           {fullscreen ? (
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-label="Exit full screen">
+            <svg
+              viewBox="0 0 16 16"
+              width="16"
+              height="16"
+              aria-label={t("common.exitFullscreen")}
+            >
               <path d="M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4" fill="none" stroke="currentColor" strokeWidth="1.6" />
             </svg>
           ) : (
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-label="Full screen">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-label={t("common.fullscreen")}>
               <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" strokeWidth="1.6" />
             </svg>
           )}
@@ -582,8 +605,8 @@ export default function Player() {
         <button
           className="icon-btn ghost"
           onClick={() => setShowOptions((v) => !v)}
-          title={showOptions ? "Hide display options" : "Show display options"}
-          aria-label="Display options"
+          title={showOptions ? t("player.hideOptions") : t("player.showOptions")}
+          aria-label={t("player.displayOptions")}
         >
           <svg viewBox="0 0 16 16" width="16" height="16">
             <path
@@ -598,40 +621,40 @@ export default function Player() {
           <>
             <div className="transport-break" />
             <label className="small">
-          Layout
+          {t("player.layout")}
           <select
             value={layoutMode}
             onChange={(e) => setLayoutMode(e.target.value as "page" | "parchment")}
           >
-            <option value="page">Page (justified rows)</option>
-            <option value="parchment">Parchment (variable bar widths)</option>
+            <option value="page">{t("player.layoutPage")}</option>
+            <option value="parchment">{t("player.layoutParchment")}</option>
           </select>
         </label>
             <label className="small">
-          Notation
+          {t("player.notation")}
           <select
             value={pickMode(displayMode, staveAvail)}
             onChange={(e) => onDisplayMode(e.target.value as DisplayMode)}
           >
             <option value="tab" disabled={!staveAvail.tab}>
-              Tablature
+              {t("player.tab")}
             </option>
             <option value="standard" disabled={!staveAvail.std}>
-              Standard
+              {t("player.standard")}
             </option>
             <option value="both" disabled={!(staveAvail.tab && staveAvail.std)}>
-              Both
+              {t("player.both")}
             </option>
           </select>
         </label>
         {(soundfonts?.length ?? 0) > 0 && (
           <label className="small">
-            Soundfont
+            {t("player.soundfont")}
             <select value={activeSoundfont ?? ""} onChange={(e) => onSoundfont(e.target.value)}>
               {soundfonts!.map((s) => (
                 <option key={s.name} value={s.name}>
                   {s.name}
-                  {s.is_default ? " (default)" : ""}
+                  {s.is_default ? t("common.defaultSuffix") : ""}
                 </option>
               ))}
             </select>
@@ -641,47 +664,57 @@ export default function Player() {
         )}
       </div>
       <div className="player-body">
-        <div className="player-scroll" ref={scrollRef}>
-          <div ref={containerRef} className="at-container" />
+        {/* Music notation (standard + tablature) is written left-to-right
+            worldwide, including in RTL locales: the rendering surface stays LTR
+            even when the UI language is RTL (Arabic), otherwise alphaTab's
+            absolutely-positioned layout and the scroll origin get mirrored. */}
+        <div className="player-scroll" ref={scrollRef} dir="ltr">
+          <div ref={containerRef} className="at-container" dir="ltr" />
         </div>
         <aside className="mixer">
-          <h3>Mixer</h3>
-          {tracks.map((t) => (
-            <div key={t.index} className="mixer-row">
-              <span className="mixer-name" title={t.name}>{t.name}</span>
+          <h3>{t("player.mixer")}</h3>
+          {tracks.map((row) => (
+            <div key={row.index} className="mixer-row">
+              <span className="mixer-name" title={row.name}>
+                {row.name}
+              </span>
               <span className="mixer-controls">
                 <button
-                  className={selectedTracks.has(t.index) ? "toggle toggle-hide active" : "toggle toggle-hide"}
-                  title={
-                    selectedTracks.has(t.index)
-                      ? "Remove this instrument from the selection"
-                      : "Add this instrument to the selection"
+                  className={
+                    selectedTracks.has(row.index)
+                      ? "toggle toggle-hide active"
+                      : "toggle toggle-hide"
                   }
-                  onClick={() => toggleTrackVisible(t.index)}
+                  title={
+                    selectedTracks.has(row.index)
+                      ? t("player.removeFromSelection")
+                      : t("player.addToSelection")
+                  }
+                  onClick={() => toggleTrackVisible(row.index)}
                 >
-                  {selectedTracks.size > 0 && !selectedTracks.has(t.index) ? (
-                    <svg viewBox="0 0 16 16" width="14" height="14" aria-label="Show">
+                  {selectedTracks.size > 0 && !selectedTracks.has(row.index) ? (
+                    <svg viewBox="0 0 16 16" width="14" height="14" aria-label={t("player.show")}>
                       <path d="M2 3l12 10M14 8s-2.5-4.5-6-4.5c-1.4 0-2.7.5-3.7 1.3M2 8s2.5 4.5 6 4.5c1.4 0 2.7-.5 3.7-1.3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
                       <circle cx="8" cy="8" r="1.8" fill="none" stroke="currentColor" strokeWidth="1.4"/>
                     </svg>
                   ) : (
-                    <svg viewBox="0 0 16 16" width="14" height="14" aria-label="Hide">
+                    <svg viewBox="0 0 16 16" width="14" height="14" aria-label={t("player.hide")}>
                       <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/>
                       <circle cx="8" cy="8" r="1.8" fill="none" stroke="currentColor" strokeWidth="1.4"/>
                     </svg>
                   )}
                 </button>
                 <button
-                  className={t.mute ? "toggle toggle-mute active" : "toggle toggle-mute"}
-                  title="Mute"
-                  onClick={() => updateTrack(t.index, { mute: !t.mute })}
+                  className={row.mute ? "toggle toggle-mute active" : "toggle toggle-mute"}
+                  title={t("player.mute")}
+                  onClick={() => updateTrack(row.index, { mute: !row.mute })}
                 >
                   M
                 </button>
                 <button
-                  className={t.solo ? "toggle toggle-solo active" : "toggle toggle-solo"}
-                  title="Solo"
-                  onClick={() => updateTrack(t.index, { solo: !t.solo })}
+                  className={row.solo ? "toggle toggle-solo active" : "toggle toggle-solo"}
+                  title={t("player.solo")}
+                  onClick={() => updateTrack(row.index, { solo: !row.solo })}
                 >
                   S
                 </button>
@@ -690,10 +723,10 @@ export default function Player() {
                   min={0}
                   max={2}
                   step={0.05}
-                  value={t.volume}
-                  onChange={(e) => updateTrack(t.index, { volume: Number(e.target.value) })}
+                  value={row.volume}
+                  onChange={(e) => updateTrack(row.index, { volume: Number(e.target.value) })}
                 />
-                <span className="small">{Math.round(t.volume * 100)}%</span>
+                <span className="small">{Math.round(row.volume * 100)}%</span>
               </span>
             </div>
           ))}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api, ApiError, getToken } from "../api";
@@ -52,6 +53,7 @@ function LibraryDialog({
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const { t } = useTranslation();
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -80,7 +82,7 @@ function LibraryDialog({
       onSaved();
       onClose();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Save failed");
+      setError(err instanceof ApiError ? err.message : t("common.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -89,40 +91,42 @@ function LibraryDialog({
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
-        <h3>{library ? "Edit library" : "New library"}</h3>
+        <h3>{library ? t("libraries.editLibrary") : t("libraries.newLibrary")}</h3>
         <label>
-          Name
+          {t("common.name")}
           <input
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Name"
+            placeholder={t("common.name")}
           />
         </label>
         <label>
-          Description (optional)
+          {t("libraries.descriptionOptional")}
           <input
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Description (optional)"
+            placeholder={t("libraries.descriptionOptional")}
           />
         </label>
         <label>
-          Cover image (PNG/JPEG/WebP/GIF, optional)
+          {t("libraries.coverImageOptional")}
           <input
             type="file"
             accept="image/png,image/jpeg,image/webp,image/gif"
             onChange={(e) => setCoverFile(e.target.files?.[0] ?? null)}
           />
         </label>
-        {coverFile && <p className="small muted">New cover: {coverFile.name}</p>}
+        {coverFile && (
+          <p className="small muted">{t("libraries.newCover", { name: coverFile.name })}</p>
+        )}
         {error && <p className="error">{error}</p>}
         <div className="modal-actions">
           <button type="submit" disabled={saving}>
-            {saving ? "Saving…" : library ? "Save" : "Create"}
+            {saving ? t("common.saving") : library ? t("common.save") : t("common.create")}
           </button>
           <button type="button" className="ghost" onClick={onClose}>
-            Cancel
+            {t("common.cancel")}
           </button>
         </div>
       </form>
@@ -132,6 +136,7 @@ function LibraryDialog({
 
 export default function Libraries() {
   const { user } = useAuth();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<Library | "new" | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
@@ -198,7 +203,7 @@ export default function Libraries() {
       setError(null);
       refresh();
     },
-    onError: (err) => setError(err instanceof ApiError ? err.message : "Delete failed"),
+    onError: (err) => setError(err instanceof ApiError ? err.message : t("common.deleteFailed")),
   });
 
   // M7: write actions on libraries require the standard level or above.
@@ -208,9 +213,13 @@ export default function Libraries() {
     <main className="page">
       <div className="page-head">
         <div className="page-title">
-          <h2>Libraries</h2>
+          <h2>{t("libraries.title")}</h2>
           {canManage && (
-            <button className="ghost add-btn" title="New library" onClick={() => setDialog("new")}>
+            <button
+              className="ghost add-btn"
+              title={t("libraries.newLibrary")}
+              onClick={() => setDialog("new")}
+            >
               +
             </button>
           )}
@@ -219,7 +228,7 @@ export default function Libraries() {
       {error && <p className="error">{error}</p>}
       <div className="toolbar">
         <input
-          placeholder="Search title/composer"
+          placeholder={t("common.searchTitleComposer")}
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
@@ -227,7 +236,7 @@ export default function Libraries() {
           }}
         />
         <input
-          placeholder="Filter genre / tag / instrument"
+          placeholder={t("common.filterGenreTagInstrument")}
           value={meta}
           onChange={(e) => {
             setMeta(e.target.value);
@@ -237,8 +246,8 @@ export default function Libraries() {
         {searching && (
           <button
             className="ghost"
-            title="Clear filters"
-            aria-label="Clear filters"
+            title={t("common.clearFilters")}
+            aria-label={t("common.clearFilters")}
             onClick={clearFilters}
           >
             <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
@@ -255,17 +264,17 @@ export default function Libraries() {
       </div>
       {searching ? (
         <>
-          {globalLoading && <p className="muted">Loading…</p>}
+          {globalLoading && <p className="muted">{t("common.loading")}</p>}
           <table className="score-table">
             <thead>
               <tr>
-                <th>Title</th>
-                <th>Library</th>
-                <th>Type</th>
-                <th>Artist</th>
-                <th>Genre</th>
-                <th>Instruments</th>
-                <th>Status</th>
+                <th>{t("common.title")}</th>
+                <th>{t("libraries.library")}</th>
+                <th>{t("common.type")}</th>
+                <th>{t("common.artist")}</th>
+                <th>{t("common.genre")}</th>
+                <th>{t("common.instruments")}</th>
+                <th>{t("common.status")}</th>
               </tr>
             </thead>
             <tbody>
@@ -300,22 +309,22 @@ export default function Libraries() {
               ))}
             </tbody>
           </table>
-          {globalScores && total === 0 && <p className="muted">No score matches.</p>}
+          {globalScores && total === 0 && <p className="muted">{t("common.noScoreMatches")}</p>}
           <div className="pager">
             <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-              ← Prev
+              {t("common.prev")}
             </button>
             <span>
-              page {page} / {pages} ({total} scores)
+              {t("common.pageInfo", { page, pages, count: total })}
             </span>
             <button disabled={page >= pages} onClick={() => setPage(page + 1)}>
-              Next →
+              {t("common.next")}
             </button>
           </div>
         </>
       ) : (
         <>
-          {isLoading && <p>Loading…</p>}
+          {isLoading && <p>{t("common.loading")}</p>}
           <div className="grid">
             {(libraries ?? []).map((lib) => (
               <div key={lib.id} className="card lib-card">
@@ -327,7 +336,7 @@ export default function Libraries() {
                     <span className="menu-anchor">
                       <button
                         className="ghost menu-btn"
-                        title="Actions"
+                        title={t("common.actions")}
                         onClick={() => setMenuFor(menuFor === lib.id ? null : lib.id)}
                       >
                         ⋮
@@ -340,17 +349,17 @@ export default function Libraries() {
                               setDialog(lib);
                             }}
                           >
-                            Edit library
+                            {t("libraries.editLibrary")}
                           </button>
                           <button
                             className="danger"
                             onClick={() => {
                               setMenuFor(null);
-                              if (window.confirm(`Delete library "${lib.name}"?`))
+                              if (window.confirm(t("libraries.deleteConfirm", { name: lib.name })))
                                 deleteLibrary.mutate(lib.id);
                             }}
                           >
-                            Delete Library
+                            {t("libraries.deleteLibrary")}
                           </button>
                         </span>
                       )}
@@ -364,13 +373,15 @@ export default function Libraries() {
                 </Link>
                 <p className="muted">{lib.description ?? ""}</p>
                 <p className="muted small">
-                  {lib.score_count} score{lib.score_count === 1 ? "" : "s"}
-                  {lib.is_restricted ? " · restricted" : ""}
+                  {t("libraries.scoreCount", { count: lib.score_count })}
+                  {lib.is_restricted ? t("libraries.restricted") : ""}
                 </p>
               </div>
             ))}
           </div>
-          {libraries && libraries.length === 0 && <p className="muted">No library yet.</p>}
+          {libraries && libraries.length === 0 && (
+            <p className="muted">{t("common.noLibraryYet")}</p>
+          )}
         </>
       )}
       {menuFor && <div className="menu-backdrop" onClick={() => setMenuFor(null)} />}

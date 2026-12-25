@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 
@@ -9,6 +10,7 @@ import { useAuth } from "../auth";
  */
 export default function OidcCallback() {
   const { loginWithToken } = useAuth();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const done = useRef(false);
@@ -22,18 +24,18 @@ export default function OidcCallback() {
     if (token) {
       loginWithToken(token)
         .then(() => navigate("/", { replace: true }))
-        .catch(() => setError("The SSO session could not be opened — please sign in again."));
+        .catch(() => setError(t("oidc.sessionError")));
     } else if (oidcError) {
       navigate(`/login?oidc_error=${encodeURIComponent(oidcError)}`, { replace: true });
     } else {
       navigate("/login", { replace: true });
     }
-  }, [loginWithToken, navigate]);
+  }, [loginWithToken, navigate, t]);
 
   return (
     <div className="login-page">
       <div className="card login-card">
-        {error ? <p className="error">{error}</p> : <p className="center">Signing you in…</p>}
+        {error ? <p className="error">{error}</p> : <p className="center">{t("oidc.signingIn")}</p>}
       </div>
     </div>
   );

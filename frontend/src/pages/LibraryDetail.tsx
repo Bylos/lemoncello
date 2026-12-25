@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, apiBlob, ApiError, getToken } from "../api";
@@ -66,6 +67,7 @@ function ScoreMenu({
   onDelete: () => void;
 }) {
   const srcFmt = score.source_files[0]?.format ?? "";
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<"main" | "download">("main");
   const [options, setOptions] = useState<DownloadOption[] | null>(null);
@@ -84,7 +86,7 @@ function ScoreMenu({
       setOptions(res.options.filter((o) => o.format !== "pdf_export"));
       setView("download");
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "Download failed");
+      setErr(e instanceof ApiError ? e.message : t("common.downloadFailed"));
     }
   };
 
@@ -94,7 +96,7 @@ function ScoreMenu({
     try {
       await downloadFile(score.id, o.file_id, o.filename);
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "Download failed");
+      setErr(e instanceof ApiError ? e.message : t("common.downloadFailed"));
     }
   };
 
@@ -102,7 +104,7 @@ function ScoreMenu({
     <span className="menu-anchor" onClick={(e) => e.stopPropagation()}>
       <button
         className="ghost menu-btn"
-        title="Actions"
+        title={t("common.actions")}
         onClick={() => (open ? close() : setOpen(true))}
       >
         ⋮
@@ -121,10 +123,10 @@ function ScoreMenu({
                     onEdit();
                   }}
                 >
-                  Edit metadata
+                  {t("scores.editMetadata")}
                 </button>
               )}
-              <button onClick={onDownload}>Download ▸</button>
+              <button onClick={onDownload}>{t("scores.download")}</button>
               {canManage && (
                 <button
                   className="danger"
@@ -133,18 +135,18 @@ function ScoreMenu({
                     onDelete();
                   }}
                 >
-                  Delete score
+                  {t("scores.deleteScore")}
                 </button>
               )}
             </>
           )}
           {view === "download" && options && (
             <>
-              <button onClick={() => setView("main")}>← Back</button>
+              <button onClick={() => setView("main")}>{t("common.back")}</button>
               {options.map((o) => (
                 <button key={o.file_id} onClick={() => downloadOption(o)}>
                   {srcFmt === "pdf" && o.kind === "source" && o.format === "pdf"
-                    ? "Download PDF"
+                    ? t("scores.downloadPdf")
                     : o.label}
                   {o.size_bytes != null && (
                     <span className="muted"> ({formatSize(o.size_bytes)})</span>
@@ -253,37 +255,38 @@ function MetadataFields({
   values: MetadataValues;
   onChange: (v: MetadataValues) => void;
 }) {
+  const { t } = useTranslation();
   const set =
     (k: keyof MetadataValues) => (e: React.ChangeEvent<HTMLInputElement>) =>
       onChange({ ...values, [k]: e.target.value });
   return (
     <>
       <label>
-        Title
+        {t("common.title")}
         <input value={values.title} onChange={set("title")} />
       </label>
       <label>
-        Composer / Author
+        {t("scores.composerAuthor")}
         <input value={values.composer} onChange={set("composer")} />
       </label>
       <label>
-        Arranger
+        {t("scores.arranger")}
         <input value={values.arranger} onChange={set("arranger")} />
       </label>
       <label>
-        Genre
+        {t("common.genre")}
         <input value={values.genre} onChange={set("genre")} />
       </label>
       <label>
-        Instruments (comma-separated)
+        {t("scores.instrumentsComma")}
         <input value={values.instruments} onChange={set("instruments")} />
       </label>
       <label>
-        Tags (comma-separated)
+        {t("scores.tagsComma")}
         <input value={values.tags} onChange={set("tags")} />
       </label>
       <label>
-        Difficulty (1-5)
+        {t("scores.difficulty")}
         <input value={values.difficulty} onChange={set("difficulty")} inputMode="numeric" />
       </label>
     </>
@@ -292,6 +295,7 @@ function MetadataFields({
 
 function UploadDialog({ libraryId, onClose }: { libraryId: string; onClose: () => void }) {
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
   const [file, setFile] = useState<File | null>(null);
   const [thumbFile, setThumbFile] = useState<File | null>(null);
   const [meta, setMeta] = useState<MetadataValues>({ ...EMPTY_METADATA });
@@ -300,7 +304,7 @@ function UploadDialog({ libraryId, onClose }: { libraryId: string; onClose: () =
 
   const submit = async () => {
     if (!file) {
-      setErr("Choose a file");
+      setErr(t("scores.chooseFile"));
       return;
     }
     setSaving(true);
@@ -325,7 +329,7 @@ function UploadDialog({ libraryId, onClose }: { libraryId: string; onClose: () =
       queryClient.invalidateQueries({ queryKey: ["library", libraryId] });
       onClose();
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "Upload failed");
+      setErr(e instanceof ApiError ? e.message : t("common.uploadFailed"));
     } finally {
       setSaving(false);
     }
@@ -334,29 +338,31 @@ function UploadDialog({ libraryId, onClose }: { libraryId: string; onClose: () =
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h3>Upload score</h3>
+        <h3>{t("scores.uploadScore")}</h3>
         {err && <p className="error small">{err}</p>}
         <label>
-          File
+          {t("common.file")}
           <input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </label>
         {file && <p className="small muted">{file.name}</p>}
         <MetadataFields values={meta} onChange={setMeta} />
         <label>
-          Thumbnail (PNG/JPEG/WebP/GIF, optional)
+          {t("scores.thumbnailOptional")}
           <input
             type="file"
             accept="image/png,image/jpeg,image/webp,image/gif"
             onChange={(e) => setThumbFile(e.target.files?.[0] ?? null)}
           />
         </label>
-        {thumbFile && <p className="small muted">Thumbnail: {thumbFile.name}</p>}
+        {thumbFile && (
+          <p className="small muted">{t("scores.thumbnailName", { name: thumbFile.name })}</p>
+        )}
         <div className="modal-actions">
           <button onClick={submit} disabled={saving || !file}>
-            {saving ? "Uploading…" : "Upload"}
+            {saving ? t("common.uploading") : t("common.upload")}
           </button>
           <button className="ghost" onClick={onClose}>
-            Cancel
+            {t("common.cancel")}
           </button>
         </div>
       </div>
@@ -376,6 +382,7 @@ function EditScoreDialog({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
   const [meta, setMeta] = useState<MetadataValues>(metadataFromScore(score));
   const [thumbFile, setThumbFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
@@ -398,7 +405,7 @@ function EditScoreDialog({
       queryClient.invalidateQueries({ queryKey: ["scores", libraryId] });
       onClose();
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "Save failed");
+      setErr(e instanceof ApiError ? e.message : t("common.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -407,27 +414,29 @@ function EditScoreDialog({
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h3>Edit metadata</h3>
+        <h3>{t("scores.editMetadata")}</h3>
         {err && <p className="error small">{err}</p>}
         <MetadataFields values={meta} onChange={setMeta} />
         <label>
-          Thumbnail (PNG/JPEG/WebP/GIF)
+          {t("scores.thumbnail")}
           <input
             type="file"
             accept="image/png,image/jpeg,image/webp,image/gif"
             onChange={(e) => setThumbFile(e.target.files?.[0] ?? null)}
           />
         </label>
-        {thumbFile && <p className="small muted">New thumbnail: {thumbFile.name}</p>}
+        {thumbFile && (
+          <p className="small muted">{t("scores.newThumbnail", { name: thumbFile.name })}</p>
+        )}
         {canManage && !NOTATION_FORMATS.has(score.source_files[0]?.format ?? "") && (
           <AudioTracksEditor score={score} libraryId={libraryId} />
         )}
         <div className="modal-actions">
           <button onClick={save} disabled={saving}>
-            {saving ? "Saving…" : "Save"}
+            {saving ? t("common.saving") : t("common.save")}
           </button>
           <button className="ghost" onClick={onClose}>
-            Cancel
+            {t("common.cancel")}
           </button>
         </div>
       </div>
@@ -439,6 +448,7 @@ export default function LibraryDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
   const [uploadOpen, setUploadOpen] = useState(false);
   const [view, setView] = useState<"grid" | "list">("grid");
   const [sort, setSort] = useState<Sort>("title");
@@ -477,7 +487,7 @@ export default function LibraryDetail() {
       setError(null);
       queryClient.invalidateQueries({ queryKey: ["scores", id] });
     },
-    onError: (err) => setError(err instanceof ApiError ? err.message : "Retry failed"),
+    onError: (err) => setError(err instanceof ApiError ? err.message : t("common.retryFailed")),
   });
 
   const rescan = useMutation({
@@ -486,7 +496,7 @@ export default function LibraryDetail() {
       setError(null);
       queryClient.invalidateQueries({ queryKey: ["scores", id] });
     },
-    onError: (err) => setError(err instanceof ApiError ? err.message : "Rescan failed"),
+    onError: (err) => setError(err instanceof ApiError ? err.message : t("common.rescanFailed")),
   });
 
   const [editing, setEditing] = useState<Score | null>(null);
@@ -502,7 +512,7 @@ export default function LibraryDetail() {
       queryClient.invalidateQueries({ queryKey: ["scores", id] });
       queryClient.invalidateQueries({ queryKey: ["library", id] });
     },
-    onError: (err) => setError(err instanceof ApiError ? err.message : "Delete failed"),
+    onError: (err) => setError(err instanceof ApiError ? err.message : t("common.deleteFailed")),
   });
 
   // M7: write actions (upload/edit/delete/rescan) require the standard level or above.
@@ -519,16 +529,16 @@ export default function LibraryDetail() {
           <div className="page-title">
             <h2>{library?.name ?? "…"}</h2>
             <Link to="/" className="muted small">
-              ← Libraries
+              {t("common.backToLibraries")}
             </Link>
           </div>
           <p className="muted">{library?.description}</p>
         </div>
         {canUpload && (
           <div className="page-head-actions">
-            <button onClick={() => setUploadOpen(true)}>Upload score</button>
+            <button onClick={() => setUploadOpen(true)}>{t("scores.uploadScore")}</button>
             <button className="ghost" onClick={() => rescan.mutate()} disabled={rescan.isPending}>
-              Rescan library
+              {t("scores.rescanLibrary")}
             </button>
           </div>
         )}
@@ -536,7 +546,7 @@ export default function LibraryDetail() {
       {error && <p className="error">{error}</p>}
       <div className="toolbar">
         <input
-          placeholder="Search title/composer"
+          placeholder={t("common.searchTitleComposer")}
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
@@ -544,7 +554,7 @@ export default function LibraryDetail() {
           }}
         />
         <input
-          placeholder="Filter genre / tag / instrument"
+          placeholder={t("common.filterGenreTagInstrument")}
           value={meta}
           onChange={(e) => {
             setMeta(e.target.value);
@@ -557,20 +567,20 @@ export default function LibraryDetail() {
         >
           {SORTS.map((s) => (
             <option key={s} value={s}>
-              sort: {s}
+              {t("scores.sortBy")}: {t(`scores.sortFields.${s}`)}
             </option>
           ))}
         </select>
         <select value={order} onChange={(e) => setOrder(e.target.value as "asc" | "desc")}>
-          <option value="asc">asc</option>
-          <option value="desc">desc</option>
+          <option value="asc">{t("scores.asc")}</option>
+          <option value="desc">{t("scores.desc")}</option>
         </select>
         <span className="spacer" />
         <button className={view === "grid" ? "tab active" : "tab"} onClick={() => setView("grid")}>
-          Grid
+          {t("scores.gridView")}
         </button>
         <button className={view === "list" ? "tab active" : "tab"} onClick={() => setView("list")}>
-          List
+          {t("scores.listView")}
         </button>
       </div>
       {view === "grid" ? (
@@ -593,7 +603,8 @@ export default function LibraryDetail() {
                   canManage={canManage}
                   onEdit={() => setEditing(s)}
                   onDelete={() => {
-                    if (window.confirm(`Delete score "${s.title}"?`)) deleteScore.mutate(s.id);
+                    if (window.confirm(t("scores.deleteConfirm", { title: s.title })))
+                      deleteScore.mutate(s.id);
                   }}
                 />
               </div>
@@ -611,9 +622,9 @@ export default function LibraryDetail() {
               )}
               {s.tags.length > 0 && (
                 <p className="small">
-                  {s.tags.map((t) => (
-                    <span key={t} className="chip">
-                      {t}
+                  {s.tags.map((tag) => (
+                    <span key={tag} className="chip">
+                      {tag}
                     </span>
                   ))}
                 </p>
@@ -621,7 +632,7 @@ export default function LibraryDetail() {
               {canManage && (s.status === "failed" || s.status === "processing") && (
                 <p className="small">
                   <button className="ghost" onClick={() => retry.mutate(s.id)}>
-                    Retry conversion
+                    {t("scores.retryConversion")}
                   </button>
                 </p>
               )}
@@ -632,12 +643,12 @@ export default function LibraryDetail() {
         <table className="score-table">
           <thead>
             <tr>
-              <th>Title</th>
-              <th>Type</th>
-              <th>Artist</th>
-              <th>Genre</th>
-              <th>Instruments</th>
-              <th>Status</th>
+              <th>{t("common.title")}</th>
+              <th>{t("common.type")}</th>
+              <th>{t("common.artist")}</th>
+              <th>{t("common.genre")}</th>
+              <th>{t("common.instruments")}</th>
+              <th>{t("common.status")}</th>
             </tr>
           </thead>
           <tbody>
@@ -668,7 +679,7 @@ export default function LibraryDetail() {
                   <StatusBadge status={s.status} />
                   {canManage && (s.status === "failed" || s.status === "processing") && (
                     <button className="ghost" onClick={() => retry.mutate(s.id)}>
-                      Retry
+                      {t("scores.retry")}
                     </button>
                   )}
                   <ScoreMenu
@@ -676,7 +687,8 @@ export default function LibraryDetail() {
                     canManage={canManage}
                     onEdit={() => setEditing(s)}
                     onDelete={() => {
-                      if (window.confirm(`Delete score "${s.title}"?`)) deleteScore.mutate(s.id);
+                      if (window.confirm(t("scores.deleteConfirm", { title: s.title })))
+                        deleteScore.mutate(s.id);
                     }}
                   />
                 </td>
@@ -685,7 +697,7 @@ export default function LibraryDetail() {
           </tbody>
         </table>
       )}
-      {total === 0 && <p className="muted">No score matches.</p>}
+      {total === 0 && <p className="muted">{t("common.noScoreMatches")}</p>}
       {editing && id && (
         <EditScoreDialog
           score={editingScore ?? editing}
@@ -697,13 +709,13 @@ export default function LibraryDetail() {
       {uploadOpen && id && <UploadDialog libraryId={id} onClose={() => setUploadOpen(false)} />}
       <div className="pager">
         <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-          ← Prev
+          {t("common.prev")}
         </button>
         <span>
-          page {page} / {pages} ({total} scores)
+          {t("common.pageInfo", { page, pages, count: total })}
         </span>
         <button disabled={page >= pages} onClick={() => setPage(page + 1)}>
-          Next →
+          {t("common.next")}
         </button>
       </div>
     </main>
@@ -715,6 +727,7 @@ export default function LibraryDetail() {
  * (.mscz / Guitar Pro), whose file is rendered with audio directly by alphaTab. */
 function AudioTracksEditor({ score, libraryId }: { score: Score; libraryId: string }) {
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
   const [file, setFile] = useState<File | null>(null);
   const [label, setLabel] = useState("");
   const [saving, setSaving] = useState(false);
@@ -740,7 +753,7 @@ function AudioTracksEditor({ score, libraryId }: { score: Score; libraryId: stri
       setLabel("");
       refresh();
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "Upload failed");
+      setErr(e instanceof ApiError ? e.message : t("common.uploadFailed"));
     } finally {
       setSaving(false);
     }
@@ -755,7 +768,7 @@ function AudioTracksEditor({ score, libraryId }: { score: Score; libraryId: stri
       });
       refresh();
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "Failed");
+      setErr(e instanceof ApiError ? e.message : t("common.failed"));
     }
   };
 
@@ -764,7 +777,7 @@ function AudioTracksEditor({ score, libraryId }: { score: Score; libraryId: stri
       await api(`/scores/${score.id}/audio-tracks/${trackId}`, { method: "DELETE" });
       refresh();
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "Failed");
+      setErr(e instanceof ApiError ? e.message : t("common.failed"));
     }
   };
 
@@ -773,42 +786,42 @@ function AudioTracksEditor({ score, libraryId }: { score: Score; libraryId: stri
       await api(`/scores/${score.id}/audio-tracks/${trackId}/retry`, { method: "POST" });
       refresh();
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "Retry failed");
+      setErr(e instanceof ApiError ? e.message : t("common.retryFailed"));
     }
   };
 
   return (
     <div className="audio-tracks-editor">
-      <h4>Audio tracks</h4>
+      <h4>{t("scores.audioTracks")}</h4>
       {err && <p className="error small">{err}</p>}
       {score.audio_tracks.length === 0 && (
-        <p className="muted small">No audio track attached to this score.</p>
+        <p className="muted small">{t("scores.noAudioTrack")}</p>
       )}
-      {score.audio_tracks.map((t) => (
-        <div key={t.id} className="audio-track-row">
+      {score.audio_tracks.map((track) => (
+        <div key={track.id} className="audio-track-row">
           <span className="small">
-            {t.label} <span className="muted">({t.format})</span>
-            {t.is_default && <span className="chip">default</span>}
+            {track.label} <span className="muted">({track.format})</span>
+            {track.is_default && <span className="chip">{t("common.default")}</span>}
           </span>
           <span>
-            {t.format === "midi" && !t.ready && (
-              <button className="ghost small" onClick={() => retryConversion(t.id)}>
-                Retry conversion
+            {track.format === "midi" && !track.ready && (
+              <button className="ghost small" onClick={() => retryConversion(track.id)}>
+                {t("scores.retryConversion")}
               </button>
             )}
-            {!t.is_default && (
-              <button className="ghost small" onClick={() => setDefault(t.id)}>
-                Set default
+            {!track.is_default && (
+              <button className="ghost small" onClick={() => setDefault(track.id)}>
+                {t("scores.setDefault")}
               </button>
             )}
-            <button className="ghost small danger" onClick={() => remove(t.id)}>
-              Delete
+            <button className="ghost small danger" onClick={() => remove(track.id)}>
+              {t("common.delete")}
             </button>
           </span>
         </div>
       ))}
       <label className="small">
-        Add MP3 / OGG / MIDI
+        {t("scores.addAudioTrack")}
         <input
           type="file"
           accept="audio/mpeg,audio/ogg,.mp3,.ogg,.mid,.midi"
@@ -818,12 +831,12 @@ function AudioTracksEditor({ score, libraryId }: { score: Score; libraryId: stri
       {file && (
         <>
           <input
-            placeholder="Label (optional)"
+            placeholder={t("scores.labelOptional")}
             value={label}
             onChange={(e) => setLabel(e.target.value)}
           />
           <button onClick={upload} disabled={saving}>
-            {saving ? "Uploading…" : "Add track"}
+            {saving ? t("common.uploading") : t("scores.addTrack")}
           </button>
         </>
       )}

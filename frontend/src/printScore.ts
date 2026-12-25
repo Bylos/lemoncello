@@ -88,6 +88,9 @@ function buildPrintRoot(container: HTMLElement): HTMLElement | null {
   const scale = A4_PRINTABLE_WIDTH_PX / surfaceW;
   const root = document.createElement("div");
   root.className = "at-print-root";
+  // Notation reads left-to-right worldwide: the print clone stays LTR even when
+  // the document is RTL (Arabic UI), like the live rendering surface.
+  root.dir = "ltr";
   const inner = document.createElement("div");
   // Keep the original surface classes (e.g. "at-surface at0"): alphaTab's injected
   // stylesheet maps them to the Bravura webfont family, without which the print

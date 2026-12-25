@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { Document, Page, pdfjs } from "react-pdf";
@@ -22,6 +23,7 @@ function fmtTime(ms: number): string {
 
 export default function PdfPlayer() {
   const { id } = useParams<{ id: string }>();
+  const { t } = useTranslation();
   const { data: info, isLoading, error } = useQuery({
     queryKey: ["pdf-player", id],
     queryFn: () => api<ScorePdfOut>(`/scores/${id}/pdf-player`),
@@ -135,7 +137,7 @@ export default function PdfPlayer() {
       })
       .catch((e) => {
         if (!cancelled)
-          setPdfError(e instanceof ApiError ? e.message : "Cannot load the PDF file");
+          setPdfError(e instanceof ApiError ? e.message : t("pdf.cannotLoadPdf"));
       });
     return () => {
       cancelled = true;
@@ -254,8 +256,17 @@ export default function PdfPlayer() {
     if (!activeTrack || !id) return;
     audioRef.current?.pause();
     const msg = pageMarker
-      ? `Page ${page} is already synced to ${fmtTime(pageMarker.time_seconds * 1000)} on "${activeTrack.label}". Replace it with ${fmtTime(pos)}?`
-      : `Add a sync marker: page ${page} starts at ${fmtTime(pos)} on "${activeTrack.label}"?`;
+      ? t("pdf.markerReplaceConfirm", {
+          page,
+          time: fmtTime(pageMarker.time_seconds * 1000),
+          track: activeTrack.label,
+          newTime: fmtTime(pos),
+        })
+      : t("pdf.markerAddConfirm", {
+          page,
+          time: fmtTime(pos),
+          track: activeTrack.label,
+        });
     if (!window.confirm(msg)) return;
     try {
       const saved = await api<PageSync>(`/scores/${id}/page-syncs`, {
@@ -278,7 +289,7 @@ export default function PdfPlayer() {
         saved,
       ]);
     } catch (e) {
-      window.alert(e instanceof ApiError ? e.message : "Cannot save the sync marker");
+      window.alert(e instanceof ApiError ? e.message : t("pdf.cannotSaveMarker"));
     }
   };
 
@@ -306,16 +317,23 @@ export default function PdfPlayer() {
 
   // Back link: to the score's library when known, to the root otherwise.
   const backTo = info ? `/libraries/${info.library_id}` : "/";
-  const backLabel = info ? `← ${info.library_name}` : "← Libraries";
+  const backLabel = info ? `← ${info.library_name}` : t("common.backToLibraries");
 
-  if (isLoading) return <main className="page"><p className="center">Loading…</p></main>;
+  if (isLoading)
+    return (
+      <main className="page">
+        <p className="center">{t("common.loading")}</p>
+      </main>
+    );
   if (error || !info) {
     return (
       <main className="page">
         <p className="error">
-          {error instanceof ApiError ? error.message : "Cannot load this score"}
+          {error instanceof ApiError ? error.message : t("common.cannotLoadScore")}
         </p>
-        <p><Link to={backTo}>{backLabel}</Link></p>
+        <p>
+          <Link to={backTo}>{backLabel}</Link>
+        </p>
       </main>
     );
   }
@@ -324,12 +342,11 @@ export default function PdfPlayer() {
       <main className="page">
         <div className="page-title">
           <h2>{info.title}</h2>
-          <Link to={backTo} className="muted small">{backLabel}</Link>
+          <Link to={backTo} className="muted small">
+            {backLabel}
+          </Link>
         </div>
-        <p className="muted">
-          No PDF available for this score yet — it appears once the conversion produces the
-          PDF export.
-        </p>
+        <p className="muted">{t("pdf.noPdfYet")}</p>
       </main>
     );
   }
@@ -356,15 +373,15 @@ export default function PdfPlayer() {
           className="icon-btn"
           onClick={togglePlay}
           disabled={!playEnabled}
-          title={playing ? "Pause" : "Play"}
+          title={playing ? t("common.pause") : t("common.play")}
         >
           {playing ? (
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-label="Pause">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-label={t("common.pause")}>
               <rect x="3" y="2" width="4" height="12" fill="currentColor" />
               <rect x="9" y="2" width="4" height="12" fill="currentColor" />
             </svg>
           ) : (
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-label="Play">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-label={t("common.play")}>
               <path d="M4 2 L14 8 L4 14 Z" fill="currentColor" />
             </svg>
           )}
@@ -373,9 +390,9 @@ export default function PdfPlayer() {
           className="icon-btn ghost"
           onClick={stop}
           disabled={!controlsEnabled}
-          title="Stop"
+          title={t("common.stop")}
         >
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-label="Stop">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-label={t("common.stop")}>
             <rect x="3" y="3" width="10" height="10" fill="currentColor" />
           </svg>
         </button>
@@ -391,42 +408,44 @@ export default function PdfPlayer() {
         />
         <span className="time">{fmtTime(end)}</span>
         <label className="small">
-          Audio track
+          {t("pdf.audioTrack")}
           <select
             value={activeTrack?.id ?? ""}
             onChange={(e) => setTrackId(e.target.value)}
             disabled={!controlsEnabled}
           >
             {!controlsEnabled ? (
-              <option value="">No audio track found</option>
+              <option value="">{t("pdf.noAudioTrackFound")}</option>
             ) : (
-              tracks.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.label}
-                  {t.is_default ? " (default)" : ""}
-                  {t.format === "midi" && !t.ready && !t.error ? " (converting…)" : ""}
-                  {t.format === "midi" && t.error ? " (conversion failed)" : ""}
+              tracks.map((track) => (
+                <option key={track.id} value={track.id}>
+                  {track.label}
+                  {track.is_default ? t("common.defaultSuffix") : ""}
+                  {track.format === "midi" && !track.ready && !track.error
+                    ? t("pdf.converting")
+                    : ""}
+                  {track.format === "midi" && track.error ? t("pdf.conversionFailed") : ""}
                 </option>
               ))
             )}
           </select>
         </label>
         <label className="small">
-          Fit
+          {t("pdf.fit")}
           <select
             value={fitMode}
             onChange={(e) => setFitMode(e.target.value as FitMode)}
-            title="Page display size"
+            title={t("pdf.pageDisplaySize")}
           >
-            <option value="width">Full width</option>
-            <option value="height">Full height</option>
-            <option value="page">Full page</option>
-            <option value="custom">Custom zoom</option>
+            <option value="width">{t("pdf.fitWidth")}</option>
+            <option value="height">{t("pdf.fitHeight")}</option>
+            <option value="page">{t("pdf.fitPage")}</option>
+            <option value="custom">{t("pdf.fitCustom")}</option>
           </select>
         </label>
         {fitMode === "custom" ? (
           <label className="small">
-            Zoom
+            {t("common.zoom")}
             <input
               type="range"
               min={0.5}
@@ -447,10 +466,10 @@ export default function PdfPlayer() {
           disabled={!controlsEnabled}
           title={
             pageMarker
-              ? `This page starts here — synced at ${fmtTime(pageMarker.time_seconds * 1000)}. Click to replace the marker.`
-              : `This page starts here — sync page ${page} with the audio at ${fmtTime(pos)}`
+              ? t("pdf.markerSyncedTitle", { time: fmtTime(pageMarker.time_seconds * 1000) })
+              : t("pdf.markerTitle", { page, time: fmtTime(pos) })
           }
-          aria-label="This page starts here"
+          aria-label={t("pdf.markerAria")}
         >
           <svg viewBox="0 0 16 16" width="16" height="16">
             <path
@@ -463,43 +482,50 @@ export default function PdfPlayer() {
           </svg>
         </button>
         <span>
-          page {page} / {Math.max(numPages, 1)}
+          {t("pdf.pageInfo", { page, pages: Math.max(numPages, 1) })}
           {pageMarker && (
             <span
               className="sync-dot"
-              title={`Synced at ${fmtTime(pageMarker.time_seconds * 1000)}`}
+              title={t("pdf.syncedAt", { time: fmtTime(pageMarker.time_seconds * 1000) })}
             />
           )}
         </span>
         <button className="ghost" disabled={page <= 1} onClick={() => manualGoTo(page - 1)}>
-          ← Prev
+          {t("common.prev")}
         </button>
         <button className="ghost" disabled={page >= numPages} onClick={() => manualGoTo(page + 1)}>
-          Next →
+          {t("common.next")}
         </button>
         <button
           className="icon-btn ghost"
           onClick={toggleFullscreen}
-          title={fullscreen ? "Exit full screen" : "Full screen"}
+          title={fullscreen ? t("common.exitFullscreen") : t("common.fullscreen")}
         >
           {fullscreen ? (
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-label="Exit full screen">
+            <svg
+              viewBox="0 0 16 16"
+              width="16"
+              height="16"
+              aria-label={t("common.exitFullscreen")}
+            >
               <path d="M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4" fill="none" stroke="currentColor" strokeWidth="1.6" />
             </svg>
           ) : (
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-label="Full screen">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-label={t("common.fullscreen")}>
               <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" strokeWidth="1.6" />
             </svg>
           )}
         </button>
       </div>
       {pdfError && <p className="error">{pdfError}</p>}
-      <div className="pdf-scroll" ref={scrollRef}>
+      {/* Sheet music reads left-to-right worldwide: keep the PDF surface LTR
+          even when the UI language is RTL (Arabic). */}
+      <div className="pdf-scroll" ref={scrollRef} dir="ltr">
         {pdfData && (
           <div className="pdf-page-wrap">
             <div
               className="pdf-zone left"
-              title="Previous page"
+              title={t("common.previousPage")}
               onClick={() => manualGoTo(page - 1)}
             />
             {/* suspense={false}: react-pdf v11's default suspense path calls React.use(),
@@ -509,7 +535,7 @@ export default function PdfPlayer() {
             <Document
               file={pdfData}
               suspense={false}
-              loading={<p className="muted pdf-loading">Loading PDF…</p>}
+              loading={<p className="muted pdf-loading">{t("pdf.loadingPdf")}</p>}
               onLoadSuccess={({ numPages: n }) => {
                 setNumPages(n);
                 setPage((p) => Math.min(Math.max(1, p), n));
@@ -520,13 +546,13 @@ export default function PdfPlayer() {
                 pageNumber={page}
                 scale={scale}
                 suspense={false}
-                loading={<p className="muted pdf-loading">Rendering…</p>}
+                loading={<p className="muted pdf-loading">{t("pdf.rendering")}</p>}
                 onLoadSuccess={(pdfPage) => setPageSize(pdfPage.getViewport({ scale: 1 }))}
               />
             </Document>
             <div
               className="pdf-zone right"
-              title="Next page"
+              title={t("common.nextPage")}
               onClick={() => manualGoTo(page + 1)}
             />
           </div>
