@@ -120,11 +120,32 @@ export default function Player() {
   // one very dense bar stretches the whole row; "parchment" keeps page-style rows but
   // sizes each bar by the file's own layout (variable widths, ragged right edge).
   const [layoutMode, setLayoutMode] = useState<"page" | "parchment">("page");
+  // Mixer visibility. Wide screens: side panel on the right, open by default.
+  // Narrow screens (tablet/phone, <= 1024px): panel stacked above the score,
+  // closed by default — the fixed-width side panel would squeeze the score to
+  // nothing on a phone. A single transport bar button toggles it in both
+  // layouts; crossing the breakpoint restores the automatic default of the
+  // new mode (open on wide, closed on narrow), dropping any manual toggle.
+  const [isNarrow, setIsNarrow] = useState(
+    () => window.matchMedia("(max-width: 1024px)").matches,
+  );
+  const [mixerOpenOverride, setMixerOpenOverride] = useState<boolean | null>(null);
+  const mixerOpen = mixerOpenOverride ?? !isNarrow;
 
   useEffect(() => {
     const onFs = () => setFullscreen(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", onFs);
     return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 1024px)");
+    const onChange = (e: MediaQueryListEvent) => {
+      setIsNarrow(e.matches);
+      setMixerOpenOverride(null);
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
   }, []);
 
   const toggleFullscreen = () => {
@@ -617,6 +638,30 @@ export default function Player() {
             />
           </svg>
         </button>
+        {/* Mixer toggle: same icon-btn ghost style as the display-options
+            toggle. Single toggle for both layouts — on wide screens it
+            collapses the side panel, on narrow screens the panel stacked
+            above the score. */}
+        <button
+          className="icon-btn ghost mixer-toggle"
+          onClick={() => setMixerOpenOverride(!mixerOpen)}
+          title={t("player.mixer")}
+          aria-label={t("player.mixer")}
+          aria-expanded={mixerOpen}
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path
+              d="M2 4h7.5M12.5 4H14M2 8h1.5M6.5 8H14M2 12h8.5M13.5 12H14"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+            />
+            <circle cx="11" cy="4" r="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+            <circle cx="5" cy="8" r="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+            <circle cx="12" cy="12" r="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+          </svg>
+        </button>
         {showOptions && (
           <>
             <div className="transport-break" />
@@ -671,8 +716,9 @@ export default function Player() {
         <div className="player-scroll" ref={scrollRef} dir="ltr">
           <div ref={containerRef} className="at-container" dir="ltr" />
         </div>
-        <aside className="mixer">
-          <h3>{t("player.mixer")}</h3>
+        {mixerOpen && (
+          <aside className="mixer">
+            <h3>{t("player.mixer")}</h3>
           {tracks.map((row) => (
             <div key={row.index} className="mixer-row">
               <span className="mixer-name" title={row.name}>
@@ -731,6 +777,7 @@ export default function Player() {
             </div>
           ))}
         </aside>
+        )}
       </div>
     </main>
   );

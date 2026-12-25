@@ -13,6 +13,16 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ### Added
 
+- **Responsive notation-player mixer**: the mixer no longer squeezes the score
+  on small screens. A single sliders-icon button in the transport bar (same
+  `icon-btn ghost` style as the display-options toggle) collapses/expands the
+  mixer in both layouts. Wide screens (> 1024px): side panel on the right,
+  open by default — collapsed, the score takes the full width. Narrow screens
+  (tablet/phone, ≤ 1024px): the mixer stacks **above** the score, closed by
+  default, so the notation keeps the full width. Crossing the breakpoint
+  restores the automatic default of the new mode (open on wide, closed on
+  narrow), dropping any manual toggle.
+
 - **Frontend internationalization (12 languages)**: the whole UI is now
   translatable (i18next + react-i18next), with English as the source and fallback
   language and dictionaries for French, Spanish, German, Portuguese, Italian,

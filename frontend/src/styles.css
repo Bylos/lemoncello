@@ -635,7 +635,8 @@ button.tab.active {
 }
 
 .player-page:fullscreen .page-head,
-.player-page:fullscreen .mixer {
+.player-page:fullscreen .mixer,
+.player-page:fullscreen .mixer-toggle {
   display: none;
 }
 
@@ -855,6 +856,21 @@ button.tab.active {
 
 .mixer-controls input[type="range"] {
   width: 70px;
+}
+
+/* Narrow screens (tablet/phone, <= 1024px): stack the mixer above the score
+   so the notation keeps the full width — the fixed 360px side panel would
+   squeeze the score to nothing on a phone. The mixer is closed by default
+   there and toggled from the single transport bar button (.mixer-toggle). */
+@media (max-width: 1024px) {
+  .player-body {
+    flex-direction: column;
+  }
+  .player-body .mixer {
+    order: -1;
+    width: 100%;
+    max-height: 40vh;
+  }
 }
 
 .toggle {
