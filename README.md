@@ -40,9 +40,9 @@ browse it from any browser, and play it back with synchronized audio.
 Planned future functionality includes:
 
 - **Metadata enrichment** for classical and modern music, with suggestions previewed and confirmed before changes are applied.
-- **Online annotations** for PDF and notation scores, with visibility, permissions and anchor formats decided up front.
 - **An installable PWA** for the application shell, with static assets and application updates. It requires a reverse proxy and HTTPS supplied by the user; without HTTPS, PWA installation and the service worker are unavailable in production. Offline score packages are not included at this stage.
-- **Explicit, read-only offline downloads** for individual scores and their visible annotations, with background downloads and automatic updates of online changes.
+- **Explicit, read-only offline downloads** for individual scores, with background downloads and automatic updates of online changes.
+- **Online annotations** for PDF and notation scores, with visibility, permissions and anchor formats decided up front.
 - **Offline annotations and synchronization**, with the conflict-resolution strategy defined before implementation.
 
 Metadata that is not automatically enriched will remain manually editable. These are general directions, not fixed commitments; priorities and scope may evolve.
@@ -87,6 +87,33 @@ your own reverse proxy in front (Caddy, Nginx, Traefik, or an existing central r
 Edge requirements: proxy to the LAN port, upload limit ≥ 100 MB, HTTPS recommended
 (effectively required for OIDC), and `BASE_URL` set to the public URL.
 Full procedure: [docs/install-manual.md](docs/install-manual.md).
+
+### Basic environment configuration
+
+All runtime configuration lives in the env file: `/etc/lemoncello.env` for the
+LXC/manual installs, `lemoncello.env` next to `compose.yaml` for Docker, `./.env`
+in development (annotated template: [.env.example](.env.example)). After editing
+it, restart the services (`systemctl restart lemoncello-api lemoncello-worker`,
+or `docker compose up -d` again).
+
+A minimal configuration requires to change `BASE_URL`, `FRONTEND_URL` accordingly, and `JWT_SECRET`, others can be used with default values.
+
+| Variable | Purpose | Example |
+|---|---|---|
+| `DATABASE_URL` | PostgreSQL connection string | `postgresql+psycopg://lemoncello:lemoncello@localhost:5432/lemoncello` |
+| `REDIS_URL` | Redis broker of the Celery conversion worker | `redis://localhost:6379/0` |
+| `DATA_DIR` | Score storage: original uploads + derived files (a regenerable cache) | `/data` |
+| `BASE_URL` | Public origin of the instance as seen from the browser — builds the OIDC redirect URI (next section) | `https://scores.example.com` |
+| `FRONTEND_URL` | SPA origin of the post-SSO-callback redirect; in production, same origin as `BASE_URL` | `https://scores.example.com` |
+| `JWT_SECRET` | Secret signing the session JWTs — generate with `openssl rand -hex 32` | `change-me-in-production` |
+| `JWT_EXPIRE_MINUTES` | Session JWT lifetime, in minutes | `1440` |
+| `MAX_UPLOAD_BYTES` | Upload size limit, in bytes | `104857600` (100 MB) |
+| `MSCORE_PATH` | MuseScore 4 executable, run as a subprocess by the conversion worker | `/usr/local/bin/mscore4.AppImage` |
+| `CONVERSION_TIMEOUT_SECONDS` | Timeout of a MuseScore conversion run, in seconds | `600` |
+| `PDFTOPPM_PATH` | `pdftoppm` (poppler-utils) — legacy: only checked by `lemoncello doctor` since automatic thumbnails were removed | `pdftoppm` |
+| `MAX_THUMBNAIL_BYTES` | Size limit of custom score thumbnails (file upload or URL fetch), in bytes | `10485760` |
+| `THUMBNAIL_URL_TIMEOUT_SECONDS` | Timeout when fetching a custom thumbnail from a URL, in seconds | `15` |
+| `SOUNDFONTS_DIR` | Directory of `.sf2`/`.sf3` soundfonts served to the notation player (alphaSynth) | `/opt/lemoncello/soundfonts` |
 
 ### OIDC single sign-on (SSO)
 
