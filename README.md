@@ -24,7 +24,7 @@ browse it from any browser, and play it back with synchronized audio.
   - **MuseScore**: converted to an internal compressed MusicXML (`.mxl`) by MuseScore 4 headless, rendered with AlphaTab / AlphaSynth
   - **PDF**: manual page turning (keyboard, click, tap), with optional associated audio tracks (MP3/OGG, or MIDI rendered to MP3); 
   **automatic page turning** synchronized on the audio track via per-track page markers ("this page starts here" button)
-- Notation player: per-track mute/solo/volume, playback cursor, per-user playback settings; notation display modes (tablature / standard / both), layout selector (parchment with variable bar widths by default), **track focus** selector and **fullscreen** mode
+- Notation player: per-track mute/solo/volume, playback cursor, per-user playback settings; notation display modes (tablature / standard / both), layout selector (justified rows or variable bar widths), **track focus** selector and **fullscreen** mode
 - Download: original source file PDF / MuseScore / Guitar Pro / MusicXML / alphaTex / Capella / MIDI / audio, converted MusicXML `.mxl`
 - Print to PDF from the notation player toolbar based on the current rendering (layout / notation / instruments)
 - Authentication: local accounts plus optional SSO through any external OIDC provider

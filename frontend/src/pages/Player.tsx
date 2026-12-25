@@ -114,10 +114,10 @@ export default function Player() {
   // Collapsible second row of the transport bar (notation / instrument / soundfont),
   // expanded by default.
   const [showOptions, setShowOptions] = useState(true);
-  // Layout engine: "page" justifies every system (row) to the full width — one very
-  // dense bar stretches the whole row; "parchment" (default) keeps page-style rows but
+  // Layout engine: "page" (default) justifies every system (row) to the full width —
+  // one very dense bar stretches the whole row; "parchment" keeps page-style rows but
   // sizes each bar by the file's own layout (variable widths, ragged right edge).
-  const [layoutMode, setLayoutMode] = useState<"page" | "parchment">("parchment");
+  const [layoutMode, setLayoutMode] = useState<"page" | "parchment">("page");
 
   useEffect(() => {
     const onFs = () => setFullscreen(!!document.fullscreenElement);
