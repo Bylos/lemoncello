@@ -392,3 +392,56 @@ class PaginatedScores(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+# --- metadata enrichment (M10) ---
+
+EnrichmentEntityType = Literal["work", "recording"]
+
+
+class EnrichmentCandidate(BaseModel):
+    """One MusicBrainz search match (a Work or a Recording)."""
+
+    mbid: str
+    entity_type: EnrichmentEntityType
+    title: str
+    # Artist credit for Recordings; None for Works until the preview lookup
+    # fetches the explicit composer relationship.
+    composer: str | None
+    score: int | None
+
+
+class EnrichmentSearchOut(BaseModel):
+    query: str
+    entity_type: EnrichmentEntityType
+    candidates: list[EnrichmentCandidate]
+
+
+class EnrichmentFieldPreview(BaseModel):
+    """Field-by-field preview: current value, proposed value and what applying
+    would do — fill an empty field, overwrite a non-empty one (needs explicit
+    confirmation), keep an identical value, or nothing (no proposal)."""
+
+    current: str | None
+    proposed: str | None
+    action: Literal["fill", "overwrite", "same", "none"]
+
+
+class EnrichmentPreviewOut(BaseModel):
+    mbid: str
+    entity_type: EnrichmentEntityType
+    title: str | None
+    composer: str | None
+    fields: dict[str, EnrichmentFieldPreview]
+
+
+class EnrichmentApplyIn(BaseModel):
+    """Apply a previewed suggestion. The server re-fetches the entity from
+    MusicBrainz by mbid — client-proposed values are never trusted. A non-empty
+    field is overwritten only with explicit confirm_overwrite."""
+
+    mbid: str = Field(min_length=1)
+    entity_type: EnrichmentEntityType
+    apply_title: bool = False
+    apply_composer: bool = False
+    confirm_overwrite: bool = False

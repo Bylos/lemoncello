@@ -192,3 +192,36 @@ export interface DownloadOptions {
   title: string;
   options: DownloadOption[];
 }
+
+/** M10 metadata enrichment: one MusicBrainz search match (a Work or a Recording). */
+export interface EnrichmentCandidate {
+  mbid: string;
+  entity_type: "work" | "recording";
+  title: string;
+  /** Artist credit for recordings; null for works until the preview lookup. */
+  composer: string | null;
+  score: number | null;
+}
+
+/** M10: GET /scores/{id}/enrichment/search. */
+export interface EnrichmentSearchOut {
+  query: string;
+  entity_type: "work" | "recording";
+  candidates: EnrichmentCandidate[];
+}
+
+/** M10 field-by-field preview: what applying the proposed value would do. */
+export interface EnrichmentFieldPreview {
+  current: string | null;
+  proposed: string | null;
+  action: "fill" | "overwrite" | "same" | "none";
+}
+
+/** M10: GET /scores/{id}/enrichment/preview. */
+export interface EnrichmentPreviewOut {
+  mbid: string;
+  entity_type: "work" | "recording";
+  title: string | null;
+  composer: string | null;
+  fields: Record<string, EnrichmentFieldPreview>;
+}

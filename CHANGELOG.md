@@ -11,6 +11,50 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Added
+
+- **Metadata enrichment from MusicBrainz (M10)**: from the score edition dialog
+  (standard/admin), a new « Metadata enrichment » panel searches MusicBrainz —
+  **Works** for classical music (title + the explicit composer relationship,
+  fetched with `inc=artist-rels`) and **Recordings** for modern music (title +
+  artist credit) — and previews the proposed `title`/`composer` values field by
+  field (current → proposed, with a fill / overwrite / identical / no-proposal
+  badge per field; the field is labelled « Composer » for a Work and « Artist »
+  for a Recording so performers and composers are never silently confused).
+  Applying fills empty fields and never overwrites a non-empty one without an
+  explicit confirmation checkbox (the API enforces it: 409 listing the
+  conflicting fields otherwise); the server re-fetches the entity by MBID on
+  apply, so client-proposed values are never trusted. `genre` and `instruments`
+  stay manual, and the flow adds no external link, file or `year` value.
+  New endpoints: `GET /scores/{id}/enrichment/search`,
+  `GET /scores/{id}/enrichment/preview`, `POST /scores/{id}/enrichment/apply`.
+  MusicBrainz API rules are respected in `lemoncello/musicbrainz.py`: a
+  contactable User-Agent (`MUSICBRAINZ_USER_AGENT`, default built from the app
+  version + project URL; `MUSICBRAINZ_BASE_URL` overrides the WS/2 endpoint), a
+  process-wide throttle of one request per 1.1 s, 503 rate-limit responses
+  surfaced as a readable error, no polling. **Responses are cached in memory**
+  (`MUSICBRAINZ_CACHE_TTL_SECONDS`, default 3600 s, 0 disables): re-clicking a
+  candidate or applying a previewed suggestion is served locally without a new
+  MusicBrainz request — the search → preview → apply flow costs 2 HTTP requests
+  instead of 3, and repeat consultations cost 0 (MusicBrainz rate-limits per
+  IP). Search results are limited to 10 candidates. **503 load-shedding is
+  retried automatically**: up to `MUSICBRAINZ_MAX_ATTEMPTS` total attempts
+  (default 5) with a capped exponential backoff honoring MusicBrainz's
+  `Retry-After` header — each attempt still goes through the process-wide
+  throttle, so the aggregate rate stays within the 1 req/s rule; the final
+  error message includes MusicBrainz's own « web server is currently busy »
+  detail and the attempt count (diagnosed with curl: the 503s came from
+  MusicBrainz's global search load-shedding — `x-ratelimit-who: search-shed` —
+  not from the instance's IP, which had 1308/1900 quota remaining). The
+  results list uses a
+  dedicated dark row style (no yellow primary-button background) with a
+  light-gray entity-type pill for readable contrast. Tests:
+  `backend/tests/test_enrichment.py` (29 tests, mocked HTTP: Work/Recording
+  mapping, field-preservation rules, permissions, rate limiting, 503/502/422
+  handling, cache hit/expiry/disable and the preview→apply flow, 503 retry
+  then success and retry exhaustion). UI strings
+  translated in all 12 languages.
+
 ### Fixed
 
 - **« [object Object] » on API validation errors (422)**: `frontend/src/api.ts`

@@ -71,5 +71,20 @@ class Settings(BaseSettings):
     # picks one in the player UI.
     soundfonts_dir: str | None = None
 
+    # Metadata enrichment (M10): MusicBrainz WS/2 base URL and the contactable
+    # User-Agent sent with every request (default: built from the app version +
+    # the project URL). Override MUSICBRAINZ_USER_AGENT with your own contact
+    # (e.g. "MyScores/1.0 ( https://scores.example.com )") on a public instance.
+    # Responses are cached in memory for this many seconds (repeat previews /
+    # applies of the same entity don't re-hit MusicBrainz, which rate-limits
+    # per IP); 0 disables the cache.
+    musicbrainz_base_url: str = "https://musicbrainz.org/ws/2"
+    musicbrainz_user_agent: str | None = None
+    musicbrainz_cache_ttl_seconds: int = 3600
+    # Total attempts (initial + retries) for a MusicBrainz call answered 503
+    # (load shedding): capped exponential backoff honoring Retry-After, each
+    # attempt still going through the process-wide throttle (1 req/s rule).
+    musicbrainz_max_attempts: int = 5
+
 
 settings = Settings()

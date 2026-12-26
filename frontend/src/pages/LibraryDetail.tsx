@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, apiBlob, ApiError, getToken } from "../api";
 import { useAuth } from "../auth";
+import EnrichmentPanel from "../EnrichmentPanel";
 import type {
   DownloadOption,
   DownloadOptions,
@@ -417,6 +418,17 @@ function EditScoreDialog({
         <h3>{t("scores.editMetadata")}</h3>
         {err && <p className="error small">{err}</p>}
         <MetadataFields values={meta} onChange={setMeta} />
+        {canManage && (
+          <EnrichmentPanel
+            score={score}
+            onApplied={(updated) => {
+              // Reflect the applied values in the form and refresh the list
+              // behind the dialog.
+              setMeta(metadataFromScore(updated));
+              queryClient.invalidateQueries({ queryKey: ["scores", libraryId] });
+            }}
+          />
+        )}
         <label>
           {t("scores.thumbnail")}
           <input

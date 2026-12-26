@@ -94,6 +94,7 @@ const dynamicDomains = {
   status: ["pending", "processing"],
   levels: ["guest", "standard", "admin"],
   "scores.sortFields": ["title", "composer", "created_at", "status"],
+  "scores.enrichment": ["work", "recording"],
 };
 
 function* walk(dir) {

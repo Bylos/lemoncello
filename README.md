@@ -26,6 +26,7 @@ browse it from any browser, and play it back with synchronized audio.
   **automatic page turning** synchronized on the audio track via per-track page markers ("this page starts here" button)
 - Notation player: per-track mute/solo/volume, playback cursor, per-user playback settings; notation display modes (tablature / standard / both), layout selector (justified rows or variable bar widths), **track focus** selector and **fullscreen** mode
 - Download: original source file PDF / MuseScore / Guitar Pro / MusicXML / alphaTex / Capella / MIDI / audio, converted MusicXML `.mxl`
+- Metadata enrichment from MusicBrainz: from the score edition dialog, search Works (classical: title + composer) or Recordings (modern: title + artist credit), preview the proposed values field by field and apply — empty fields are filled, non-empty ones only with an explicit confirmation
 - Print to PDF from the notation player toolbar based on the current rendering (layout / notation / instruments)
 - Authentication: local accounts plus optional SSO through any external OIDC provider
 - Global permission levels (guest / standard / admin) with an admin page and per-library visibility grants
@@ -41,7 +42,6 @@ _Translation is made using AI and needs review_.
 
 Planned future functionality includes:
 
-- **Metadata enrichment** for classical and modern music, with suggestions previewed and confirmed before changes are applied.
 - **An installable PWA** for the application shell, with static assets and application updates. It requires a reverse proxy and HTTPS supplied by the user; without HTTPS, PWA installation and the service worker are unavailable in production. Offline score packages are not included at this stage.
 - **Explicit, read-only offline downloads** for individual scores, with background downloads and automatic updates of online changes.
 - **Online annotations** for PDF and notation scores, with visibility, permissions and anchor formats decided up front.
@@ -116,6 +116,10 @@ A minimal configuration requires to change `BASE_URL`, `FRONTEND_URL` accordingl
 | `MAX_THUMBNAIL_BYTES` | Size limit of custom score thumbnails (file upload or URL fetch), in bytes | `10485760` |
 | `THUMBNAIL_URL_TIMEOUT_SECONDS` | Timeout when fetching a custom thumbnail from a URL, in seconds | `15` |
 | `SOUNDFONTS_DIR` | Directory of `.sf2`/`.sf3` soundfonts served to the notation player (alphaSynth) | `/opt/lemoncello/soundfonts` |
+| `MUSICBRAINZ_BASE_URL` | MusicBrainz WS/2 endpoint used by metadata enrichment | `https://musicbrainz.org/ws/2` |
+| `MUSICBRAINZ_USER_AGENT` | Contactable User-Agent sent to MusicBrainz (default: app version + project URL) — set your own contact on a public instance | `Lemoncello/1.3 ( https://github.com/Bylos/lemoncello )` |
+| `MUSICBRAINZ_CACHE_TTL_SECONDS` | In-memory cache TTL of MusicBrainz responses (repeat previews/applies don't re-hit the rate-limited API); 0 disables | `3600` |
+| `MUSICBRAINZ_MAX_ATTEMPTS` | Total attempts (initial + retries) when MusicBrainz answers 503 (load shedding), with capped backoff honoring `Retry-After` | `5` |
 
 ### OIDC single sign-on (SSO)
 

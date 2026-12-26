@@ -1107,3 +1107,76 @@ button.tab.active {
     break-after: page;
   }
 }
+
+/* M10 metadata enrichment panel (score edition dialog). Checkboxes must not
+ * inherit the .modal label input block/width rules meant for text inputs. */
+.enrichment-panel {
+  border-top: 1px solid var(--border);
+  margin-top: 0.8rem;
+  padding-top: 0.6rem;
+}
+
+.enrichment-panel h4 {
+  margin: 0 0 0.4rem;
+}
+
+.enrichment-search {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+
+.enrichment-search input {
+  flex: 1;
+  min-width: 0;
+}
+
+.enrichment-candidates {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-bottom: 0.5rem;
+}
+
+.enrichment-candidate {
+  text-align: left;
+  /* Override the global yellow primary-button style: result rows are list
+   * items, not primary actions. */
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  font-weight: 400;
+  padding: 0.4rem 0.6rem;
+}
+
+.enrichment-candidate:hover {
+  background: var(--border);
+}
+
+.enrichment-candidate.selected {
+  border-color: var(--muted);
+  background: var(--border);
+}
+
+/* Entity-type pill on the dark result rows: light gray background + dark text
+ * for readable contrast (the default .chip is dark-on-dark here). */
+.enrichment-type-chip {
+  background: #c9ced6;
+  color: #14161a;
+}
+
+.enrichment-field {
+  margin-bottom: 0.4rem;
+}
+
+.enrichment-field-check {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.enrichment-panel input[type="checkbox"] {
+  display: inline;
+  width: auto;
+  margin: 0;
+}
