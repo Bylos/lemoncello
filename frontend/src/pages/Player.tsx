@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { AlphaTabApi, LayoutMode, model, PlayerMode, ScrollMode, Settings, synth } from "@coderline/alphatab";
 import { applyDisplayMode, pickMode, type DisplayMode, type StaveCaps } from "../alphatabDisplay";
+import { useSettingsPanel } from "../useSettingsPanel";
 
 import { drawPageSeparators, printScoreToPdf } from "../printScore";
 
@@ -113,39 +114,18 @@ export default function Player() {
   const staveCapsRef = useRef(new WeakMap<object, StaveCaps>());
   const [staveAvail, setStaveAvail] = useState<StaveCaps>({ tab: true, std: true });
   const [fullscreen, setFullscreen] = useState(false);
-  // Collapsible second row of the transport bar (notation / instrument / soundfont),
-  // expanded by default.
-  const [showOptions, setShowOptions] = useState(true);
   // Layout engine: "page" (default) justifies every system (row) to the full width —
   // one very dense bar stretches the whole row; "parchment" keeps page-style rows but
   // sizes each bar by the file's own layout (variable widths, ragged right edge).
   const [layoutMode, setLayoutMode] = useState<"page" | "parchment">("page");
-  // Mixer visibility. Wide screens: side panel on the right, open by default.
-  // Narrow screens (tablet/phone, <= 1024px): panel stacked above the score,
-  // closed by default — the fixed-width side panel would squeeze the score to
-  // nothing on a phone. A single transport bar button toggles it in both
-  // layouts; crossing the breakpoint restores the automatic default of the
-  // new mode (open on wide, closed on narrow), dropping any manual toggle.
-  const [isNarrow, setIsNarrow] = useState(
-    () => window.matchMedia("(max-width: 1024px)").matches,
-  );
-  const [mixerOpenOverride, setMixerOpenOverride] = useState<boolean | null>(null);
-  const mixerOpen = mixerOpenOverride ?? !isNarrow;
+  // Settings panel (layout / notation / mixer / soundfont): same open/close
+  // behavior as the former mixer panel — see useSettingsPanel.
+  const { open: settingsOpen, toggle: toggleSettings } = useSettingsPanel();
 
   useEffect(() => {
     const onFs = () => setFullscreen(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", onFs);
     return () => document.removeEventListener("fullscreenchange", onFs);
-  }, []);
-
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 1024px)");
-    const onChange = (e: MediaQueryListEvent) => {
-      setIsNarrow(e.matches);
-      setMixerOpenOverride(null);
-    };
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
   }, []);
 
   const toggleFullscreen = () => {
@@ -584,6 +564,28 @@ export default function Player() {
           <span>{Math.round(zoomInput * 100)}%</span>
         </label>
         <span className="spacer" />
+        {/* Single settings button toggling the settings panel (layout, notation,
+            mixer, soundfont). Button order in the bar: settings, print, fullscreen. */}
+        <button
+          className="icon-btn ghost settings-toggle"
+          onClick={toggleSettings}
+          title={t("common.settings")}
+          aria-label={t("common.settings")}
+          aria-expanded={settingsOpen}
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path
+              d="M2 4h7.5M12.5 4H14M2 8h1.5M6.5 8H14M2 12h8.5M13.5 12H14"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+            />
+            <circle cx="11" cy="4" r="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+            <circle cx="5" cy="8" r="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+            <circle cx="12" cy="12" r="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+          </svg>
+        </button>
         <button
           className="icon-btn ghost"
           onClick={() => {
@@ -623,90 +625,6 @@ export default function Player() {
             </svg>
           )}
         </button>
-        <button
-          className="icon-btn ghost"
-          onClick={() => setShowOptions((v) => !v)}
-          title={showOptions ? t("player.hideOptions") : t("player.showOptions")}
-          aria-label={t("player.displayOptions")}
-        >
-          <svg viewBox="0 0 16 16" width="16" height="16">
-            <path
-              d={showOptions ? "M4 10 L8 6 L12 10" : "M4 6 L8 10 L12 6"}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-            />
-          </svg>
-        </button>
-        {/* Mixer toggle: same icon-btn ghost style as the display-options
-            toggle. Single toggle for both layouts — on wide screens it
-            collapses the side panel, on narrow screens the panel stacked
-            above the score. */}
-        <button
-          className="icon-btn ghost mixer-toggle"
-          onClick={() => setMixerOpenOverride(!mixerOpen)}
-          title={t("player.mixer")}
-          aria-label={t("player.mixer")}
-          aria-expanded={mixerOpen}
-        >
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <path
-              d="M2 4h7.5M12.5 4H14M2 8h1.5M6.5 8H14M2 12h8.5M13.5 12H14"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-            />
-            <circle cx="11" cy="4" r="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
-            <circle cx="5" cy="8" r="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
-            <circle cx="12" cy="12" r="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
-          </svg>
-        </button>
-        {showOptions && (
-          <>
-            <div className="transport-break" />
-            <label className="small">
-          {t("player.layout")}
-          <select
-            value={layoutMode}
-            onChange={(e) => setLayoutMode(e.target.value as "page" | "parchment")}
-          >
-            <option value="page">{t("player.layoutPage")}</option>
-            <option value="parchment">{t("player.layoutParchment")}</option>
-          </select>
-        </label>
-            <label className="small">
-          {t("player.notation")}
-          <select
-            value={pickMode(displayMode, staveAvail)}
-            onChange={(e) => onDisplayMode(e.target.value as DisplayMode)}
-          >
-            <option value="tab" disabled={!staveAvail.tab}>
-              {t("player.tab")}
-            </option>
-            <option value="standard" disabled={!staveAvail.std}>
-              {t("player.standard")}
-            </option>
-            <option value="both" disabled={!(staveAvail.tab && staveAvail.std)}>
-              {t("player.both")}
-            </option>
-          </select>
-        </label>
-        {(soundfonts?.length ?? 0) > 0 && (
-          <label className="small">
-            {t("player.soundfont")}
-            <select value={activeSoundfont ?? ""} onChange={(e) => onSoundfont(e.target.value)}>
-              {soundfonts!.map((s) => (
-                <option key={s.name} value={s.name}>
-                  {s.name}
-                  {s.is_default ? t("common.defaultSuffix") : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-          </>
-        )}
       </div>
       <div className="player-body">
         {/* Music notation (standard + tablature) is written left-to-right
@@ -716,9 +634,37 @@ export default function Player() {
         <div className="player-scroll" ref={scrollRef} dir="ltr">
           <div ref={containerRef} className="at-container" dir="ltr" />
         </div>
-        {mixerOpen && (
-          <aside className="mixer">
-            <h3>{t("player.mixer")}</h3>
+        {settingsOpen && (
+          <aside className="settings-panel">
+            <h3>{t("common.settings")}</h3>
+            <label className="small">
+              {t("player.layout")}
+              <select
+                value={layoutMode}
+                onChange={(e) => setLayoutMode(e.target.value as "page" | "parchment")}
+              >
+                <option value="page">{t("player.layoutPage")}</option>
+                <option value="parchment">{t("player.layoutParchment")}</option>
+              </select>
+            </label>
+            <label className="small">
+              {t("player.notation")}
+              <select
+                value={pickMode(displayMode, staveAvail)}
+                onChange={(e) => onDisplayMode(e.target.value as DisplayMode)}
+              >
+                <option value="tab" disabled={!staveAvail.tab}>
+                  {t("player.tab")}
+                </option>
+                <option value="standard" disabled={!staveAvail.std}>
+                  {t("player.standard")}
+                </option>
+                <option value="both" disabled={!(staveAvail.tab && staveAvail.std)}>
+                  {t("player.both")}
+                </option>
+              </select>
+            </label>
+            <h4>{t("player.mixer")}</h4>
           {tracks.map((row) => (
             <div key={row.index} className="mixer-row">
               <span className="mixer-name" title={row.name}>
@@ -776,6 +722,22 @@ export default function Player() {
               </span>
             </div>
           ))}
+            {(soundfonts?.length ?? 0) > 0 && (
+              <label className="small">
+                {t("player.soundfont")}
+                <select
+                  value={activeSoundfont ?? ""}
+                  onChange={(e) => onSoundfont(e.target.value)}
+                >
+                  {soundfonts!.map((s) => (
+                    <option key={s.name} value={s.name}>
+                      {s.name}
+                      {s.is_default ? t("common.defaultSuffix") : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
         </aside>
         )}
       </div>

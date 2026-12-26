@@ -11,6 +11,8 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-27
+
 ### Added
 
 - **Metadata enrichment from MusicBrainz (M10)**: from the score edition dialog
@@ -97,6 +99,20 @@ rows under artist headers. Every recording query carries **`status:Official`**
 
 ### Changed
 
+- **Player settings panel**: the collapsible secondary row of the notation
+  player's transport bar is merged into the mixer panel, which becomes a single
+  « Settings » panel stacking, top to bottom, the layout selection, the notation
+  selection, the mixer and the soundfont selection. The transport bar keeps a
+  single settings button, ordered settings → print → fullscreen. In the PDF
+  player, the fit adjustment (fit mode + zoom) and the audio track selector move
+  into the same settings panel (fit, then audio track), with the settings button
+  placed before fullscreen. The panel keeps the previous open/close behavior
+  (side panel open by default on wide screens, stacked and closed by default on
+  screens ≤ 1024px, breakpoint crossing resets the manual toggle) and stays
+  hidden in fullscreen on both players. The shared behavior lives in
+  `frontend/src/useSettingsPanel.ts`; the i18n key `common.settings` is added in
+  all 12 languages and the obsolete `player.hideOptions` / `player.showOptions`
+  / `player.displayOptions` keys are removed.
 - **Score metadata form label**: the composer field label in the upload and
   edit-metadata forms is now « Artist / Composer » (was « Composer / Author »)
   in all 12 languages — the field is a functional artist/composer value
@@ -108,6 +124,12 @@ rows under artist headers. Every recording query carries **`status:Official`**
 
 ### Fixed
 
+- **Enrichment preview checkboxes glued to their labels**: in the metadata
+  enrichment panel (score edition dialog), the field-selection checkboxes
+  touched their label text — `.modal label` (specificity 0,1,1) overrode the
+  `display: flex` of `.enrichment-field-check` (0,1,0), dropping its `gap`.
+  The rule is now `.enrichment-panel .enrichment-field-check` (0,2,0), which
+  wins and restores the 0.3rem space between each checkbox and its label.
 - **« [object Object] » on API validation errors (422)**: `frontend/src/api.ts`
   stringified the error `detail` with `String()`, but FastAPI returns 422
   details as a *list* of `{loc, msg, type}` objects (e.g. an invalid email at

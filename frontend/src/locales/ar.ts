@@ -31,6 +31,7 @@ export const ar = {
     pause: "إيقاف مؤقت",
     stop: "إيقاف",
     zoom: "تكبير",
+    settings: "الإعدادات",
     fullscreen: "ملء الشاشة",
     exitFullscreen: "الخروج من ملء الشاشة",
     previousPage: "الصفحة السابقة",
@@ -239,9 +240,6 @@ export const ar = {
     printToPdf: "طباعة إلى PDF",
     printToPdfTitle:
       "طباعة إلى PDF (مربع حوار الطباعة في المتصفح، صفحات A4 مقطوعة بين المدارج الموسيقية)",
-    hideOptions: "إخفاء خيارات العرض",
-    showOptions: "إظهار خيارات العرض",
-    displayOptions: "خيارات العرض",
     layout: "التخطيط",
     layoutPage: "صفحة",
     layoutParchment: "رَقّ",

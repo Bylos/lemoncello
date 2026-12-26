@@ -31,6 +31,7 @@ export const ja = {
     pause: "一時停止",
     stop: "停止",
     zoom: "ズーム",
+    settings: "設定",
     fullscreen: "全画面",
     exitFullscreen: "全画面を終了",
     previousPage: "前のページ",
@@ -229,9 +230,6 @@ export const ja = {
     printToPdf: "PDF に印刷",
     printToPdfTitle:
       "PDF に印刷（ブラウザーの印刷ダイアログ、A4 ページは段間で分割）",
-    hideOptions: "表示オプションを隠す",
-    showOptions: "表示オプションを表示",
-    displayOptions: "表示オプション",
     layout: "レイアウト",
     layoutPage: "ページ",
     layoutParchment: "パーチメント",

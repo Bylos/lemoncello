@@ -31,6 +31,7 @@ export const ru = {
     pause: "Пауза",
     stop: "Стоп",
     zoom: "Масштаб",
+    settings: "Настройки",
     fullscreen: "На весь экран",
     exitFullscreen: "Выйти из полноэкранного режима",
     previousPage: "Предыдущая страница",
@@ -235,9 +236,6 @@ export const ru = {
     printToPdf: "Печать в PDF",
     printToPdfTitle:
       "Печать в PDF (диалог печати браузера, страницы A4 разрезаются между нотоносцами)",
-    hideOptions: "Скрыть параметры отображения",
-    showOptions: "Показать параметры отображения",
-    displayOptions: "Параметры отображения",
     layout: "Макет",
     layoutPage: "Страница",
     layoutParchment: "Пергамент",

@@ -34,6 +34,7 @@ export const en = {
     pause: "Pause",
     stop: "Stop",
     zoom: "Zoom",
+    settings: "Settings",
     fullscreen: "Full screen",
     exitFullscreen: "Exit full screen",
     previousPage: "Previous page",
@@ -234,9 +235,6 @@ export const en = {
     printToPdf: "Print to PDF",
     printToPdfTitle:
       "Print to PDF (browser print dialog, A4 pages cut between staves)",
-    hideOptions: "Hide display options",
-    showOptions: "Show display options",
-    displayOptions: "Display options",
     layout: "Layout",
     layoutPage: "Page",
     layoutParchment: "Parchment",

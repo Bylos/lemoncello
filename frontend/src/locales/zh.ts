@@ -32,6 +32,7 @@ export const zh = {
     pause: "暂停",
     stop: "停止",
     zoom: "缩放",
+    settings: "设置",
     fullscreen: "全屏",
     exitFullscreen: "退出全屏",
     previousPage: "上一页",
@@ -230,9 +231,6 @@ export const zh = {
     printToPdf: "打印为 PDF",
     printToPdfTitle:
       "打印为 PDF（浏览器打印对话框，A4 页面在谱表之间切分）",
-    hideOptions: "隐藏显示选项",
-    showOptions: "显示显示选项",
-    displayOptions: "显示选项",
     layout: "布局",
     layoutPage: "页面",
     layoutParchment: "羊皮纸",

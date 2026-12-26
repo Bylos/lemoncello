@@ -31,6 +31,7 @@ export const nl = {
     pause: "Pauzeren",
     stop: "Stoppen",
     zoom: "Zoom",
+    settings: "Instellingen",
     fullscreen: "Volledig scherm",
     exitFullscreen: "Volledig scherm verlaten",
     previousPage: "Vorige pagina",
@@ -231,9 +232,6 @@ export const nl = {
     printToPdf: "Afdrukken naar PDF",
     printToPdfTitle:
       "Afdrukken naar PDF (afdrukdialoog van de browser, A4-pagina's gesneden tussen de notenbalken)",
-    hideOptions: "Weergaveopties verbergen",
-    showOptions: "Weergaveopties tonen",
-    displayOptions: "Weergaveopties",
     layout: "Opmaak",
     layoutPage: "Pagina",
     layoutParchment: "Perkament",

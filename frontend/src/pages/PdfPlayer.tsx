@@ -7,6 +7,7 @@ import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 import { api, apiBlob, ApiError } from "../api";
+import { useSettingsPanel } from "../useSettingsPanel";
 import type { PageSync, ScorePdfOut } from "../types";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -63,6 +64,9 @@ export default function PdfPlayer() {
   const pageRef = useRef<HTMLElement>(null);
   const [containerSize, setContainerSize] = useState({ w: 0, h: 0 });
   const [fullscreen, setFullscreen] = useState(false);
+  // Settings panel (fit, audio track): same open/close behavior as the notation
+  // player's panel — see useSettingsPanel.
+  const { open: settingsOpen, toggle: toggleSettings } = useSettingsPanel();
 
   // Audio transport state (ms), driven by the hidden <audio> element — same layout as
   // the .mxl notation player. MIDI tracks are served as their MP3 rendering (the worker
@@ -407,58 +411,6 @@ export default function PdfPlayer() {
           disabled={!controlsEnabled}
         />
         <span className="time">{fmtTime(end)}</span>
-        <label className="small">
-          {t("pdf.audioTrack")}
-          <select
-            value={activeTrack?.id ?? ""}
-            onChange={(e) => setTrackId(e.target.value)}
-            disabled={!controlsEnabled}
-          >
-            {!controlsEnabled ? (
-              <option value="">{t("pdf.noAudioTrackFound")}</option>
-            ) : (
-              tracks.map((track) => (
-                <option key={track.id} value={track.id}>
-                  {track.label}
-                  {track.is_default ? t("common.defaultSuffix") : ""}
-                  {track.format === "midi" && !track.ready && !track.error
-                    ? t("pdf.converting")
-                    : ""}
-                  {track.format === "midi" && track.error ? t("pdf.conversionFailed") : ""}
-                </option>
-              ))
-            )}
-          </select>
-        </label>
-        <label className="small">
-          {t("pdf.fit")}
-          <select
-            value={fitMode}
-            onChange={(e) => setFitMode(e.target.value as FitMode)}
-            title={t("pdf.pageDisplaySize")}
-          >
-            <option value="width">{t("pdf.fitWidth")}</option>
-            <option value="height">{t("pdf.fitHeight")}</option>
-            <option value="page">{t("pdf.fitPage")}</option>
-            <option value="custom">{t("pdf.fitCustom")}</option>
-          </select>
-        </label>
-        {fitMode === "custom" ? (
-          <label className="small">
-            {t("common.zoom")}
-            <input
-              type="range"
-              min={0.5}
-              max={2.5}
-              step={0.1}
-              value={customScale}
-              onChange={(e) => setCustomScale(Number(e.target.value))}
-            />
-            <span>{Math.round(scale * 100)}%</span>
-          </label>
-        ) : (
-          <span className="small muted">{Math.round(scale * 100)}%</span>
-        )}
         <span className="spacer" />
         <button
           className={`icon-btn ghost${pageMarker ? " sync-active" : ""}`}
@@ -496,6 +448,28 @@ export default function PdfPlayer() {
         <button className="ghost" disabled={page >= numPages} onClick={() => manualGoTo(page + 1)}>
           {t("common.next")}
         </button>
+        {/* Single settings button toggling the settings panel (fit, audio track),
+            placed before fullscreen like in the notation player. */}
+        <button
+          className="icon-btn ghost settings-toggle"
+          onClick={toggleSettings}
+          title={t("common.settings")}
+          aria-label={t("common.settings")}
+          aria-expanded={settingsOpen}
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path
+              d="M2 4h7.5M12.5 4H14M2 8h1.5M6.5 8H14M2 12h8.5M13.5 12H14"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+            />
+            <circle cx="11" cy="4" r="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+            <circle cx="5" cy="8" r="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+            <circle cx="12" cy="12" r="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+          </svg>
+        </button>
         <button
           className="icon-btn ghost"
           onClick={toggleFullscreen}
@@ -518,6 +492,7 @@ export default function PdfPlayer() {
         </button>
       </div>
       {pdfError && <p className="error">{pdfError}</p>}
+      <div className="player-body">
       {/* Sheet music reads left-to-right worldwide: keep the PDF surface LTR
           even when the UI language is RTL (Arabic). */}
       <div className="pdf-scroll" ref={scrollRef} dir="ltr">
@@ -556,6 +531,66 @@ export default function PdfPlayer() {
               onClick={() => manualGoTo(page + 1)}
             />
           </div>
+        )}
+      </div>
+        {settingsOpen && (
+          <aside className="settings-panel">
+            <h3>{t("common.settings")}</h3>
+            <label className="small">
+              {t("pdf.fit")}
+              <select
+                value={fitMode}
+                onChange={(e) => setFitMode(e.target.value as FitMode)}
+                title={t("pdf.pageDisplaySize")}
+              >
+                <option value="width">{t("pdf.fitWidth")}</option>
+                <option value="height">{t("pdf.fitHeight")}</option>
+                <option value="page">{t("pdf.fitPage")}</option>
+                <option value="custom">{t("pdf.fitCustom")}</option>
+              </select>
+            </label>
+            {fitMode === "custom" ? (
+              <label className="small">
+                {t("common.zoom")}
+                <span className="settings-zoom-row">
+                  <input
+                    type="range"
+                    min={0.5}
+                    max={2.5}
+                    step={0.1}
+                    value={customScale}
+                    onChange={(e) => setCustomScale(Number(e.target.value))}
+                  />
+                  <span>{Math.round(scale * 100)}%</span>
+                </span>
+              </label>
+            ) : (
+              <p className="small muted settings-scale">{Math.round(scale * 100)}%</p>
+            )}
+            <label className="small">
+              {t("pdf.audioTrack")}
+              <select
+                value={activeTrack?.id ?? ""}
+                onChange={(e) => setTrackId(e.target.value)}
+                disabled={!controlsEnabled}
+              >
+                {!controlsEnabled ? (
+                  <option value="">{t("pdf.noAudioTrackFound")}</option>
+                ) : (
+                  tracks.map((track) => (
+                    <option key={track.id} value={track.id}>
+                      {track.label}
+                      {track.is_default ? t("common.defaultSuffix") : ""}
+                      {track.format === "midi" && !track.ready && !track.error
+                        ? t("pdf.converting")
+                        : ""}
+                      {track.format === "midi" && track.error ? t("pdf.conversionFailed") : ""}
+                    </option>
+                  ))
+                )}
+              </select>
+            </label>
+          </aside>
         )}
       </div>
     </main>

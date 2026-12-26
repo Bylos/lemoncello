@@ -33,6 +33,7 @@ export const de = {
     pause: "Pause",
     stop: "Stopp",
     zoom: "Zoom",
+    settings: "Einstellungen",
     fullscreen: "Vollbild",
     exitFullscreen: "Vollbild verlassen",
     previousPage: "Vorherige Seite",
@@ -233,9 +234,6 @@ export const de = {
     printToPdf: "In PDF drucken",
     printToPdfTitle:
       "In PDF drucken (Druckdialog des Browsers, A4-Seiten zwischen den Notensystemen getrennt)",
-    hideOptions: "Anzeigeoptionen ausblenden",
-    showOptions: "Anzeigeoptionen einblenden",
-    displayOptions: "Anzeigeoptionen",
     layout: "Layout",
     layoutPage: "Seite",
     layoutParchment: "Pergament",

@@ -33,6 +33,7 @@ export const fr = {
     pause: "Pause",
     stop: "Stop",
     zoom: "Zoom",
+    settings: "Paramètres",
     fullscreen: "Plein écran",
     exitFullscreen: "Quitter le plein écran",
     previousPage: "Page précédente",
@@ -238,9 +239,6 @@ export const fr = {
     printToPdf: "Imprimer en PDF",
     printToPdfTitle:
       "Imprimer en PDF (boîte de dialogue d'impression du navigateur, pages A4 coupées entre les portées)",
-    hideOptions: "Masquer les options d'affichage",
-    showOptions: "Afficher les options d'affichage",
-    displayOptions: "Options d'affichage",
     layout: "Mise en page",
     layoutPage: "Page",
     layoutParchment: "Parchemin",

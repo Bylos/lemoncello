@@ -33,6 +33,7 @@ export const pl = {
     pause: "Pauza",
     stop: "Stop",
     zoom: "Powiększenie",
+    settings: "Ustawienia",
     fullscreen: "Pełny ekran",
     exitFullscreen: "Wyjdź z pełnego ekranu",
     previousPage: "Poprzednia strona",
@@ -238,9 +239,6 @@ export const pl = {
     printToPdf: "Drukuj do PDF",
     printToPdfTitle:
       "Drukuj do PDF (okno drukowania przeglądarki, strony A4 cięte między pięcioliniami)",
-    hideOptions: "Ukryj opcje wyświetlania",
-    showOptions: "Pokaż opcje wyświetlania",
-    displayOptions: "Opcje wyświetlania",
     layout: "Układ",
     layoutPage: "Strona",
     layoutParchment: "Pergamin",
