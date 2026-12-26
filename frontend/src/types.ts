@@ -88,7 +88,6 @@ export interface Score {
   library_id: string;
   title: string;
   composer: string | null;
-  arranger: string | null;
   genre: string | null;
   instruments: string[];
   tags: string[];

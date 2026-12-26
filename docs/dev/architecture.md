@@ -105,7 +105,6 @@ Central entity: a logical score, independent of its files.
 | library_id | FK libraries | |
 | title | TEXT | extracted from the file at import, editable |
 | composer | TEXT NULL | editable artist/composer: composer for classical works, artist or group for modern music |
-| arranger | TEXT NULL | |
 | genre / instruments / tags | TEXT[] or via a `tags` table | grid filters |
 | duration_seconds | INT NULL | computed at conversion |
 | difficulty | SMALLINT NULL | optional metadata |

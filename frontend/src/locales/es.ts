@@ -98,7 +98,6 @@ export const es = {
     deleteScore: "Eliminar partitura",
     deleteConfirm: "¿Eliminar la partitura \"{{title}}\"?",
     composerAuthor: "Artista / Compositor",
-    arranger: "Arreglista",
     instrumentsComma: "Instrumentos (separados por comas)",
     tagsComma: "Etiquetas (separadas por comas)",
     difficulty: "Dificultad (1-5)",

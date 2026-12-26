@@ -100,7 +100,6 @@ export const ru = {
     deleteScore: "Удалить партитуру",
     deleteConfirm: "Удалить партитуру \"{{title}}\"?",
     composerAuthor: "Исполнитель / Композитор",
-    arranger: "Аранжировщик",
     instrumentsComma: "Инструменты (через запятую)",
     tagsComma: "Теги (через запятую)",
     difficulty: "Сложность (1-5)",

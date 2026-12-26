@@ -258,7 +258,6 @@ async def upload_score(
     file: UploadFile,
     title: str | None = Form(default=None),
     composer: str | None = Form(default=None),
-    arranger: str | None = Form(default=None),
     genre: str | None = Form(default=None),
     instruments: str | None = Form(default=None),
     tags: str | None = Form(default=None),
@@ -288,7 +287,6 @@ async def upload_score(
         for name, value in (
             ("title", title),
             ("composer", composer),
-            ("arranger", arranger),
             ("genre", genre),
             ("instruments", instruments),
             ("tags", tags),
@@ -300,7 +298,6 @@ async def upload_score(
         library_id=library.id,
         title=title or Path(file.filename).stem,
         composer=composer or None,
-        arranger=arranger or None,
         genre=genre or None,
         instruments=_split_csv(instruments),
         tags=_split_csv(tags),

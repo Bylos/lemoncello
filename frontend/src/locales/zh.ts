@@ -95,7 +95,6 @@ export const zh = {
     deleteScore: "删除乐谱",
     deleteConfirm: "删除乐谱“{{title}}”？",
     composerAuthor: "艺术家 / 作曲者",
-    arranger: "编曲者",
     instrumentsComma: "乐器（以逗号分隔）",
     tagsComma: "标签（以逗号分隔）",
     difficulty: "难度（1-5）",

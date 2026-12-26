@@ -95,6 +95,17 @@ rows under artist headers. Every recording query carries **`status:Official`**
   handling, cache hit/expiry/disable and the preview→apply flow, 503 retry
   then success and retry exhaustion). UI strings translated in all 12 languages.
 
+### Changed
+
+- **Score metadata form label**: the composer field label in the upload and
+  edit-metadata forms is now « Artist / Composer » (was « Composer / Author »)
+  in all 12 languages — the field is a functional artist/composer value
+  (composer for classical works, artist for modern music).
+- **`arranger` field removed**: dropped from the upload/edit forms, the API
+  schemas, the `Score` model and the database (Alembic migration
+  `b8c9d0e1f2a3` drops the `scores.arranger` column; no existing row carried
+  a value). The i18n key `scores.arranger` is removed from all 12 locales.
+
 ### Fixed
 
 - **« [object Object] » on API validation errors (422)**: `frontend/src/api.ts`

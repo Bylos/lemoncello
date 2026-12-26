@@ -256,7 +256,6 @@ class PageSyncUpsert(BaseModel):
 class ScoreUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=300)
     composer: str | None = None
-    arranger: str | None = None
     genre: str | None = None
     instruments: list[str] | None = None
     tags: list[str] | None = None
@@ -271,7 +270,6 @@ class ScoreOut(BaseModel):
     library_id: uuid.UUID
     title: str
     composer: str | None
-    arranger: str | None
     genre: str | None
     instruments: list[str]
     tags: list[str]

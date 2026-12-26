@@ -102,7 +102,6 @@ export const pl = {
     deleteScore: "Usuń partyturę",
     deleteConfirm: "Usunąć partyturę \"{{title}}\"?",
     composerAuthor: "Wykonawca / Kompozytor",
-    arranger: "Aranżer",
     instrumentsComma: "Instrumenty (oddzielone przecinkami)",
     tagsComma: "Tagi (oddzielone przecinkami)",
     difficulty: "Trudność (1-5)",

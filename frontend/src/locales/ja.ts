@@ -94,7 +94,6 @@ export const ja = {
     deleteScore: "楽譜を削除",
     deleteConfirm: "楽譜 \"{{title}}\" を削除しますか？",
     composerAuthor: "アーティスト / 作曲者",
-    arranger: "編曲者",
     instrumentsComma: "楽器（カンマ区切り）",
     tagsComma: "タグ（カンマ区切り）",
     difficulty: "難易度（1-5）",

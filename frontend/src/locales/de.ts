@@ -98,7 +98,6 @@ export const de = {
     deleteScore: "Partitur löschen",
     deleteConfirm: "Partitur „{{title}}“ löschen?",
     composerAuthor: "Künstler / Komponist",
-    arranger: "Arrangeur",
     instrumentsComma: "Instrumente (durch Kommas getrennt)",
     tagsComma: "Tags (durch Kommas getrennt)",
     difficulty: "Schwierigkeit (1-5)",

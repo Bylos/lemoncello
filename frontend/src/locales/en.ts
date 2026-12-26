@@ -99,7 +99,6 @@ export const en = {
     deleteScore: "Delete score",
     deleteConfirm: "Delete score \"{{title}}\"?",
     composerAuthor: "Artist / Composer",
-    arranger: "Arranger",
     instrumentsComma: "Instruments (comma-separated)",
     tagsComma: "Tags (comma-separated)",
     difficulty: "Difficulty (1-5)",

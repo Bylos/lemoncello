@@ -98,7 +98,6 @@ export const fr = {
     deleteScore: "Supprimer la partition",
     deleteConfirm: "Supprimer la partition « {{title}} » ?",
     composerAuthor: "Artiste / Compositeur",
-    arranger: "Arrangeur",
     instrumentsComma: "Instruments (séparés par des virgules)",
     tagsComma: "Tags (séparés par des virgules)",
     difficulty: "Difficulté (1-5)",

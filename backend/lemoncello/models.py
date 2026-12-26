@@ -156,7 +156,6 @@ class Score(Base):
     )
     title: Mapped[str] = mapped_column(Text, nullable=False)
     composer: Mapped[str | None] = mapped_column(Text, nullable=True)
-    arranger: Mapped[str | None] = mapped_column(Text, nullable=True)
     genre: Mapped[str | None] = mapped_column(Text, nullable=True)
     instruments: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list)
     tags: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list)

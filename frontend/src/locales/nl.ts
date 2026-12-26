@@ -96,7 +96,6 @@ export const nl = {
     deleteScore: "Partituur verwijderen",
     deleteConfirm: "Partituur \"{{title}}\" verwijderen?",
     composerAuthor: "Artiest / Componist",
-    arranger: "Arrangeur",
     instrumentsComma: "Instrumenten (gescheiden door komma's)",
     tagsComma: "Tags (gescheiden door komma's)",
     difficulty: "Moeilijkheidsgraad (1-5)",

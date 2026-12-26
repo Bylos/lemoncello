@@ -97,7 +97,6 @@ export const pt = {
     deleteScore: "Excluir partitura",
     deleteConfirm: "Excluir partitura \"{{title}}\"?",
     composerAuthor: "Artista / Compositor",
-    arranger: "Arranjador",
     instrumentsComma: "Instrumentos (separados por vírgula)",
     tagsComma: "Tags (separadas por vírgula)",
     difficulty: "Dificuldade (1-5)",

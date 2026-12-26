@@ -104,7 +104,6 @@ export const ar = {
     deleteScore: "حذف النوتة",
     deleteConfirm: "حذف النوتة \"{{title}}\"؟",
     composerAuthor: "الفنان / الملحن",
-    arranger: "الموزع الموسيقي",
     instrumentsComma: "الآلات الموسيقية (مفصولة بفاصلة)",
     tagsComma: "الوسوم (مفصولة بفاصلة)",
     difficulty: "الصعوبة (1-5)",

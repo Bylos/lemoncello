@@ -203,7 +203,6 @@ function ScoreThumb({ scoreId, thumbId, hasThumb }: { scoreId: string; thumbId: 
 interface MetadataValues {
   title: string;
   composer: string;
-  arranger: string;
   genre: string;
   instruments: string;
   tags: string;
@@ -213,7 +212,6 @@ interface MetadataValues {
 const EMPTY_METADATA: MetadataValues = {
   title: "",
   composer: "",
-  arranger: "",
   genre: "",
   instruments: "",
   tags: "",
@@ -224,7 +222,6 @@ function metadataFromScore(s: Score): MetadataValues {
   return {
     title: s.title,
     composer: s.composer ?? "",
-    arranger: s.arranger ?? "",
     genre: s.genre ?? "",
     instruments: s.instruments.join(", "),
     tags: s.tags.join(", "),
@@ -241,7 +238,6 @@ function toMetadataPayload(v: MetadataValues) {
   return {
     title: v.title,
     composer: v.composer || null,
-    arranger: v.arranger || null,
     genre: v.genre || null,
     instruments: split(v.instruments),
     tags: split(v.tags),
@@ -269,10 +265,6 @@ function MetadataFields({
       <label>
         {t("scores.composerAuthor")}
         <input value={values.composer} onChange={set("composer")} />
-      </label>
-      <label>
-        {t("scores.arranger")}
-        <input value={values.arranger} onChange={set("arranger")} />
       </label>
       <label>
         {t("common.genre")}
