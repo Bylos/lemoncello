@@ -1,6 +1,6 @@
 # Lemoncello
 
-*Self-hosted score library and playback server.*
+*Open source, self-hosted score library and playback server.*
 
 [![CI](https://github.com/Bylos/lemoncello/actions/workflows/ci.yml/badge.svg)](https://github.com/Bylos/lemoncello/actions)
 [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
