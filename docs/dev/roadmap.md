@@ -221,6 +221,34 @@ Depends only on M5 (not on M6) — can run in parallel with M6. **Supersedes the
 - No external links, score/file import or download, and no new Work/Recording/Edition tables. IMSLP is only a possible later classical prototype for `title` and `composer`; Songsterr is excluded while external links are out of scope.
 - MusicBrainz API constraints: contactable `User-Agent`, at most one request/second on average per IP, handle 503 responses, and no periodic polling.
 
+> **Scope change (user decision, post-implementation)**: the delivered M10 goes
+> beyond the plan above on two points, at the user's explicit request after
+> testing: (1) `genre` is enriched for **recordings** from the release-group
+> tags (top genres by count; often absent on MusicBrainz — the field then
+> stays empty), and the **cover image** of the release-group (Cover Art
+> Archive) can be applied as the score's custom thumbnail — both still
+> previewed and confirmation-gated like the other fields; (2) the modern
+> recording search sends **all the information already known about the song**
+> in one user action: the title (input up to the first comma, so an artist
+> typed after a comma does not pollute the exact title phrase) plus the known
+> artist — hint typed after the comma, user's composer field, or composer
+> extracted from the original file — **resolved server-side to its MBID via
+> MusicBrainz's fuzzy artist search** (a raw `artistname:` phrase needs the
+> exact punctuation: « Blink 182 » matches nothing while the artist is
+> « blink‐182 ») and applied as an `arid:` constraint, with fallbacks (title
+> alone, then free text). Results are **sorted by artist, then by variant
+> type (Album versions first), then by year ascending within each type**
+> (oldest first — the original take surfaces at the top of each artist
+> group), tagged by variant (album/single/EP/compilation/live/remix/other),
+> and the album name displayed. Every recording query also carries
+> `status:Official` (bootlegs excluded — on Radiohead « No Surprises » the 271
+> raw matches drown the OK Computer take under bootleg live albums) and is
+> paginated (windows of 100, up to 3 pages) so a relevant take is not missed
+> past the first window. `instruments`
+> remains manual, and no external link, score file or `year` value is added —
+> those planned limits still hold. See `docs/dev/m10-verification.md` for the
+> delivered behavior.
+
 **Validation criteria**
 - [ ] Classical Work search → preview → apply fills empty `title`/`composer` fields; existing values remain untouched without explicit confirmation.
 - [ ] Modern Recording search → preview → apply fills empty `title`/`composer` fields with the recording title and artist credit.

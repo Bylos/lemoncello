@@ -1180,3 +1180,21 @@ button.tab.active {
   width: auto;
   margin: 0;
 }
+
+/* Cover Art Archive front image shown in the enrichment preview. */
+.enrichment-cover {
+  display: block;
+  max-width: 140px;
+  max-height: 140px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  margin: 0.3rem 0 0.5rem;
+}
+
+/* Artist group header in the enrichment candidate list (the API sorts
+ * results by artist, then by recording title). */
+.enrichment-artist-group {
+  margin: 0.6rem 0 0.2rem;
+  font-weight: 600;
+  color: var(--muted);
+}

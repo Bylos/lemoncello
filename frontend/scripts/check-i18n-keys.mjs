@@ -95,6 +95,7 @@ const dynamicDomains = {
   levels: ["guest", "standard", "admin"],
   "scores.sortFields": ["title", "composer", "created_at", "status"],
   "scores.enrichment": ["work", "recording"],
+  "scores.enrichment.variant": ["album", "single", "ep", "compilation", "live", "remix", "misc"],
 };
 
 function* walk(dir) {
@@ -123,22 +124,24 @@ for (const tmpl of dynamic) {
     fail(`unparseable dynamic key: ${tmpl}`);
     continue;
   }
-  const prefix = m[1].replace(/\.$/, "");
+  // m[1] keeps the separator before ${...} ("." or "_"); the domain is
+  // declared without it.
+  const raw = m[1];
+  const prefix = raw.replace(/[._]$/, "");
   const domain = dynamicDomains[prefix];
   if (!domain) {
     fail(`dynamic key prefix without declared domain: ${tmpl}`);
     continue;
   }
   for (const v of domain) {
-    if (!en.base.has(prefix + "." + v)) fail(`en missing dynamic key: ${prefix}.${v}`);
+    if (!en.base.has(raw + v)) fail(`en missing dynamic key: ${raw + v}`);
   }
 }
 
 // --- 4. unused keys (informational, reference = English) ---
 for (const key of en.base) {
-  const isDynamic = Object.entries(dynamicDomains).some(
-    ([prefix, domain]) =>
-      key.startsWith(prefix + ".") && domain.includes(key.slice(prefix.length + 1)),
+  const isDynamic = Object.entries(dynamicDomains).some(([prefix, domain]) =>
+    domain.some((v) => key === prefix + "." + v || key === prefix + "_" + v),
   );
   if (!used.has(key) && !isDynamic && !pluralBaseKeys.has(key)) info(`unused key: ${key}`);
 }

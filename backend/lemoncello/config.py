@@ -85,6 +85,9 @@ class Settings(BaseSettings):
     # (load shedding): capped exponential backoff honoring Retry-After, each
     # attempt still going through the process-wide throttle (1 req/s rule).
     musicbrainz_max_attempts: int = 5
+    # Cover Art Archive base URL — the canonical album cover of a
+    # release-group is {base}/release-group/{mbid}/front-500.
+    coverartarchive_base_url: str = "https://coverartarchive.org"
 
 
 settings = Settings()

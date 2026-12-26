@@ -193,6 +193,16 @@ export interface DownloadOptions {
   options: DownloadOption[];
 }
 
+/** M10 recording variant tag, used to rank original versions first. */
+export type EnrichmentVariant =
+  | "album"
+  | "single"
+  | "ep"
+  | "compilation"
+  | "live"
+  | "remix"
+  | "other";
+
 /** M10 metadata enrichment: one MusicBrainz search match (a Work or a Recording). */
 export interface EnrichmentCandidate {
   mbid: string;
@@ -200,6 +210,12 @@ export interface EnrichmentCandidate {
   title: string;
   /** Artist credit for recordings; null for works until the preview lookup. */
   composer: string | null;
+  artist_mbid: string | null;
+  disambiguation: string | null;
+  variant: EnrichmentVariant | null;
+  /** The release (album) the recording appears on — helps verify the source. */
+  album: string | null;
+  album_date: string | null;
   score: number | null;
 }
 
@@ -207,6 +223,12 @@ export interface EnrichmentCandidate {
 export interface EnrichmentSearchOut {
   query: string;
   entity_type: "work" | "recording";
+  /** The canonical name of the artist the recording search was constrained
+   * to (resolved server-side via MusicBrainz's fuzzy artist search from a
+   * hint typed after a comma, the user composer field, or the composer
+   * extracted from the original file); null for works or when the search
+   * fell back to the title alone. */
+  artist_filter: string | null;
   candidates: EnrichmentCandidate[];
 }
 
@@ -223,5 +245,21 @@ export interface EnrichmentPreviewOut {
   entity_type: "work" | "recording";
   title: string | null;
   composer: string | null;
+  disambiguation: string | null;
+  variant: EnrichmentVariant | null;
+  album: string | null;
+  album_date: string | null;
+  /** Release-group genres (recordings only; often absent). */
+  genre: string | null;
+  /** Canonical Cover Art Archive front image of the release-group. */
+  cover_url: string | null;
+  /** fill | overwrite (custom thumbnail exists) | none (no cover); null for works. */
+  cover_action: "fill" | "overwrite" | "none" | null;
   fields: Record<string, EnrichmentFieldPreview>;
+}
+
+/** M10: POST /scores/{id}/enrichment/apply — the updated score plus notes. */
+export interface EnrichmentApplyOut {
+  score: Score;
+  notes: string[];
 }

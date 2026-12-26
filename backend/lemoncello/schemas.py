@@ -397,6 +397,7 @@ class PaginatedScores(BaseModel):
 # --- metadata enrichment (M10) ---
 
 EnrichmentEntityType = Literal["work", "recording"]
+EnrichmentVariant = Literal["album", "single", "ep", "compilation", "live", "remix", "other"]
 
 
 class EnrichmentCandidate(BaseModel):
@@ -408,12 +409,27 @@ class EnrichmentCandidate(BaseModel):
     # Artist credit for Recordings; None for Works until the preview lookup
     # fetches the explicit composer relationship.
     composer: str | None
+    artist_mbid: str | None = None
+    disambiguation: str | None = None
+    # Recording variant tag: album (original), single, ep, compilation, live,
+    # remix, other — used to rank originals first.
+    variant: EnrichmentVariant | None = None
+    # The release (album) the recording appears on, to help the user verify
+    # the source; None for Works.
+    album: str | None = None
+    album_date: str | None = None
     score: int | None
 
 
 class EnrichmentSearchOut(BaseModel):
     query: str
     entity_type: EnrichmentEntityType
+    # The canonical name of the artist the recording search was constrained
+    # to (resolved via MusicBrainz's fuzzy artist search from a hint typed
+    # after a comma, the user's composer field, or the file-extracted
+    # composer); None for Works or when the search fell back to the title
+    # alone.
+    artist_filter: str | None = None
     candidates: list[EnrichmentCandidate]
 
 
@@ -432,16 +448,38 @@ class EnrichmentPreviewOut(BaseModel):
     entity_type: EnrichmentEntityType
     title: str | None
     composer: str | None
+    disambiguation: str | None = None
+    variant: EnrichmentVariant | None = None
+    album: str | None = None
+    album_date: str | None = None
+    # Release-group genres (Recordings only; community tags, often absent).
+    genre: str | None = None
+    # Canonical Cover Art Archive front image of the release-group.
+    cover_url: str | None = None
+    # What applying the cover would do: fill (no custom thumbnail yet),
+    # overwrite (a custom thumbnail exists — needs confirmation), none (no
+    # cover available). None for Works.
+    cover_action: Literal["fill", "overwrite", "none"] | None = None
     fields: dict[str, EnrichmentFieldPreview]
 
 
 class EnrichmentApplyIn(BaseModel):
     """Apply a previewed suggestion. The server re-fetches the entity from
     MusicBrainz by mbid — client-proposed values are never trusted. A non-empty
-    field is overwritten only with explicit confirm_overwrite."""
+    field (or an existing custom thumbnail, for the cover) is overwritten only
+    with explicit confirm_overwrite."""
 
     mbid: str = Field(min_length=1)
     entity_type: EnrichmentEntityType
     apply_title: bool = False
     apply_composer: bool = False
+    apply_genre: bool = False
+    apply_cover: bool = False
     confirm_overwrite: bool = False
+
+
+class EnrichmentApplyOut(BaseModel):
+    """The updated score plus non-fatal notes (e.g. cover unavailable)."""
+
+    score: ScoreOut
+    notes: list[str] = []

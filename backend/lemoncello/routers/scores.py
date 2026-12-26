@@ -686,6 +686,39 @@ def _set_custom_thumbnail(db: Session, score: Score, path: Path, label: str) -> 
     db.refresh(score)
 
 
+def has_custom_thumbnail(score: Score) -> bool:
+    """True when the score's thumbnail is a user-provided custom image (not the
+    generated cache) — replacing it needs explicit confirmation."""
+    return any(
+        f.kind == DerivedKind.thumbnail
+        and (f.generator_version or "").startswith(CUSTOM_THUMBNAIL_PREFIX)
+        for f in score.derived_files
+    )
+
+
+def fetch_url_thumbnail(db: Session, score: Score, url: str, label: str) -> None:
+    """Fetch an online image URL server-side and set it as the score's custom
+    thumbnail (MIME-validated, size-limited, downscaled). Raises HTTPException
+    with a readable detail on failure. ``label`` identifies the source in the
+    derived file's generator_version. Shared by the thumbnail endpoint and the
+    M10 enrichment cover apply."""
+    score_path = storage.score_dir(score.library_id, score.id)
+    _ensure_score_dir(score_path)
+    base = score_path / "thumbnail_custom"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "lemoncello/0.1"})
+        with urllib.request.urlopen(req, timeout=settings.thumbnail_url_timeout_seconds) as r:
+            data = r.read(settings.max_thumbnail_bytes + 1)
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"Cannot fetch thumbnail URL: {e}",
+        ) from None
+    mime = sniff_image_mime(data)
+    dest = save_image_bytes(data, mime, base, height=THUMBNAIL_HEIGHT)
+    _set_custom_thumbnail(db, score, dest, f"url:{label}")
+
+
 @router.put("/scores/{score_id}/thumbnail", response_model=ScoreOut)
 async def set_thumbnail(
     score_id: uuid.UUID,
@@ -727,18 +760,7 @@ async def set_thumbnail(
         _set_custom_thumbnail(db, score, dest, f"upload:{file.filename}")
     else:
         assert url is not None
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": "lemoncello/0.1"})
-            with urllib.request.urlopen(req, timeout=settings.thumbnail_url_timeout_seconds) as r:
-                data = r.read(settings.max_thumbnail_bytes + 1)
-        except Exception as e:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail=f"Cannot fetch thumbnail URL: {e}",
-            ) from None
-        mime = sniff_image_mime(data)
-        dest = save_image_bytes(data, mime, base, height=THUMBNAIL_HEIGHT)
-        _set_custom_thumbnail(db, score, dest, f"url:{url}")
+        fetch_url_thumbnail(db, score, url, url)
     return _score_out(score)
 
 

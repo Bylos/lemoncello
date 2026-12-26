@@ -16,17 +16,55 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 - **Metadata enrichment from MusicBrainz (M10)**: from the score edition dialog
   (standard/admin), a new « Metadata enrichment » panel searches MusicBrainz —
   **Works** for classical music (title + the explicit composer relationship,
-  fetched with `inc=artist-rels`) and **Recordings** for modern music (title +
-  artist credit) — and previews the proposed `title`/`composer` values field by
-  field (current → proposed, with a fill / overwrite / identical / no-proposal
-  badge per field; the field is labelled « Composer » for a Work and « Artist »
-  for a Recording so performers and composers are never silently confused).
-  Applying fills empty fields and never overwrites a non-empty one without an
+  fetched with `inc=artist-rels`) and **Recordings** for modern music — and
+  previews the proposed values field by field (current → proposed, with a
+  fill / overwrite / identical / no-proposal badge per field; the
+  `composer` column is labelled « Composer » for a Work and « Artist » for a
+  Recording so performers and composers are never silently confused).
+  **Recording searches send every piece of information already known about
+  the song**, through a fallback chain (first non-empty result set wins):
+  the title — the input up to the first comma, so an artist typed after a
+  comma (« All the small things, blink 182 ») does not pollute the exact
+  title phrase — constrained to the known artist via `arid:`. The artist
+  name (the hint typed after the comma, then the user's `composer` field,
+  then the composer extracted from the original file — `metadata.extracted`)
+  is **resolved server-side to its MBID through MusicBrainz's fuzzy artist
+  search**, which tolerates punctuation variants that defeat raw `artistname:`
+  phrases (« Blink 182 » with a space matches nothing while the artist is
+  « blink‐182 » with a hyphen — diagnosed on a real score); the response
+  echoes the canonical resolved name as `artist_filter`. Fallbacks: title
+  alone, then the full input as free text. Results are **sorted by artist,
+  then by variant type (Album versions first), then by year ascending within
+  each type** (oldest first, unknown year last — the original take surfaces
+  at the top of each type) and
+  **tagged by variant** (album / single / EP / compilation / live / remix /
+  other, from the release-group primary/secondary types plus whole-word title
+  keywords); artist credit strings of the same artist (« Blink 182 »,
+  « blink-182 », « blink‐182 ») are **normalized for grouping** so one artist
+  forms a single group — otherwise a fragment sorting earlier as a plain
+  string would push its compilations ahead of the original album takes
+  (verified end-to-end on a real score). Each row shows the **album (release)
+  name and date** so the user can verify the source, and the UI groups the
+rows under artist headers. Every recording query carries **`status:Official`**
+  (bootlegs and promo-only pressings are excluded — diagnosed on Radiohead
+  « No Surprises », where 271 raw matches drowned the OK Computer take under
+  bootleg live albums) and is **paginated** (windows of 100, up to 3 pages,
+  deduplicated by MBID) so a relevant take is never missed just because it
+  sits past the first window; the top 10 are returned. The preview additionally proposes the
+  **release-group genre** (top tags by count; often absent on MusicBrainz —
+  the field then stays empty) and the **canonical cover image** (Cover Art
+  Archive `release-group/{mbid}/front-500`, endpoint overridden by
+  `COVERARTARCHIVE_BASE_URL`), both applicable like the other fields — the
+  cover is downloaded server-side and stored as the score's custom thumbnail
+  (an existing custom thumbnail requires the overwrite confirmation;
+  cover-fetch failures are reported as non-fatal notes in the apply response,
+  which now returns `{score, notes}` instead of the bare score). Applying
+  fills empty fields and never overwrites a non-empty one without an
   explicit confirmation checkbox (the API enforces it: 409 listing the
-  conflicting fields otherwise); the server re-fetches the entity by MBID on
-  apply, so client-proposed values are never trusted. `genre` and `instruments`
-  stay manual, and the flow adds no external link, file or `year` value.
-  New endpoints: `GET /scores/{id}/enrichment/search`,
+  conflicting fields otherwise, checked before any side effect); the server
+  re-fetches the entity by MBID on apply, so client-proposed values are never
+  trusted. `instruments` stays manual, and the flow adds no external link or
+  `year` value. Other endpoints: `GET /scores/{id}/enrichment/search`,
   `GET /scores/{id}/enrichment/preview`, `POST /scores/{id}/enrichment/apply`.
   MusicBrainz API rules are respected in `lemoncello/musicbrainz.py`: a
   contactable User-Agent (`MUSICBRAINZ_USER_AGENT`, default built from the app
@@ -35,25 +73,27 @@ and date, and a fresh empty `[Unreleased]` section is opened.
   surfaced as a readable error, no polling. **Responses are cached in memory**
   (`MUSICBRAINZ_CACHE_TTL_SECONDS`, default 3600 s, 0 disables): re-clicking a
   candidate or applying a previewed suggestion is served locally without a new
-  MusicBrainz request — the search → preview → apply flow costs 2 HTTP requests
-  instead of 3, and repeat consultations cost 0 (MusicBrainz rate-limits per
-  IP). Search results are limited to 10 candidates. **503 load-shedding is
-  retried automatically**: up to `MUSICBRAINZ_MAX_ATTEMPTS` total attempts
-  (default 5) with a capped exponential backoff honoring MusicBrainz's
-  `Retry-After` header — each attempt still goes through the process-wide
-  throttle, so the aggregate rate stays within the 1 req/s rule; the final
-  error message includes MusicBrainz's own « web server is currently busy »
-  detail and the attempt count (diagnosed with curl: the 503s came from
-  MusicBrainz's global search load-shedding — `x-ratelimit-who: search-shed` —
-  not from the instance's IP, which had 1308/1900 quota remaining). The
-  results list uses a
-  dedicated dark row style (no yellow primary-button background) with a
-  light-gray entity-type pill for readable contrast. Tests:
-  `backend/tests/test_enrichment.py` (29 tests, mocked HTTP: Work/Recording
-  mapping, field-preservation rules, permissions, rate limiting, 503/502/422
+  MusicBrainz request — repeat consultations cost 0 (MusicBrainz rate-limits
+  per IP). **503 load-shedding is retried automatically**: up to
+  `MUSICBRAINZ_MAX_ATTEMPTS` total attempts (default 5) with a capped
+  exponential backoff honoring MusicBrainz's `Retry-After` header — each
+  attempt still goes through the process-wide throttle, so the aggregate rate
+  stays within the 1 req/s rule; the final error message includes
+  MusicBrainz's own « web server is currently busy » detail and the attempt
+  count (diagnosed with curl: the 503s came from MusicBrainz's global search
+  load-shedding — `x-ratelimit-who: search-shed` — not from the instance's IP,
+  which had 1308/1900 quota remaining). The results list uses a dedicated
+  dark row style (no yellow primary-button background) with a light-gray
+  variant pill for readable contrast. Tests:
+  `backend/tests/test_enrichment.py` (52 tests, mocked HTTP: recording search
+  using all known metadata — fuzzy artist resolution to an MBID then `arid:`
+  constraint, comma-split of « title, artist » inputs, fallbacks when the
+  artist is unresolved / the constrained search is empty / the title alone is
+  empty, pagination beyond the first fetch window, artist-then-type-then-year sorting with credit-variant grouping,
+  variant classification, Work/Recording mapping, genre/cover preview and
+  apply, field-preservation rules, permissions, rate limiting, 503/502/422
   handling, cache hit/expiry/disable and the preview→apply flow, 503 retry
-  then success and retry exhaustion). UI strings
-  translated in all 12 languages.
+  then success and retry exhaustion). UI strings translated in all 12 languages.
 
 ### Fixed
 
