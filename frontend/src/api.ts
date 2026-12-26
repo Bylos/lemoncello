@@ -39,6 +39,37 @@ export class ApiError extends Error {
   }
 }
 
+/** Readable message from an error response body. FastAPI validation errors
+ * (422) return `detail` as a LIST of {loc, msg, type} objects — stringifying
+ * that array yields "[object Object]", so format each item as "loc: msg"
+ * (the "body" location prefix is dropped). Plain string details pass through. */
+async function errorMessage(res: Response): Promise<string> {
+  let detail: unknown = res.statusText;
+  try {
+    const body = await res.json();
+    if (body && body.detail !== undefined) detail = body.detail;
+  } catch {
+    // keep statusText
+  }
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item) => {
+        if (item && typeof item === "object") {
+          const e = item as { loc?: unknown; msg?: unknown };
+          const loc = Array.isArray(e.loc)
+            ? e.loc.filter((p) => p !== "body").join(".")
+            : "";
+          const msg = typeof e.msg === "string" ? e.msg : JSON.stringify(item);
+          return loc ? `${loc}: ${msg}` : msg;
+        }
+        return String(item);
+      })
+      .join(" ; ");
+  }
+  return String(detail);
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
     ...(init.headers as Record<string, string> | undefined),
@@ -47,14 +78,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (token) headers["Authorization"] = `Bearer ${token}`;
   const res = await fetch(path, { ...init, headers });
   if (!res.ok) {
-    let detail = res.statusText;
-    try {
-      const body = await res.json();
-      if (body && body.detail) detail = String(body.detail);
-    } catch {
-      // keep statusText
-    }
-    throw new ApiError(res.status, detail);
+    throw new ApiError(res.status, await errorMessage(res));
   }
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
@@ -68,14 +92,7 @@ export async function apiBlob(path: string): Promise<Blob> {
     cache: "no-store",
   });
   if (!res.ok) {
-    let detail = res.statusText;
-    try {
-      const body = await res.json();
-      if (body && body.detail) detail = String(body.detail);
-    } catch {
-      // keep statusText
-    }
-    throw new ApiError(res.status, detail);
+    throw new ApiError(res.status, await errorMessage(res));
   }
   return res.blob();
 }

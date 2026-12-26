@@ -11,6 +11,17 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Fixed
+
+- **« [object Object] » on API validation errors (422)**: `frontend/src/api.ts`
+  stringified the error `detail` with `String()`, but FastAPI returns 422
+  details as a *list* of `{loc, msg, type}` objects (e.g. an invalid email at
+  login) — the UI displayed « [object Object] ». A shared `errorMessage()`
+  helper (used by `api` and `apiBlob`) now formats each validation item as
+  « loc: msg » (e.g. « email: value is not a valid email address: The part
+  after the @-sign is not valid. It should have a period. »); plain string
+  details pass through unchanged.
+
 ## [1.3.1] - 2026-12-25
 
 ### Added
