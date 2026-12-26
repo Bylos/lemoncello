@@ -93,7 +93,7 @@ export const ja = {
     downloadPdf: "PDF をダウンロード",
     deleteScore: "楽譜を削除",
     deleteConfirm: "楽譜 \"{{title}}\" を削除しますか？",
-    composerAuthor: "作曲者 / 著者",
+    composerAuthor: "アーティスト / 作曲者",
     arranger: "編曲者",
     instrumentsComma: "楽器（カンマ区切り）",
     tagsComma: "タグ（カンマ区切り）",

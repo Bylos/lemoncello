@@ -101,7 +101,7 @@ export const pl = {
     downloadPdf: "Pobierz PDF",
     deleteScore: "Usuń partyturę",
     deleteConfirm: "Usunąć partyturę \"{{title}}\"?",
-    composerAuthor: "Kompozytor / Autor",
+    composerAuthor: "Wykonawca / Kompozytor",
     arranger: "Aranżer",
     instrumentsComma: "Instrumenty (oddzielone przecinkami)",
     tagsComma: "Tagi (oddzielone przecinkami)",

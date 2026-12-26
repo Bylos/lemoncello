@@ -103,7 +103,7 @@ export const ar = {
     downloadPdf: "تنزيل PDF",
     deleteScore: "حذف النوتة",
     deleteConfirm: "حذف النوتة \"{{title}}\"؟",
-    composerAuthor: "الملحن / المؤلف",
+    composerAuthor: "الفنان / الملحن",
     arranger: "الموزع الموسيقي",
     instrumentsComma: "الآلات الموسيقية (مفصولة بفاصلة)",
     tagsComma: "الوسوم (مفصولة بفاصلة)",

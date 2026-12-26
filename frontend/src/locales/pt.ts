@@ -96,7 +96,7 @@ export const pt = {
     downloadPdf: "Baixar PDF",
     deleteScore: "Excluir partitura",
     deleteConfirm: "Excluir partitura \"{{title}}\"?",
-    composerAuthor: "Compositor / Autor",
+    composerAuthor: "Artista / Compositor",
     arranger: "Arranjador",
     instrumentsComma: "Instrumentos (separados por vírgula)",
     tagsComma: "Tags (separadas por vírgula)",

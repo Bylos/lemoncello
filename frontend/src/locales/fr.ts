@@ -97,7 +97,7 @@ export const fr = {
     downloadPdf: "Télécharger le PDF",
     deleteScore: "Supprimer la partition",
     deleteConfirm: "Supprimer la partition « {{title}} » ?",
-    composerAuthor: "Compositeur / Auteur",
+    composerAuthor: "Artiste / Compositeur",
     arranger: "Arrangeur",
     instrumentsComma: "Instruments (séparés par des virgules)",
     tagsComma: "Tags (séparés par des virgules)",

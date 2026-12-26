@@ -95,7 +95,7 @@ export const nl = {
     downloadPdf: "PDF downloaden",
     deleteScore: "Partituur verwijderen",
     deleteConfirm: "Partituur \"{{title}}\" verwijderen?",
-    composerAuthor: "Componist / Auteur",
+    composerAuthor: "Artiest / Componist",
     arranger: "Arrangeur",
     instrumentsComma: "Instrumenten (gescheiden door komma's)",
     tagsComma: "Tags (gescheiden door komma's)",

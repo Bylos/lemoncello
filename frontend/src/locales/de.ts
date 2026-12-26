@@ -97,7 +97,7 @@ export const de = {
     downloadPdf: "PDF herunterladen",
     deleteScore: "Partitur löschen",
     deleteConfirm: "Partitur „{{title}}“ löschen?",
-    composerAuthor: "Komponist / Autor",
+    composerAuthor: "Künstler / Komponist",
     arranger: "Arrangeur",
     instrumentsComma: "Instrumente (durch Kommas getrennt)",
     tagsComma: "Tags (durch Kommas getrennt)",

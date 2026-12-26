@@ -99,7 +99,7 @@ export const ru = {
     downloadPdf: "Скачать PDF",
     deleteScore: "Удалить партитуру",
     deleteConfirm: "Удалить партитуру \"{{title}}\"?",
-    composerAuthor: "Композитор / Автор",
+    composerAuthor: "Исполнитель / Композитор",
     arranger: "Аранжировщик",
     instrumentsComma: "Инструменты (через запятую)",
     tagsComma: "Теги (через запятую)",

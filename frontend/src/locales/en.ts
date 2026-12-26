@@ -98,7 +98,7 @@ export const en = {
     downloadPdf: "Download PDF",
     deleteScore: "Delete score",
     deleteConfirm: "Delete score \"{{title}}\"?",
-    composerAuthor: "Composer / Author",
+    composerAuthor: "Artist / Composer",
     arranger: "Arranger",
     instrumentsComma: "Instruments (comma-separated)",
     tagsComma: "Tags (comma-separated)",
