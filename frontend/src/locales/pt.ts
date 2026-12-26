@@ -130,8 +130,8 @@ export const pt = {
     enrichment: {
       title: "Enriquecimento de metadados (MusicBrainz)",
       queryPlaceholder: "Pesquisar no MusicBrainz — ex.: «moonlight sonata» ou composer:beethoven",
-      work: "Obra (clássica)",
-      recording: "Gravação (moderna)",
+      work: "Obra",
+      recording: "Gravação",
       search: "Pesquisar",
       searching: "A pesquisar…",
       noResults: "Nenhuma correspondência do MusicBrainz para esta pesquisa.",

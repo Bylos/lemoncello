@@ -127,8 +127,8 @@ export const ja = {
     enrichment: {
       title: "メタデータの拡充（MusicBrainz）",
       queryPlaceholder: "MusicBrainz を検索 — 例：「moonlight sonata」や composer:beethoven",
-      work: "作品（クラシック）",
-      recording: "録音（現代）",
+      work: "作品",
+      recording: "録音",
       search: "検索",
       searching: "検索中…",
       noResults: "この検索に一致する MusicBrainz の結果がありません。",

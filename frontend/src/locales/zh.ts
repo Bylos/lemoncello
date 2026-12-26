@@ -128,8 +128,8 @@ export const zh = {
     enrichment: {
       title: "元数据富化（MusicBrainz）",
       queryPlaceholder: "在 MusicBrainz 中搜索——例如「moonlight sonata」或 composer:beethoven",
-      work: "作品（古典）",
-      recording: "录音（现代）",
+      work: "作品",
+      recording: "录音",
       search: "搜索",
       searching: "搜索中…",
       noResults: "此搜索没有 MusicBrainz 匹配结果。",

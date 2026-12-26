@@ -137,8 +137,8 @@ export const ar = {
     enrichment: {
       title: "إثراء البيانات الوصفية (MusicBrainz)",
       queryPlaceholder: "ابحث في MusicBrainz — مثال: «moonlight sonata» أو composer:beethoven",
-      work: "عمل (كلاسيكي)",
-      recording: "تسجيل (حديث)",
+      work: "عمل",
+      recording: "تسجيل",
       search: "بحث",
       searching: "جارٍ البحث…",
       noResults: "لا توجد نتائج من MusicBrainz لهذا البحث.",

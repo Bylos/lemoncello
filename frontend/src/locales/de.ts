@@ -131,8 +131,8 @@ export const de = {
     enrichment: {
       title: "Metadaten-Anreicherung (MusicBrainz)",
       queryPlaceholder: "MusicBrainz durchsuchen — z. B. „moonlight sonata“ oder composer:beethoven",
-      work: "Werk (klassisch)",
-      recording: "Recording (modern)",
+      work: "Werk",
+      recording: "Recording",
       search: "Suchen",
       searching: "Suche…",
       noResults: "Kein MusicBrainz-Treffer für diese Suche.",

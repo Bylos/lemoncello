@@ -133,8 +133,8 @@ export const ru = {
     enrichment: {
       title: "Обогащение метаданных (MusicBrainz)",
       queryPlaceholder: "Поиск в MusicBrainz — напр. «moonlight sonata» или composer:beethoven",
-      work: "Произведение (классика)",
-      recording: "Запись (современная)",
+      work: "Произведение",
+      recording: "Запись",
       search: "Найти",
       searching: "Поиск…",
       noResults: "Нет совпадений MusicBrainz для этого запроса.",

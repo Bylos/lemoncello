@@ -129,8 +129,8 @@ export const nl = {
     enrichment: {
       title: "Metadataverrijking (MusicBrainz)",
       queryPlaceholder: "Zoeken in MusicBrainz — bijv. «moonlight sonata» of composer:beethoven",
-      work: "Work (klassiek)",
-      recording: "Opname (modern)",
+      work: "Work",
+      recording: "Opname)",
       search: "Zoeken",
       searching: "Zoeken…",
       noResults: "Geen MusicBrainz-resultaat voor deze zoekopdracht.",
