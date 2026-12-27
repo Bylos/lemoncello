@@ -90,7 +90,7 @@ Edge requirements: proxy to the LAN port, upload limit ≥ 100 MB, HTTPS recomme
 (effectively required for OIDC), and `BASE_URL` set to the public URL.
 Full procedure: [docs/install-manual.md](docs/install-manual.md).
 
-### Basic environment configuration
+### Configuration
 
 All runtime configuration lives in the env file: `/etc/lemoncello.env` for the
 LXC/manual installs, `lemoncello.env` next to `compose.yaml` for Docker, `./.env`
@@ -98,29 +98,15 @@ in development (annotated template: [.env.example](.env.example)). After editing
 it, restart the services (`systemctl restart lemoncello-api lemoncello-worker`,
 or `docker compose up -d` again).
 
-A minimal configuration requires to change `BASE_URL`, `FRONTEND_URL` accordingly, and `JWT_SECRET`, others can be used with default values.
+A detailed list of all configuration variables is given in **[docs/config.md](docs/config.md)**
 
-| Variable | Purpose | Example |
-|---|---|---|
-| `DATABASE_URL` | PostgreSQL connection string | `postgresql+psycopg://lemoncello:lemoncello@localhost:5432/lemoncello` |
-| `REDIS_URL` | Redis broker of the Celery conversion worker | `redis://localhost:6379/0` |
-| `DATA_DIR` | Score storage: original uploads + derived files (a regenerable cache) | `/data` |
-| `BASE_URL` | Public origin of the instance as seen from the browser — builds the OIDC redirect URI (next section) | `https://scores.example.com` |
-| `FRONTEND_URL` | SPA origin of the post-SSO-callback redirect; in production, same origin as `BASE_URL` | `https://scores.example.com` |
-| `JWT_SECRET` | Secret signing the session JWTs — generate with `openssl rand -hex 32` | `change-me-in-production` |
-| `JWT_EXPIRE_MINUTES` | Session JWT lifetime, in minutes | `1440` |
-| `MAX_UPLOAD_BYTES` | Upload size limit, in bytes | `104857600` (100 MB) |
-| `MSCORE_PATH` | MuseScore 4 executable, run as a subprocess by the conversion worker | `/usr/local/bin/mscore4.AppImage` |
-| `CONVERSION_TIMEOUT_SECONDS` | Timeout of a MuseScore conversion run, in seconds | `600` |
-| `PDFTOPPM_PATH` | `pdftoppm` (poppler-utils) — legacy: only checked by `lemoncello doctor` since automatic thumbnails were removed | `pdftoppm` |
-| `MAX_THUMBNAIL_BYTES` | Size limit of custom score thumbnails (file upload or URL fetch), in bytes | `10485760` |
-| `THUMBNAIL_URL_TIMEOUT_SECONDS` | Timeout when fetching a custom thumbnail from a URL, in seconds | `15` |
-| `SOUNDFONTS_DIR` | Directory of `.sf2`/`.sf3` soundfonts served to the notation player (alphaSynth) | `/opt/lemoncello/soundfonts` |
-| `MUSICBRAINZ_BASE_URL` | MusicBrainz WS/2 endpoint used by metadata enrichment | `https://musicbrainz.org/ws/2` |
-| `MUSICBRAINZ_USER_AGENT` | Contactable User-Agent sent to MusicBrainz (default: app version + project URL) — set your own contact on a public instance | `Lemoncello/1.4.0 ( https://github.com/Bylos/lemoncello )` |
-| `MUSICBRAINZ_CACHE_TTL_SECONDS` | In-memory cache TTL of MusicBrainz responses (repeat previews/applies don't re-hit the rate-limited API); 0 disables | `3600` |
-| `MUSICBRAINZ_MAX_ATTEMPTS` | Total attempts (initial + retries) when MusicBrainz answers 503 (load shedding), with capped backoff honoring `Retry-After` | `5` |
-| `COVERARTARCHIVE_BASE_URL` | Cover Art Archive endpoint for the canonical release-group cover proposed by metadata enrichment (recordings) | `https://coverartarchive.org` |
+A minimal configuration requires to change `BASE_URL`, `FRONTEND_URL` and `JWT_SECRET`, others can be used with default values.
+
+```bash
+BASE_URL=https://scores.example.com       # public origin of the instance, as seen from the browser / also builds the OIDC redirect URI
+FRONTEND_URL=https://scores.example.com   # same origin, served through your reverse proxy
+JWT_SECRET=                               # generate a secret with `openssl rand -hex 32`
+```
 
 ### OIDC single sign-on (SSO)
 
@@ -131,8 +117,6 @@ env file (`/etc/lemoncello.env` for the LXC/manual installs, `lemoncello.env` ne
 (`systemctl restart lemoncello-api lemoncello-worker`, or `docker compose up -d` again):
 
 ```bash
-BASE_URL=https://scores.example.com       # public origin of the instance, as seen from the browser — builds the redirect URI below
-FRONTEND_URL=https://scores.example.com   # same origin, served through your reverse proxy
 OIDC_HOST=https://auth.example.com        # base URL of the issuer
 OIDC_ISSUER=https://auth.example.com/application/o/lemoncello/   # exact issuer advertised by the IdP (trailing slash optional)
 OIDC_CLIENT_ID=...
