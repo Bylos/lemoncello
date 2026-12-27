@@ -96,6 +96,7 @@ const dynamicDomains = {
   "scores.sortFields": ["title", "composer", "created_at", "status"],
   "scores.enrichment": ["work", "recording"],
   "scores.enrichment.variant": ["album", "single", "ep", "compilation", "live", "remix", "misc"],
+  "pwa.help": ["ios", "macSafari", "firefoxWin", "firefoxOther", "chromium", "generic"],
 };
 
 function* walk(dir) {

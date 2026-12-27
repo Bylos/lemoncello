@@ -478,6 +478,19 @@ server {
         add_header Cache-Control "public, max-age=31536000, immutable";
         try_files \$uri =404;
     }
+    # M11 PWA: the service worker and the manifest must always be revalidated —
+    # the browser's update check relies on a fresh sw.js (its own HTTP cache is
+    # bypassed for at most 24 h otherwise). workbox-*.js is hash-named, so the
+    # default caching of `location /` is fine for it.
+    location = /sw.js {
+        add_header Cache-Control "no-cache";
+        try_files \$uri =404;
+    }
+    location = /manifest.webmanifest {
+        types { application/manifest+json webmanifest; }
+        add_header Cache-Control "no-cache";
+        try_files \$uri =404;
+    }
     # SPA: non-file paths fall back to index.html
     location / { try_files \$uri /index.html; }
     # REST API on the same origin (the SPA uses relative fetch paths).

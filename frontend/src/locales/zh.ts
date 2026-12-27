@@ -276,4 +276,18 @@ export const zh = {
     loadingPdf: "PDF 加载中…",
     rendering: "渲染中…",
   },
+  pwa: {
+    installMenu: "安装",
+    installTitle: "安装 Lemoncello",
+    installIntro: "在此设备上安装 Lemoncello，即可脱离浏览器以独立应用方式使用。",
+    help: {
+      ios: "点按「共享」按钮，然后选择「添加到主屏幕」。",
+      macSafari: "在「文件」菜单中选择「添加到程序坞」。",
+      firefoxWin:
+        "Windows（Firefox ≥ 143）：点击地址栏右侧的「将标签页添加到任务栏」（网页应用图标）。",
+      firefoxOther: "Firefox 在 Linux/macOS 上没有内置的应用安装功能 — 请使用 PWAsForFirefox 扩展，或继续使用此标签页。",
+      chromium: "点击地址栏中的安装图标，或在浏览器菜单中选择「安装 Lemoncello」。",
+      generic: "使用浏览器菜单「安装」此应用，或将其添加到主屏幕。",
+    },
+  },
 };

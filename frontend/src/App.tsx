@@ -17,6 +17,8 @@ const PdfPlayer = lazy(() => import("./pages/PdfPlayer"));
 import Admin from "./pages/Admin";
 import Profile from "./pages/Profile";
 
+import { InstallHelpModal, useInstallPrompt } from "./pwa";
+
 function RequireAuth({ children }: { children: ReactElement }) {
   const { user, loading } = useAuth();
   const { t } = useTranslation();
@@ -47,6 +49,7 @@ function UserMenu() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const install = useInstallPrompt();
   if (!user) return null;
   return (
     <span className="menu-anchor">
@@ -73,6 +76,16 @@ function UserMenu() {
               {t("app.administration")}
             </button>
           )}
+          {install.available && (
+            <button
+              onClick={() => {
+                setOpen(false);
+                void install.open();
+              }}
+            >
+              {t("pwa.installMenu")}
+            </button>
+          )}
           <button
             onClick={() => {
               setOpen(false);
@@ -84,6 +97,7 @@ function UserMenu() {
         </span>
       )}
       {open && <div className="menu-backdrop" onClick={() => setOpen(false)} />}
+      <InstallHelpModal open={install.showHelp} onClose={install.closeHelp} />
     </span>
   );
 }

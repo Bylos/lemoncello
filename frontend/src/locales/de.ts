@@ -279,4 +279,22 @@ export const de = {
     loadingPdf: "PDF wird geladen…",
     rendering: "Wird gerendert…",
   },
+  pwa: {
+    installMenu: "Installieren",
+    installTitle: "Lemoncello installieren",
+    installIntro:
+      "Installieren Sie Lemoncello auf diesem Gerät, um es als eigenständige App ohne Browser zu nutzen.",
+    help: {
+      ios: "Tippen Sie auf Teilen und dann auf « Zum Home-Bildschirm ».",
+      macSafari: "Wählen Sie im Menü „Ablage“ den Eintrag „Zum Dock hinzufügen“.",
+      firefoxWin:
+        "Windows (Firefox ≥ 143): Klicken Sie rechts in der Adressleiste auf « Tab zur Taskleiste hinzufügen » (Web-Apps-Symbol).",
+      firefoxOther:
+        "Unter Linux/macOS hat Firefox keine integrierte App-Installation — verwenden Sie die Erweiterung PWAsForFirefox oder nutzen Sie diesen Tab weiter.",
+      chromium:
+        "Klicken Sie auf das Installationssymbol in der Adressleiste oder über das Browser-Menü auf „Lemoncello installieren“.",
+      generic:
+        "Verwenden Sie das Browser-Menü, um die App zu „Installieren“ oder zum Home-Bildschirm hinzuzufügen.",
+    },
+  },
 };

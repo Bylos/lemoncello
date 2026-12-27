@@ -278,4 +278,22 @@ export const nl = {
     loadingPdf: "PDF laden…",
     rendering: "Renderen…",
   },
+  pwa: {
+    installMenu: "Installeren",
+    installTitle: "Lemoncello installeren",
+    installIntro:
+      "Installeer Lemoncello op dit apparaat om het als losse app te gebruiken, zonder de browser.",
+    help: {
+      ios: "Tik op de deelknop en kies daarna « Zet op beginscherm ».",
+      macSafari: "Kies in het menu Archief de optie « Voeg toe aan Dock ».",
+      firefoxWin:
+        "Windows (Firefox ≥ 143): klik rechts in de adresbalk op « Tabblad aan taakbalk toevoegen » (web-apps-pictogram).",
+      firefoxOther:
+        "Op Linux/macOS heeft Firefox geen ingebouwde app-installatie — gebruik de extensie PWAsForFirefox of blijf dit tabblad gebruiken.",
+      chromium:
+        "Klik op het installatiepictogram in de adresbalk of kies in het browsermenu « Lemoncello installeren ».",
+      generic:
+        "Gebruik het browsermenu om de app te « Installeren » of toe te voegen aan het beginscherm.",
+    },
+  },
 };

@@ -276,4 +276,22 @@ export const ja = {
     loadingPdf: "PDF を読み込み中…",
     rendering: "レンダリング中…",
   },
+  pwa: {
+    installMenu: "インストール",
+    installTitle: "Lemoncello をインストール",
+    installIntro:
+      "このデバイスに Lemoncello をインストールすると、ブラウザなしで独立したアプリとして使えます。",
+    help: {
+      ios: "「共有」ボタンをタップし、「ホーム画面に追加」を選びます。",
+      macSafari: "「ファイル」メニューから「 Dock に追加」を選びます。",
+      firefoxWin:
+        "Windows（Firefox 143 以降）：アドレスバー右端の「タブをタスクバーに追加」（ウェブアプリアイコン）をクリック。",
+      firefoxOther:
+        "Linux/macOS の Firefox にはアプリの組み込みインストール機能がありません — PWAsForFirefox 拡張機能を使うか、このタブのままお使いください。",
+      chromium:
+        "アドレスバーのインストールアイコンをクリックするか、ブラウザメニューから「 Lemoncello をインストール」を選びます。",
+      generic:
+        "ブラウザのメニューからアプリを「インストール」するか、ホーム画面に追加してください。",
+    },
+  },
 };

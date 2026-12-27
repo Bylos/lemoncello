@@ -11,6 +11,29 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Added
+
+- **Installable PWA shell (M11)**: the frontend now ships a web app manifest
+  (standalone display, theme/background `#14161a`, icons 192/512 + maskable
+  generated from `logo.svg`, Apple touch icon) and a static service worker
+  (vite-plugin-pwa / Workbox, `registerType: "autoUpdate"` — user decision after
+  manual tests: open tabs reload automatically when the new service worker
+  activates, so no update toast). The SW precaches only the app shell
+  — API calls pass through untouched and soundfonts are cached CacheFirst — so
+  no business data is ever cached at this stage (no IndexedDB, no score package;
+  that is M12). Navigations fall back to `index.html` except the OIDC redirect
+  chain and the API docs. Updates are automatic: when the browser picks up a new
+  `sw.js`, the new SW activates (`skipWaiting` + `clients.claim`) and open tabs
+  reload by themselves. An « Install » entry in the user menu (production
+  builds, app not installed, browser mode only) triggers the native install
+  prompt on Chromium-based browsers (Chrome/Edge/Opera); on the others (Safari
+  iOS/macOS, Firefox) it opens a modal with the browser's manual steps. nginx (Docker
+  channel and `install.sh`) serves `sw.js` and `manifest.webmanifest` with
+  `Cache-Control: no-cache` so updates are detected immediately. PWA
+  installation and the service worker require a secure context: user-provided
+  HTTPS in production, localhost for development. UI strings added in the 12
+  locales.
+
 ## [1.4.0] - 2026-12-27
 
 ### Added

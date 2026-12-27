@@ -280,4 +280,22 @@ export const it = {
     loadingPdf: "Caricamento PDF…",
     rendering: "Rendering…",
   },
+  pwa: {
+    installMenu: "Installa",
+    installTitle: "Installa Lemoncello",
+    installIntro:
+      "Installa Lemoncello su questo dispositivo per usarlo come app autonoma, senza il browser.",
+    help: {
+      ios: "Tocca il pulsante Condividi, poi « Aggiungi a Home ».",
+      macSafari: "Nel menu File, scegli « Aggiungi al Dock ».",
+      firefoxWin:
+        "Windows (Firefox ≥ 143): fai clic su « Aggiungi scheda alla barra delle applicazioni » (icona delle app web) a destra nella barra degli indirizzi.",
+      firefoxOther:
+        "Su Linux/macOS Firefox non ha un'installazione di app integrata — usa l'estensione PWAsForFirefox o continua a usare questa scheda.",
+      chromium:
+        "Fai clic sull'icona di installazione nella barra degli indirizzi oppure, dal menu del browser, scegli « Installa Lemoncello ».",
+      generic:
+        "Usa il menu del browser per « Installare » l'app o aggiungerla alla schermata Home.",
+    },
+  },
 };

@@ -33,6 +33,7 @@ browse it from any browser, and play it back with synchronized audio.
 - Multilingual UI : 12 languages (English, French, Spanish, German, Portuguese, Italian, Dutch, Polish, Russian, Arabic, Chinese, Japanese) — the instance-wide interface language is set by an admin from the admin page, backend error messages stay in English.
 _Translation is made using AI and needs review_.
 - Deployment: one-command manual install (`install.sh`), one-command Proxmox LXC install (`proxmox-ct.sh`), Docker Compose (`ghcr.io/bylos/lemoncello`)
+- **Installable PWA** (M11): manifest, icons and a static service worker make the app installable on desktop and mobile with automatic updates. It requires the user-supplied reverse proxy and HTTPS — without HTTPS, PWA installation and the service worker are unavailable in production (localhost development excepted). Offline score packages are not included at this stage.
 
 **Stack**: FastAPI + PostgreSQL 16 + Celery/Redis backend, React 18 + TypeScript + Vite frontend.
 
@@ -42,7 +43,6 @@ _Translation is made using AI and needs review_.
 
 Planned future functionality includes:
 
-- **An installable PWA** for the application shell, with static assets and application updates. It requires a reverse proxy and HTTPS supplied by the user; without HTTPS, PWA installation and the service worker are unavailable in production. Offline score packages are not included at this stage.
 - **Explicit, read-only offline downloads** for individual scores, with background downloads and automatic updates of online changes.
 - **Online annotations** for PDF and notation scores, with visibility, permissions and anchor formats decided up front.
 - **Offline annotations and synchronization**, with the conflict-resolution strategy defined before implementation.

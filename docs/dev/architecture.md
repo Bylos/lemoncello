@@ -322,7 +322,7 @@ Transport bar identical in both modes; the per-track mixer applies to the notati
 
 These statements remain valid for M12: the project does not add HTTPS or reverse-proxy configuration.
 
-**Documented edge requirements** (user's responsibility): an HTTP proxy to the application's local port, a sufficiently large upload limit for score files (e.g. 100 MB), HTTPS recommended when exposed to the Internet and **effectively required for OIDC** (stable callback URL and secure browser context). From M12, user-provided HTTPS is also required for PWA installation and the service worker in production; without it, those PWA features are unavailable, except for localhost development.
+**Documented edge requirements** (user's responsibility): an HTTP proxy to the application's local port, a sufficiently large upload limit for score files (e.g. 100 MB), HTTPS recommended when exposed to the Internet and **effectively required for OIDC** (stable callback URL and secure browser context). From M11, user-provided HTTPS is also required for PWA installation and the service worker in production; without it, those PWA features are unavailable, except for localhost development.
 
 #### Installation procedure (to be maintained in the project, e.g. `docs/install-lxc.md`)
 
