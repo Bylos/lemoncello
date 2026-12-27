@@ -11,6 +11,8 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-27
+
 ### Added
 
 - **Installable PWA shell (M11)**: the frontend now ships a web app manifest
