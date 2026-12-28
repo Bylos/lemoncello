@@ -62,6 +62,18 @@ export const pt = {
     signOut: "Sair",
     homeTitle: "Lemoncello — início",
   },
+  offline: {
+    banner: "Modo offline",
+    none: "Nenhuma partitura disponível offline",
+    downloadTitle: "Transferir para leitura offline",
+    removeTitle: "Remover da cache offline",
+    downloadFailed: "Falha na transferência offline",
+    section: "Offline",
+    stored: "{{count}} transferidas para leitura offline",
+    clearAll: "Eliminar todas as partituras offline",
+    clearAllConfirm: "Eliminar todas as partituras transferidas deste dispositivo?",
+    cleared: "Cache offline limpa",
+  },
   login: {
     createFirstAccount: "Crie a primeira conta — ela se tornará a administradora do servidor.",
     passwordPlaceholder: "Senha (mín. 8 caracteres)",

@@ -45,6 +45,25 @@ function isRunningStandalone(): boolean {
   );
 }
 
+/** Reactive version of isRunningStandalone(): true only when the app runs as an
+ * installed PWA (standalone window), not in a plain browser tab. M12: the offline
+ * download toggle is PWA-only, exactly like the « Install » menu entry is
+ * browser-only — offering offline downloads in a browser tab would be misleading. */
+export function useIsStandalone(): boolean {
+  const [standalone, setStandalone] = useState(isRunningStandalone);
+  useEffect(() => {
+    const mqs = ["standalone", "minimal-ui", "fullscreen", "window-controls-overlay"].map((m) =>
+      window.matchMedia(`(display-mode: ${m})`),
+    );
+    const update = () => setStandalone(isRunningStandalone());
+    for (const mq of mqs) mq.addEventListener("change", update);
+    return () => {
+      for (const mq of mqs) mq.removeEventListener("change", update);
+    };
+  }, []);
+  return standalone;
+}
+
 // The per-platform help strings live in the dynamic i18n domain "pwa.help.*"
 // declared in scripts/check-i18n-keys.mjs.
 //

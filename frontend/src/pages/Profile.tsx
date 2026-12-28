@@ -6,6 +6,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "../api";
 
 import { useAuth } from "../auth";
+import { clearAllOffline, useOfflinePackages } from "../offline";
 
 import type { SoundfontInfo, User } from "../types";
 
@@ -39,6 +40,16 @@ export default function Profile() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [pwError, setPwError] = useState<string | null>(null);
   const [pwSaved, setPwSaved] = useState(false);
+  // M12: offline cache management (manual deletion of every downloaded score).
+  const { packages, refresh: refreshPackages } = useOfflinePackages();
+  const [cleared, setCleared] = useState(false);
+  const clearOffline = async () => {
+    if (!window.confirm(t("offline.clearAllConfirm"))) return;
+    await clearAllOffline();
+    refreshPackages();
+    setCleared(true);
+    setTimeout(() => setCleared(false), 2500);
+  };
 
   // Prefill the form from the user's preferences JSON once the user is loaded.
   useEffect(() => {
@@ -259,6 +270,14 @@ export default function Profile() {
             </div>
           </form>
         )}
+      <h3>{t("offline.section")}</h3>
+      <p className="muted small">{t("offline.stored", { count: packages.size })}</p>
+      <div className="modal-actions">
+        <button type="button" className="ghost danger" onClick={clearOffline}>
+          {t("offline.clearAll")}
+        </button>
+        {cleared && <span className="small">{t("offline.cleared")}</span>}
+      </div>
       </div>
     </main>
   );

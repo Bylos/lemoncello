@@ -61,6 +61,18 @@ export const nl = {
     signOut: "Afmelden",
     homeTitle: "Lemoncello — start",
   },
+  offline: {
+    banner: "Offline modus",
+    none: "Geen partituur offline beschikbaar",
+    downloadTitle: "Downloaden voor offline lezen",
+    removeTitle: "Verwijderen uit offline cache",
+    downloadFailed: "Offline download mislukt",
+    section: "Offline",
+    stored: "{{count}} gedownload voor offline lezen",
+    clearAll: "Alle offline partituren verwijderen",
+    clearAllConfirm: "Alle gedownloade partituren van dit apparaat verwijderen?",
+    cleared: "Offline cache geleegd",
+  },
   login: {
     createFirstAccount: "Maak het eerste account aan — dit wordt de beheerder van de server.",
     passwordPlaceholder: "Wachtwoord (min. 8 tekens)",

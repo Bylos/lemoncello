@@ -11,6 +11,30 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Added
+
+- **Read-only offline downloads (M12)**: a per-score offline toggle icon on every
+  score card downloads the score for offline reading (source/derived files, audio
+  tracks, thumbnail, parent-library metadata, and the JSON API responses the
+  players need). Data is isolated per user — IndexedDB and the Cache API are
+  namespaced by the JWT `sub`, so another account on the same device never sees
+  them — and the service worker (now `public/sw.ts`, injectManifest, hand-rolled)
+  serves downloaded files network-first with cache fallback: online changes are
+  picked up automatically, offline the downloaded copy is served. JSON GETs fall
+  back to IndexedDB on network failure, so the players work offline unchanged.
+  Offline navigation: only libraries containing downloaded scores are visible
+  (with only their downloaded scores), a « Mode hors ligne » badge sits in the top
+  bar left of the user name, the ⋮ score menu and all write actions are hidden, an
+  empty offline cache shows « Aucune partition disponible hors ligne », and
+  removing the last downloaded score of a library navigates back home. The session
+  survives an offline boot from the cached profile (only a real 401 clears it);
+  an expired JWT triggers the login reconnection flow as soon as the app is back
+  online. Background downloads complete via the Background Sync API if the tab
+  closes mid-download. The profile page gains a « delete all offline scores »
+  button. **User decision (documented deviation from the roadmap)**: logout does
+  NOT purge the offline data — it stays on the device, locked to the account.
+  UI strings added in the 12 locales.
+
 ## [1.4.1] - 2026-12-27
 
 ### Added

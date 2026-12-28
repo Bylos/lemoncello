@@ -4,6 +4,8 @@ import { Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { api } from "./api";
 
 import { useAuth } from "./auth";
+
+import { useOnlineStatus } from "./offline";
 import Login from "./pages/Login";
 import OidcCallback from "./pages/OidcCallback";
 import Libraries from "./pages/Libraries";
@@ -118,6 +120,8 @@ function BrandVersion() {
 export default function App() {
   const { user } = useAuth();
   const { t } = useTranslation();
+  // M12: "offline mode" indicator in the top bar, just left of the user name.
+  const online = useOnlineStatus();
   return (
     <div className="app">
       {user && (
@@ -130,6 +134,7 @@ export default function App() {
             </span>
           </Link>
           <span className="spacer" />
+          {!online && <span className="badge badge-offline">{t("offline.banner")}</span>}
           <UserMenu />
         </header>
       )}

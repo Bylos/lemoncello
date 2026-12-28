@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, apiBlob, ApiError, getToken } from "../api";
+import { api, apiBlob, ApiError, getToken, isNetworkError } from "../api";
 import { useAuth } from "../auth";
+import { offlineLibrary, offlineScores, useOfflinePackages, useOnlineStatus } from "../offline";
 import EnrichmentPanel from "../EnrichmentPanel";
 import type {
   DownloadOption,
@@ -18,6 +19,7 @@ import {
   SOURCE_BADGES,
   SourceBadges,
   StatusBadge,
+  OfflineToggle,
 } from "../scoreUi";
 
 const SORTS = ["title", "composer", "created_at", "status"] as const;
@@ -68,11 +70,16 @@ function ScoreMenu({
   onDelete: () => void;
 }) {
   const srcFmt = score.source_files[0]?.format ?? "";
+  const online = useOnlineStatus();
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<"main" | "download">("main");
   const [options, setOptions] = useState<DownloadOption[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
+
+  // M12: offline, the ⋮ menu disappears entirely (read-only view) — only the
+  // offline toggle icon remains on the card.
+  if (!online) return null;
 
   const close = () => {
     setOpen(false);
@@ -453,6 +460,9 @@ export default function LibraryDetail() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { t } = useTranslation();
+  // M12: offline mode — data comes from the downloaded packages, not the API.
+  const online = useOnlineStatus();
+  const { packages } = useOfflinePackages();
   const [uploadOpen, setUploadOpen] = useState(false);
   const [view, setView] = useState<"grid" | "list">("grid");
   const [sort, setSort] = useState<Sort>("title");
@@ -465,24 +475,54 @@ export default function LibraryDetail() {
 
   const { data: library } = useQuery({
     queryKey: ["library", id],
-    queryFn: () => api<Library>(`/libraries/${id}`),
+    queryFn: async () => {
+      try {
+        return await api<Library>(`/libraries/${id}`);
+      } catch (err) {
+        if (isNetworkError(err)) return (await offlineLibrary(id ?? "")) as Library;
+        throw err;
+      }
+    },
   });
 
   const { data: scores } = useQuery({
     queryKey: ["scores", id, view, sort, order, meta, q, page],
-    queryFn: () =>
-      api<PaginatedScores>(
-        `/libraries/${id}/scores?view=${view}&sort=${sort}&order=${order}` +
-          `&page=${page}&page_size=${pageSize}` +
-          (meta ? `&meta=${encodeURIComponent(meta)}` : "") +
-          (q ? `&q=${encodeURIComponent(q)}` : ""),
-      ),
+    // M12: offline, the list comes from the offline query below.
+    enabled: online,
+    queryFn: async () => {
+      try {
+        return await api<PaginatedScores>(
+          `/libraries/${id}/scores?view=${view}&sort=${sort}&order=${order}` +
+            `&page=${page}&page_size=${pageSize}` +
+            (meta ? `&meta=${encodeURIComponent(meta)}` : "") +
+            (q ? `&q=${encodeURIComponent(q)}` : ""),
+        );
+      } catch (err) {
+        // M12: API unreachable — fall back to the downloaded packages.
+        if (isNetworkError(err) && id) {
+          const items = await offlineScores(id);
+          return { items, total: items.length, page: 1, page_size: pageSize };
+        }
+        throw err;
+      }
+    },
     // Poll while conversions are running so statuses move to ready/failed on their own.
     refetchInterval: (query) =>
       (query.state.data?.items ?? []).some((s) => s.status === "pending" || s.status === "processing")
         ? 3000
         : false,
   });
+
+  // M12: offline, the score list is the downloaded packages of this library.
+  const offlineQuery = useQuery({
+    queryKey: ["offline-scores", id, [...packages.keys()].sort().join(",")],
+    queryFn: () => offlineScores(id ?? ""),
+    enabled: !online && !!id,
+  });
+  // M12: offline, an emptied library disappears — back to the home page.
+  useEffect(() => {
+    if (!online && id && offlineQuery.data && offlineQuery.data.length === 0) navigate("/");
+  }, [online, id, offlineQuery.data, navigate]);
 
   const retry = useMutation({
     mutationFn: (scoreId: string) =>
@@ -523,7 +563,9 @@ export default function LibraryDetail() {
   const { user } = useAuth();
   const canManage = user?.level === "standard" || user?.level === "admin";
   const canUpload = canManage;
-  const total = scores?.total ?? 0;
+  // M12: displayed items switch source depending on connectivity.
+  const items = online ? scores?.items : offlineQuery.data;
+  const total = online ? (scores?.total ?? 0) : (offlineQuery.data?.length ?? 0);
   const pages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
@@ -538,7 +580,7 @@ export default function LibraryDetail() {
           </div>
           <p className="muted">{library?.description}</p>
         </div>
-        {canUpload && (
+        {canUpload && online && (
           <div className="page-head-actions">
             <button onClick={() => setUploadOpen(true)}>{t("scores.uploadScore")}</button>
             <button className="ghost" onClick={() => rescan.mutate()} disabled={rescan.isPending}>
@@ -551,6 +593,7 @@ export default function LibraryDetail() {
       <div className="toolbar">
         <input
           placeholder={t("common.searchTitleComposer")}
+          disabled={!online}
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
@@ -559,6 +602,7 @@ export default function LibraryDetail() {
         />
         <input
           placeholder={t("common.filterGenreTagInstrument")}
+          disabled={!online}
           value={meta}
           onChange={(e) => {
             setMeta(e.target.value);
@@ -589,7 +633,7 @@ export default function LibraryDetail() {
       </div>
       {view === "grid" ? (
         <div className="grid">
-          {(scores?.items ?? []).map((s) => (
+          {(items ?? []).map((s) => (
             <div
               key={s.id}
               className={playerRoute(s) ? "card score-card card-link" : "card score-card"}
@@ -602,6 +646,7 @@ export default function LibraryDetail() {
               />
               <div className="card-title-row">
                 <h4>{s.title}</h4>
+                <OfflineToggle score={s} />
                 <ScoreMenu
                   score={s}
                   canManage={canManage}
@@ -612,15 +657,6 @@ export default function LibraryDetail() {
                   }}
                 />
               </div>
-              <p className="muted small composer-line">
-                <span>
-                  {s.composer ?? "—"}
-                  {(s.status === "pending" || s.status === "processing") && (
-                    <> · <StatusBadge status={s.status} /></>
-                  )}
-                </span>
-                <SourceBadges score={s} />
-              </p>
               {s.status === "failed" && typeof s.metadata.error === "string" && (
                 <p className="error small">{s.metadata.error}</p>
               )}
@@ -633,13 +669,25 @@ export default function LibraryDetail() {
                   ))}
                 </p>
               )}
-              {canManage && (s.status === "failed" || s.status === "processing") && (
+              {canManage && online && (s.status === "failed" || s.status === "processing") && (
                 <p className="small">
                   <button className="ghost" onClick={() => retry.mutate(s.id)}>
                     {t("scores.retryConversion")}
                   </button>
                 </p>
               )}
+              {/* M12: last element of the card — pinned to the bottom by CSS
+                  (margin-top:auto) so the artist + source-type line aligns
+                  across all cards of the same grid row. */}
+              <p className="muted small composer-line">
+                <span>
+                  {s.composer ?? "—"}
+                  {(s.status === "pending" || s.status === "processing") && (
+                    <> · <StatusBadge status={s.status} /></>
+                  )}
+                </span>
+                <SourceBadges score={s} />
+              </p>
             </div>
           ))}
         </div>
@@ -656,7 +704,7 @@ export default function LibraryDetail() {
             </tr>
           </thead>
           <tbody>
-            {(scores?.items ?? []).map((s) => (
+            {(items ?? []).map((s) => (
               <tr key={s.id}>
                 <td>
                   {playerRoute(s) ? (
@@ -681,11 +729,12 @@ export default function LibraryDetail() {
                 </td>
                 <td>
                   <StatusBadge status={s.status} />
-                  {canManage && (s.status === "failed" || s.status === "processing") && (
+                  {canManage && online && (s.status === "failed" || s.status === "processing") && (
                     <button className="ghost" onClick={() => retry.mutate(s.id)}>
                       {t("scores.retry")}
                     </button>
                   )}
+                  <OfflineToggle score={s} />
                   <ScoreMenu
                     score={s}
                     canManage={canManage}
@@ -701,7 +750,9 @@ export default function LibraryDetail() {
           </tbody>
         </table>
       )}
-      {total === 0 && <p className="muted">{t("common.noScoreMatches")}</p>}
+      {total === 0 && (
+        <p className="muted">{online ? t("common.noScoreMatches") : t("offline.none")}</p>
+      )}
       {editing && id && (
         <EditScoreDialog
           score={editingScore ?? editing}

@@ -63,6 +63,18 @@ export const de = {
     signOut: "Abmelden",
     homeTitle: "Lemoncello — Startseite",
   },
+  offline: {
+    banner: "Offline-Modus",
+    none: "Keine Partitur offline verfügbar",
+    downloadTitle: "Für Offline-Lesen herunterladen",
+    removeTitle: "Aus dem Offline-Cache entfernen",
+    downloadFailed: "Offline-Download fehlgeschlagen",
+    section: "Offline",
+    stored: "{{count}} für Offline-Lesen heruntergeladen",
+    clearAll: "Alle Offline-Partituren löschen",
+    clearAllConfirm: "Alle heruntergeladenen Partituren von diesem Gerät löschen?",
+    cleared: "Offline-Cache geleert",
+  },
   login: {
     createFirstAccount: "Erstellen Sie das erste Konto — es wird zum Server-Administrator.",
     passwordPlaceholder: "Passwort (mind. 8 Zeichen)",

@@ -60,6 +60,18 @@ export const ja = {
     signOut: "ログアウト",
     homeTitle: "Lemoncello — ホーム",
   },
+  offline: {
+    banner: "オフラインモード",
+    none: "オフラインで利用できる楽譜がありません",
+    downloadTitle: "オフライン閲覧用にダウンロード",
+    removeTitle: "オフラインキャッシュから削除",
+    downloadFailed: "オフラインダウンロードに失敗しました",
+    section: "オフライン",
+    stored: "オフライン閲覧用に {{count}} 件ダウンロード済み",
+    clearAll: "すべてのオフライン楽譜を削除",
+    clearAllConfirm: "このデバイスからダウンロード済みの楽譜をすべて削除しますか？",
+    cleared: "オフラインキャッシュをクリアしました",
+  },
   login: {
     createFirstAccount: "最初のアカウントを作成してください — サーバーの管理者になります。",
     passwordPlaceholder: "パスワード（8文字以上）",

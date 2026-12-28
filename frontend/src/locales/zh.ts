@@ -61,6 +61,18 @@ export const zh = {
     signOut: "退出登录",
     homeTitle: "Lemoncello — 首页",
   },
+  offline: {
+    banner: "离线模式",
+    none: "没有可离线使用的乐谱",
+    downloadTitle: "下载以供离线阅读",
+    removeTitle: "从离线缓存中移除",
+    downloadFailed: "离线下载失败",
+    section: "离线",
+    stored: "已下载 {{count}} 份供离线阅读",
+    clearAll: "删除所有离线乐谱",
+    clearAllConfirm: "要从此设备删除所有已下载的乐谱吗？",
+    cleared: "离线缓存已清空",
+  },
   login: {
     createFirstAccount: "创建第一个账户 — 它将成为服务器管理员。",
     passwordPlaceholder: "密码（至少 8 个字符）",

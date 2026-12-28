@@ -65,6 +65,18 @@ export const ar = {
     signOut: "تسجيل الخروج",
     homeTitle: "Lemoncello — الصفحة الرئيسية",
   },
+  offline: {
+    banner: "وضع عدم الاتصال",
+    none: "لا توجد نشرة متاحة دون اتصال",
+    downloadTitle: "تنزيل للقراءة دون اتصال",
+    removeTitle: "إزالة من ذاكرة التخزين دون اتصال",
+    downloadFailed: "فشل التنزيل دون اتصال",
+    section: "دون اتصال",
+    stored: "تم تنزيل {{count}} للقراءة دون اتصال",
+    clearAll: "حذف جميع النشرات دون اتصال",
+    clearAllConfirm: "حذف كل النشرات المنزَّلة من هذا الجهاز؟",
+    cleared: "تم تفريغ ذاكرة التخزين دون اتصال",
+  },
   login: {
     createFirstAccount: "أنشئ الحساب الأول — سيصبح مدير الخادم.",
     passwordPlaceholder: "كلمة المرور (8 أحرف على الأقل)",

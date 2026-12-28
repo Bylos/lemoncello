@@ -63,6 +63,18 @@ export const es = {
     signOut: "Cerrar sesión",
     homeTitle: "Lemoncello — inicio",
   },
+  offline: {
+    banner: "Modo sin conexión",
+    none: "No hay partituras disponibles sin conexión",
+    downloadTitle: "Descargar para lectura sin conexión",
+    removeTitle: "Quitar de la caché sin conexión",
+    downloadFailed: "Error en la descarga sin conexión",
+    section: "Sin conexión",
+    stored: "{{count}} descargadas para lectura sin conexión",
+    clearAll: "Eliminar todas las partituras sin conexión",
+    clearAllConfirm: "¿Eliminar todas las partituras descargadas de este dispositivo?",
+    cleared: "Caché sin conexión vaciada",
+  },
   login: {
     createFirstAccount: "Crea la primera cuenta — se convertirá en la administradora del servidor.",
     passwordPlaceholder: "Contraseña (mín. 8 caracteres)",

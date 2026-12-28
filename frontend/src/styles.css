@@ -173,6 +173,25 @@ a.card:hover {
   object-fit: cover;
 }
 
+/* M12: with a two-line title, the offline toggle + ⋮ menu stay aligned on the
+   first line of the title (top), not vertically centered against both lines. */
+.score-card .card-title-row {
+  align-items: flex-start;
+}
+
+/* M12: the card is a flex column and the artist + source-type line is its last
+   element with margin-top:auto, so that line sits at the bottom of the card and
+   stays aligned across all cards of the same grid row (grid stretches heights). */
+.score-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.score-card .composer-line {
+  margin-top: auto;
+  padding-top: 0.25rem;
+}
+
 .score-card h4 {
   margin: 0 0 0.25rem;
 }
@@ -427,6 +446,17 @@ button.tab.active {
   color: #fff;
 }
 
+/* M12: "offline mode" indicator in the top bar (left of the user name). */
+.badge-offline {
+  background: #92400e;
+  color: #fff;
+}
+
+/* M12: offline toggle icon on score cards — highlighted when downloaded. */
+.offline-toggle.is-offline {
+  color: var(--accent);
+}
+
 .card-actions {
   display: flex;
   justify-content: space-between;
@@ -545,8 +575,20 @@ button.tab.active {
 .card-title-row h4 {
   margin: 0.2rem 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* M12: with the offline toggle + ⋮ menu on the same row, the title gets two
+     lines (clamped) instead of one truncated line — it must stay complete. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+/* M12: the offline toggle sits at the far right of the card title row, glued to
+   the ⋮ menu button (space-between would otherwise spread the three items). */
+.card-title-row .offline-toggle {
+  margin-left: auto;
 }
 
 .page-head-actions {

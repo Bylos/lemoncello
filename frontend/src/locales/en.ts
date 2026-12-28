@@ -64,6 +64,18 @@ export const en = {
     signOut: "Sign out",
     homeTitle: "Lemoncello — home",
   },
+  offline: {
+    banner: "Offline mode",
+    none: "No score available offline",
+    downloadTitle: "Download for offline reading",
+    removeTitle: "Remove from offline cache",
+    downloadFailed: "Offline download failed",
+    section: "Offline",
+    stored: "{{count}} downloaded for offline reading",
+    clearAll: "Delete all offline scores",
+    clearAllConfirm: "Delete every downloaded score from this device?",
+    cleared: "Offline cache cleared",
+  },
   login: {
     createFirstAccount: "Create the first account — it becomes the server administrator.",
     passwordPlaceholder: "Password (min 8 characters)",

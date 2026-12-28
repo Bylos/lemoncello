@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api, getToken, setToken } from "./api";
+import { api, ApiError, getToken, setToken } from "./api";
 import type { User } from "./types";
 
 interface AuthContextValue {
@@ -24,6 +24,28 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+// M12: last known profile, cached on every successful /auth/me. Offline, the
+// session boot cannot reach the API — a network failure keeps the session from
+// this cache (only a real 401 clears it, via api()'s reconnection flow).
+const USER_KEY = "lemoncello_user";
+
+function cacheUserProfile(user: User): void {
+  try {
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+  } catch {
+    // storage unavailable: the session just won't survive an offline boot
+  }
+}
+
+function cachedUserProfile(): User | null {
+  try {
+    const raw = localStorage.getItem(USER_KEY);
+    return raw ? (JSON.parse(raw) as User) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -34,8 +56,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     api<User>("/auth/me")
-      .then(setUser)
-      .catch(() => setToken(null))
+      .then((u) => {
+        setUser(u);
+        cacheUserProfile(u);
+      })
+      .catch((err) => {
+        // M12: a network failure offline must NOT log the user out — fall back
+        // to the cached profile. A real 401 (expired token) clears the session.
+        if (err instanceof ApiError && err.status === 401) setToken(null);
+        else {
+          const cached = cachedUserProfile();
+          if (cached) setUser(cached);
+          else setToken(null);
+        }
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -46,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({ email, password }),
     });
     setToken(res.access_token);
-    setUser(await api<User>("/auth/me"));
+    { const u = await api<User>("/auth/me"); setUser(u); cacheUserProfile(u); }
   }, []);
 
   const register = useCallback(
@@ -63,11 +97,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loginWithToken = useCallback(async (token: string) => {
     setToken(token);
-    setUser(await api<User>("/auth/me"));
+    { const u = await api<User>("/auth/me"); setUser(u); cacheUserProfile(u); }
   }, []);
 
   const refreshUser = useCallback(async () => {
-    setUser(await api<User>("/auth/me"));
+    { const u = await api<User>("/auth/me"); setUser(u); cacheUserProfile(u); }
   }, []);
 
   const logout = useCallback(() => {

@@ -63,6 +63,18 @@ export const ru = {
     signOut: "Выйти",
     homeTitle: "Lemoncello — главная",
   },
+  offline: {
+    banner: "Автономный режим",
+    none: "Нет партитур, доступных офлайн",
+    downloadTitle: "Скачать для чтения офлайн",
+    removeTitle: "Удалить из офлайн-кэша",
+    downloadFailed: "Ошибка офлайн-загрузки",
+    section: "Офлайн",
+    stored: "Скачано для чтения офлайн: {{count}}",
+    clearAll: "Удалить все офлайн-партитуры",
+    clearAllConfirm: "Удалить все загруженные партитуры с этого устройства?",
+    cleared: "Офлайн-кэш очищен",
+  },
   login: {
     createFirstAccount: "Создайте первую учётную запись — она станет администратором сервера.",
     passwordPlaceholder: "Пароль (мин. 8 символов)",

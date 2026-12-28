@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { api, ApiError, getToken } from "../api";
+import { api, ApiError, getToken, isNetworkError } from "../api";
 import { useAuth } from "../auth";
+
+import { offlineLibraries, useOnlineStatus } from "../offline";
 import type { Library, PaginatedScores } from "../types";
 import { playerRoute, SOURCE_BADGES, SourceBadges, StatusBadge } from "../scoreUi";
 
@@ -138,6 +140,9 @@ export default function Libraries() {
   const { user } = useAuth();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  // M12: offline, the catalog comes from the downloaded packages (only
+  // libraries with at least one downloaded score), not from the API.
+  const online = useOnlineStatus();
   const [dialog, setDialog] = useState<Library | "new" | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [coverNonce, setCoverNonce] = useState(0);
@@ -145,7 +150,14 @@ export default function Libraries() {
 
   const { data: libraries, isLoading } = useQuery({
     queryKey: ["libraries"],
-    queryFn: () => api<Library[]>("/libraries"),
+    queryFn: async () => {
+      try {
+        return await api<Library[]>("/libraries");
+      } catch (err) {
+        if (isNetworkError(err)) return offlineLibraries();
+        throw err;
+      }
+    },
   });
 
   // Global search (home page): the same two filters as the library detail page, but
@@ -157,7 +169,8 @@ export default function Libraries() {
   const [meta, setMeta] = useState("");
   const [page, setPage] = useState(1);
   const pageSize = 12;
-  const searching = q.trim() !== "" || meta.trim() !== "";
+  // M12: the global search is API-backed; it is disabled while offline.
+  const searching = online && (q.trim() !== "" || meta.trim() !== "");
 
   const { data: globalScores, isLoading: globalLoading } = useQuery({
     queryKey: ["global-scores", q, meta, page],
@@ -214,7 +227,7 @@ export default function Libraries() {
       <div className="page-head">
         <div className="page-title">
           <h2>{t("libraries.title")}</h2>
-          {canManage && (
+          {canManage && online && (
             <button
               className="ghost add-btn"
               title={t("libraries.newLibrary")}
@@ -229,6 +242,7 @@ export default function Libraries() {
       <div className="toolbar">
         <input
           placeholder={t("common.searchTitleComposer")}
+          disabled={!online}
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
@@ -237,6 +251,7 @@ export default function Libraries() {
         />
         <input
           placeholder={t("common.filterGenreTagInstrument")}
+          disabled={!online}
           value={meta}
           onChange={(e) => {
             setMeta(e.target.value);
@@ -332,7 +347,7 @@ export default function Libraries() {
                   <Link to={`/libraries/${lib.id}`} className="lib-title-link">
                     <h3>{lib.name}</h3>
                   </Link>
-                  {canManage && (
+                  {canManage && online && (
                     <span className="menu-anchor">
                       <button
                         className="ghost menu-btn"
@@ -380,7 +395,7 @@ export default function Libraries() {
             ))}
           </div>
           {libraries && libraries.length === 0 && (
-            <p className="muted">{t("common.noLibraryYet")}</p>
+            <p className="muted">{online ? t("common.noLibraryYet") : t("offline.none")}</p>
           )}
         </>
       )}

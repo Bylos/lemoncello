@@ -1,3 +1,5 @@
+import { offlineJsonGet, offlineJsonPutIfTracked } from "./offline";
+
 const TOKEN_KEY = "lemoncello_token";
 
 // iOS Safari with "Block All Cookies" enabled makes ANY localStorage access throw a
@@ -70,18 +72,48 @@ async function errorMessage(res: Response): Promise<string> {
   return String(detail);
 }
 
+/** fetch() rejects with a TypeError when the network is unreachable — that is
+ * the offline signal (HTTP errors come back as responses, not throws). */
+export function isNetworkError(err: unknown): boolean {
+  return err instanceof TypeError;
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const method = (init.method ?? "GET").toUpperCase();
   const headers: Record<string, string> = {
     ...(init.headers as Record<string, string> | undefined),
   };
   const token = getToken();
   if (token) headers["Authorization"] = `Bearer ${token}`;
-  const res = await fetch(path, { ...init, headers });
+  let res: Response;
+  try {
+    res = await fetch(path, { ...init, headers });
+  } catch (err) {
+    // M12: offline, a GET falls back to the downloaded package copy (IndexedDB).
+    // Writes and uncached GETs keep failing.
+    if (method === "GET") {
+      const cached = await offlineJsonGet(path);
+      if (cached !== undefined) return cached as T;
+    }
+    throw err;
+  }
+  if (res.status === 401 && token) {
+    // Expired/invalid session while online: reconnection flow — drop the token
+    // and send the user back to the login page (M12 criterion).
+    setToken(null);
+    if (window.location.pathname !== "/login") window.location.assign("/login");
+  }
   if (!res.ok) {
     throw new ApiError(res.status, await errorMessage(res));
   }
   if (res.status === 204) return undefined as T;
-  return res.json() as Promise<T>;
+  const body = (await res.json()) as T;
+  if (method === "GET") {
+    // Refresh the offline copy of tracked responses (automatic updates of
+    // online modifications for downloaded packages).
+    void offlineJsonPutIfTracked(path, body).catch(() => {});
+  }
+  return body;
 }
 
 /** Fetch a binary resource (score file, soundfont) with the Bearer token. */

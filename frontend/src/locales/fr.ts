@@ -63,6 +63,18 @@ export const fr = {
     signOut: "Se déconnecter",
     homeTitle: "Lemoncello — accueil",
   },
+  offline: {
+    banner: "Mode hors ligne",
+    none: "Aucune partition disponible hors ligne",
+    downloadTitle: "Télécharger pour une lecture hors ligne",
+    removeTitle: "Retirer du cache hors ligne",
+    downloadFailed: "Échec du téléchargement hors ligne",
+    section: "Hors ligne",
+    stored: "{{count}} téléchargée(s) pour la lecture hors ligne",
+    clearAll: "Supprimer toutes les partitions hors ligne",
+    clearAllConfirm: "Supprimer toutes les partitions téléchargées de cet appareil ?",
+    cleared: "Cache hors ligne vidé",
+  },
   login: {
     createFirstAccount: "Créez le premier compte — il deviendra l'administrateur du serveur.",
     passwordPlaceholder: "Mot de passe (min 8 caractères)",
