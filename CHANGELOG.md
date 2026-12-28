@@ -11,6 +11,8 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-28
+
 ### Added
 
 - **Read-only offline downloads (M12)**: a per-score offline toggle icon on every
