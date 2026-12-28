@@ -23,14 +23,13 @@ browse it from any browser, and play it back with synchronized audio.
   - **Guitar Pro (GP3-GP8), MusicXML, Capella, alphaTex**: read directly by AlphaTab (natively supported format); playable immediately after upload
   - **MuseScore**: converted to an internal compressed MusicXML (`.mxl`) by MuseScore 4 headless, rendered with AlphaTab / AlphaSynth
   - **PDF**: manual page turning (keyboard, click, tap), with optional associated audio tracks (MP3/OGG, or MIDI rendered to MP3); 
-  **automatic page turning** synchronized on the audio track via per-track page markers ("this page starts here" button)
+  **automatic page turning** synchronized on the audio track via user-set, per-track page markers ("this page starts here" button)
 - Notation player: per-track mute/solo/volume, playback cursor, per-user playback settings; notation display modes (tablature / standard / both), layout selector (justified rows or variable bar widths), **track focus** selector and **fullscreen** mode
-- Download: original source file PDF / MuseScore / Guitar Pro / MusicXML / alphaTex / Capella / MIDI / audio, converted MusicXML `.mxl`
+- **Offline mode**: install web-app from user menu, select scores to be kept available off-line
 - Metadata enrichment from MusicBrainz
 - Print to PDF from the notation player toolbar based on the current rendering (layout / notation / instruments)
 - Authentication: local accounts plus optional SSO through any external OIDC provider
 - Global permission levels (guest / standard / admin) with an admin page and per-library visibility grants
-- **Offline mode**: install web-app from user menu, select scores to keep available off-line
 - Multilingual UI : 12 languages (English, French, Spanish, German, Portuguese, Italian, Dutch, Polish, Russian, Arabic, Chinese, Japanese) — the instance-wide interface language is set by an admin from the admin page, backend error messages stay in English.
 _Translation is made using AI and needs review_.
 - Deployment: one-command manual install (`install.sh`), one-command Proxmox LXC install (`proxmox-ct.sh`), Docker Compose (`ghcr.io/bylos/lemoncello`)
@@ -38,13 +37,6 @@ _Translation is made using AI and needs review_.
 **Stack**: FastAPI + PostgreSQL 16 + Celery/Redis backend, React 18 + TypeScript + Vite frontend.
 
 **Status**: v1.0+ (stable).
-
-## Future versions
-
-Planned future functionality includes:
-
-- **Online annotations** for PDF and notation scores, with visibility, permissions and anchor formats decided up front.
-- **Offline annotations and synchronization**, with the conflict-resolution strategy defined before implementation.
 
 ## Installation
 
@@ -87,11 +79,10 @@ Edge requirements: proxy to the LAN port, upload limit ≥ 100 MB, HTTPS recomme
 (effectively required for OIDC), and `BASE_URL` set to the public URL.
 Full procedure: [docs/install-manual.md](docs/install-manual.md).
 
-### Configuration
+### Minimal configuration
 
 All runtime configuration lives in the env file: `/etc/lemoncello.env` for the
-LXC/manual installs, `lemoncello.env` next to `compose.yaml` for Docker, `./.env`
-in development (annotated template: [.env.example](.env.example)). After editing
+LXC/manual installs, `lemoncello.env` next to `compose.yaml` for Docker (annotated template: [.env.example](.env.example)). After editing
 it, restart the services (`systemctl restart lemoncello-api lemoncello-worker`,
 or `docker compose up -d` again).
 
@@ -105,9 +96,9 @@ FRONTEND_URL=https://scores.example.com   # same origin, served through your rev
 JWT_SECRET=                               # generate a secret with `openssl rand -hex 32`
 ```
 
-### OIDC single sign-on (SSO)
+### Optional OIDC single sign-on (SSO)
 
-Optional. Lemoncello is an OIDC *client* (relying party) — any external identity
+Lemoncello is an OIDC *client* (relying party) — any external identity
 provider works (Authentik, Keycloak, ...). Enable SSO by setting these variables in the
 env file (`/etc/lemoncello.env` for the LXC/manual installs, `lemoncello.env` next to
 `compose.yaml` for Docker), then restart the services
