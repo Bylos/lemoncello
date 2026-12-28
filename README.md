@@ -30,11 +30,10 @@ browse it from any browser, and play it back with synchronized audio.
 - Print to PDF from the notation player toolbar based on the current rendering (layout / notation / instruments)
 - Authentication: local accounts plus optional SSO through any external OIDC provider
 - Global permission levels (guest / standard / admin) with an admin page and per-library visibility grants
+- **Offline mode**: install web-app from user menu, select scores to keep available off-line
 - Multilingual UI : 12 languages (English, French, Spanish, German, Portuguese, Italian, Dutch, Polish, Russian, Arabic, Chinese, Japanese) — the instance-wide interface language is set by an admin from the admin page, backend error messages stay in English.
 _Translation is made using AI and needs review_.
 - Deployment: one-command manual install (`install.sh`), one-command Proxmox LXC install (`proxmox-ct.sh`), Docker Compose (`ghcr.io/bylos/lemoncello`)
-- **Installable PWA** (M11): manifest, icons and a static service worker make the app installable on desktop and mobile with automatic updates. It requires the user-supplied reverse proxy and HTTPS — without HTTPS, PWA installation and the service worker are unavailable in production (localhost development excepted).
-- **Read-only offline downloads** (M12): a per-score toggle on each score card downloads the score (files, metadata, audio, thumbnails) for offline reading; offline, only libraries containing downloaded scores are visible and every write action is hidden. Data is isolated per user, survives logout, and can be cleared from the profile page.
 
 **Stack**: FastAPI + PostgreSQL 16 + Celery/Redis backend, React 18 + TypeScript + Vite frontend.
 
@@ -46,8 +45,6 @@ Planned future functionality includes:
 
 - **Online annotations** for PDF and notation scores, with visibility, permissions and anchor formats decided up front.
 - **Offline annotations and synchronization**, with the conflict-resolution strategy defined before implementation.
-
-Metadata that is not automatically enriched will remain manually editable. These are general directions, not fixed commitments; priorities and scope may evolve.
 
 ## Installation
 
