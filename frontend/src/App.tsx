@@ -109,8 +109,34 @@ function UserMenu() {
 function BrandVersion() {
   const [version, setVersion] = useState<string | null>(null);
   useEffect(() => {
+    // Ask the browser to re-check sw.js on every app start: the new SW then
+    // activates (skipWaiting) and reloads open windows (see public/sw.ts) — this
+    // is what makes the PWA pick up a new version on browsers that don't run
+    // the update check reliably (e.g. Murena).
+    if (import.meta.env.PROD && navigator.serviceWorker?.controller) {
+      void navigator.serviceWorker
+        .getRegistration()
+        .then((reg) => reg?.update())
+        .catch(() => {});
+    }
     api<{ version: string }>("/health")
-      .then((r) => setVersion(r.version))
+      .then((r) => {
+        setVersion(r.version);
+        // M12 fix: if the API is newer than this bundle, ask the service worker
+        // to update — the new SW activates (skipWaiting) and force-reloads open
+        // windows, so the fresh frontend is served even on browsers that don't
+        // handle controllerchange in an installed PWA.
+        if (
+          import.meta.env.PROD &&
+          r.version !== import.meta.env.VITE_APP_VERSION &&
+          navigator.serviceWorker?.controller
+        ) {
+          void navigator.serviceWorker
+            .getRegistration()
+            .then((reg) => reg?.update())
+            .catch(() => {});
+        }
+      })
       .catch(() => setVersion(null));
   }, []);
   if (!version) return null;

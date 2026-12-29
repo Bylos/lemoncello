@@ -1,4 +1,4 @@
-import { offlineJsonGet, offlineJsonPutIfTracked } from "./offline";
+import { offlineBlobGet, offlineJsonGet, offlineJsonPutIfTracked, reportNetworkResult } from "./offline";
 
 const TOKEN_KEY = "lemoncello_token";
 
@@ -89,6 +89,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
     res = await fetch(path, { ...init, headers });
   } catch (err) {
+    reportNetworkResult(false);
     // M12: offline, a GET falls back to the downloaded package copy (IndexedDB).
     // Writes and uncached GETs keep failing.
     if (method === "GET") {
@@ -96,6 +97,19 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
       if (cached !== undefined) return cached as T;
     }
     throw err;
+  }
+  // The service worker marks the responses it served from a local store
+  // (504 status or X-Lemoncello-Offline header) — those are NOT proof of
+  // connectivity, otherwise the offline badge would never stick.
+  const servedOffline = res.status === 504 || res.headers.get("X-Lemoncello-Offline") === "1";
+  reportNetworkResult(!servedOffline);
+  if (res.status === 504) {
+    // SW offline answer: handle exactly like a network failure.
+    if (method === "GET") {
+      const cached = await offlineJsonGet(path);
+      if (cached !== undefined) return cached as T;
+    }
+    throw new TypeError("offline");
   }
   if (res.status === 401 && token) {
     // Expired/invalid session while online: reconnection flow — drop the token
@@ -119,11 +133,28 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 /** Fetch a binary resource (score file, soundfont) with the Bearer token. */
 export async function apiBlob(path: string): Promise<Blob> {
   const token = getToken();
-  const res = await fetch(path, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-    cache: "no-store",
-  });
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      cache: "no-store",
+    });
+  } catch (err) {
+    reportNetworkResult(false);
+    // M12: offline, serve the binary from the per-user offline cache (page-side
+    // fallback — works even when the SW does not control this page yet).
+    const cached = await offlineBlobGet(path);
+    if (cached) return cached;
+    throw err;
+  }
+  // Same rule as api(): a locally-served SW response is not connectivity.
+  const servedOffline = res.status === 504 || res.headers.get("X-Lemoncello-Offline") === "1";
+  reportNetworkResult(!servedOffline);
   if (!res.ok) {
+    // A cached copy (downloaded package) is better than an error when the
+    // server answers 401/403 — e.g. an expired JWT while the app is still open.
+    const cached = await offlineBlobGet(path);
+    if (cached) return cached;
     throw new ApiError(res.status, await errorMessage(res));
   }
   return res.blob();

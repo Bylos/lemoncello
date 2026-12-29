@@ -7,6 +7,8 @@ import { api } from "../api";
 
 import { useAuth } from "../auth";
 
+import { useOnlineStatus } from "../offline";
+
 import { ApiError } from "../api";
 
 import type { AuthConfig } from "../types";
@@ -19,6 +21,8 @@ import type { AuthConfig } from "../types";
 export default function Login() {
   const { login, register } = useAuth();
   const { t } = useTranslation();
+  // M12: show the offline badge on the login page too (no topbar when logged out).
+  const online = useOnlineStatus();
   const [searchParams] = useSearchParams();
   const [config, setConfig] = useState<AuthConfig | null>(null);
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -69,6 +73,7 @@ export default function Login() {
 
   return (
     <div className="login-page">
+      {!online && <span className="badge badge-offline">{t("offline.banner")}</span>}
       <form className="card login-card" onSubmit={submit}>
         <img className="login-logo" src="/logo.svg" alt="Lemoncello" />
         <h1>Lemoncello</h1>

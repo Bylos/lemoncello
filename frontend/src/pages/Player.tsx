@@ -74,7 +74,11 @@ export default function Player() {
     const list = soundfonts ?? [];
     if (soundfontName && list.some((s) => s.name === soundfontName)) return soundfontName;
     if (preferred && list.some((s) => s.name === preferred)) return preferred;
-    return list.find((s) => s.is_default)?.name ?? list[0]?.name ?? null;
+    if (list.length > 0) return list.find((s) => s.is_default)?.name ?? list[0].name;
+    // Offline with no cached soundfont list: the preference from the cached
+    // profile still names the soundfont that was downloaded with the package
+    // (downloadScore caches /soundfonts/<preferred>).
+    return preferred;
   }, [soundfonts, soundfontName, preferred]);
 
   const containerRef = useRef<HTMLDivElement>(null);

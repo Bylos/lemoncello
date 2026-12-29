@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { api, getToken } from "./api";
 
-import type { DownloadOptions, Library, Score } from "./types";
+import type { DownloadOptions, Library, Score, SoundfontInfo } from "./types";
 
 /**
  * M12 — read-only offline downloads, one score at a time.
@@ -283,6 +283,27 @@ export async function downloadScore(scoreId: string): Promise<void> {
     if (track.ready) blobs.push(`/scores/${scoreId}/audio-tracks/${track.id}/download`);
   if (score.derived_files.some((f) => f.kind === "thumbnail")) blobs.push(`/scores/${scoreId}/thumbnail`);
   if (lib.has_cover) blobs.push(`/libraries/${libId}/cover`);
+  // The preferred soundfont too, so offline playback works: the player fetches
+  // /soundfonts/<name> — resolve the name exactly like Player.tsx (preference
+  // from the cached profile, else the default/first soundfont).
+  try {
+    const soundfonts = await api<SoundfontInfo[]>("/soundfonts");
+    if (soundfonts.length > 0) {
+      let preferred: string | null = null;
+      try {
+        const cachedUser = JSON.parse(localStorage.getItem("lemoncello_user") ?? "null") as {
+          preferences?: { soundfont?: string };
+        } | null;
+        preferred = cachedUser?.preferences?.soundfont ?? null;
+      } catch {
+        // no cached profile: fall back to the default soundfont
+      }
+      const name = soundfonts.some((s) => s.name === preferred) ? (preferred as string) : soundfonts[0].name;
+      blobs.push(`/soundfonts/${encodeURIComponent(name)}`);
+    }
+  } catch {
+    // soundfont list unavailable: the package is still usable, just without audio
+  }
 
   const record: PendingRecord = {
     id: scoreId,
@@ -341,22 +362,52 @@ export async function clearAllOffline(): Promise<void> {
   notifyPackagesChanged();
 }
 
-// --- React hooks ------------------------------------------------------------
+// --- Connectivity status ------------------------------------------------------
+
+// navigator.onLine alone is unreliable (some mobile browsers keep reporting
+// true in airplane mode), so it is combined with the outcome of real fetches:
+// any network-level failure marks the app offline until a fetch succeeds again.
+const ONLINE_STATUS_EVENT = "lemoncello-online-status";
+let fetchFailed = false;
+
+/** Called by api()/apiBlob() on every fetch outcome. */
+export function reportNetworkResult(ok: boolean): void {
+  const failed = !ok;
+  if (failed !== fetchFailed) {
+    fetchFailed = failed;
+    window.dispatchEvent(new Event(ONLINE_STATUS_EVENT));
+  }
+}
 
 export function useOnlineStatus(): boolean {
-  const [online, setOnline] = useState(navigator.onLine);
+  const [online, setOnline] = useState(navigator.onLine && !fetchFailed);
   useEffect(() => {
-    const up = () => setOnline(true);
-    const down = () => setOnline(false);
-    window.addEventListener("online", up);
-    window.addEventListener("offline", down);
+    const update = () => setOnline(navigator.onLine && !fetchFailed);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    window.addEventListener(ONLINE_STATUS_EVENT, update);
     return () => {
-      window.removeEventListener("online", up);
-      window.removeEventListener("offline", down);
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+      window.removeEventListener(ONLINE_STATUS_EVENT, update);
     };
   }, []);
   return online;
 }
+
+/** Page-side offline fallback for binaries (covers, thumbnails, score files,
+ * audio): reads the per-user cache directly — works even when the service
+ * worker does not control this page yet. Query strings are ignored when
+ * matching (the UI adds ?v=… cache-busters). */
+export async function offlineBlobGet(path: string): Promise<Blob | null> {
+  const name = offlineStoreName();
+  if (!name || !(await caches.has(name))) return null;
+  const cache = await caches.open(name);
+  const res = (await cache.match(path)) ?? (await cache.match(path, { ignoreSearch: true }));
+  return res ? await res.blob() : null;
+}
+
+// --- React hooks ------------------------------------------------------------
 
 /** Live view of the downloaded packages (refreshes on local changes and when
  * the service worker reports a completed background download). */

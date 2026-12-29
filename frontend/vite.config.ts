@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { defineConfig, type ProxyOptions } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -36,7 +38,29 @@ const spaProxy: Record<string, ProxyOptions> = {
   "/soundfonts": apiProxy,
 };
 
+// The backend version (single source: pyproject.toml), embedded in the bundle so
+// the app can detect at boot when the API is newer than the served frontend and
+// trigger a service-worker update (M12 fix — see App.tsx BrandVersion).
+// Version priority: LEMONCELLO_VERSION env (Docker spa stage — the build context
+// contains only frontend/, no pyproject.toml), then ../pyproject.toml (repo checkout),
+// then a harmless default.
+const appVersion =
+  process.env.LEMONCELLO_VERSION ??
+  (() => {
+    try {
+      return readFileSync(new URL("../pyproject.toml", import.meta.url), "utf8").match(
+        /^version = "(.+)"/m,
+      )?.[1];
+    } catch {
+      return undefined;
+    }
+  })() ??
+  "0.0.0";
+
 export default defineConfig({
+  define: {
+    "import.meta.env.VITE_APP_VERSION": JSON.stringify(appVersion),
+  },
   plugins: [
     react(),
     // M11/M12 — installable PWA shell + read-only offline packages. The service

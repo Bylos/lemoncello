@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { api, ApiError, getToken, isNetworkError } from "../api";
+import { api, apiBlob, ApiError, isNetworkError } from "../api";
 import { useAuth } from "../auth";
 
 import { offlineLibraries, useOnlineStatus } from "../offline";
@@ -18,15 +18,9 @@ function LibCover({ libraryId, nonce }: { libraryId: string; nonce: number }) {
     let objUrl: string | null = null;
     (async () => {
       try {
-        const res = await fetch(`/libraries/${libraryId}/cover?v=${nonce}`, {
-          headers: { Authorization: `Bearer ${getToken() ?? ""}` },
-          cache: "no-store",
-        });
-        if (!res.ok) {
-          if (active) setUrl(null);
-          return;
-        }
-        objUrl = URL.createObjectURL(await res.blob());
+        // apiBlob (not raw fetch): offline it falls back to the downloaded cache.
+        const blob = await apiBlob(`/libraries/${libraryId}/cover?v=${nonce}`);
+        objUrl = URL.createObjectURL(blob);
         if (active) setUrl(objUrl);
       } catch {
         if (active) setUrl(null);
@@ -149,8 +143,13 @@ export default function Libraries() {
   const [error, setError] = useState<string | null>(null);
 
   const { data: libraries, isLoading } = useQuery({
-    queryKey: ["libraries"],
+    // online is part of the key so the catalog refetches when the status flips.
+    queryKey: ["libraries", online ? "online" : "offline"],
     queryFn: async () => {
+      // M12: offline, only libraries with at least one downloaded score —
+      // decided by the flag, not by waiting for the network to fail (the SW
+      // may answer the cached full list, which would show empty libraries).
+      if (!online) return offlineLibraries();
       try {
         return await api<Library[]>("/libraries");
       } catch (err) {

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, apiBlob, ApiError, getToken, isNetworkError } from "../api";
+import { api, apiBlob, ApiError, isNetworkError } from "../api";
 import { useAuth } from "../auth";
 import { offlineLibrary, offlineScores, useOfflinePackages, useOnlineStatus } from "../offline";
 import EnrichmentPanel from "../EnrichmentPanel";
@@ -184,15 +184,9 @@ function ScoreThumb({ scoreId, thumbId, hasThumb }: { scoreId: string; thumbId: 
     let objUrl: string | null = null;
     (async () => {
       try {
-        const res = await fetch(`/scores/${scoreId}/thumbnail?v=${thumbId ?? "none"}`, {
-          headers: { Authorization: `Bearer ${getToken() ?? ""}` },
-          cache: "no-store",
-        });
-        if (!res.ok) {
-          if (active) setUrl(null);
-          return;
-        }
-        objUrl = URL.createObjectURL(await res.blob());
+        // apiBlob (not raw fetch): offline it falls back to the downloaded cache.
+        const blob = await apiBlob(`/scores/${scoreId}/thumbnail?v=${thumbId ?? "none"}`);
+        objUrl = URL.createObjectURL(blob);
         if (active) setUrl(objUrl);
       } catch {
         if (active) setUrl(null);
@@ -474,8 +468,9 @@ export default function LibraryDetail() {
   const pageSize = 12;
 
   const { data: library } = useQuery({
-    queryKey: ["library", id],
+    queryKey: ["library", id, online ? "online" : "offline"],
     queryFn: async () => {
+      if (!online) return (await offlineLibrary(id ?? "")) as Library;
       try {
         return await api<Library>(`/libraries/${id}`);
       } catch (err) {

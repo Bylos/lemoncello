@@ -210,6 +210,7 @@ a.card:hover {
 }
 
 .login-page {
+  position: relative;
   flex: 1;
   display: flex;
   align-items: center;
@@ -450,6 +451,13 @@ button.tab.active {
 .badge-offline {
   background: #92400e;
   color: #fff;
+}
+
+/* On the login page (no topbar), pin the offline badge to the corner. */
+.login-page .badge-offline {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
 }
 
 /* M12: offline toggle icon on score cards — highlighted when downloaded. */
