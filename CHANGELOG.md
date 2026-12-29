@@ -11,11 +11,42 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-29
+
+### Added
+
+- **Read-only offline downloads in the installed PWA**: a per-score offline toggle
+  icon on every score card (visible only in the installed PWA) downloads the
+  score for offline reading — source/derived files, audio tracks, thumbnail,
+  parent-library cover and metadata, the preferred soundfont, and the JSON API
+  responses the players need. Data is isolated per user (IndexedDB and the
+  Cache API are namespaced by the JWT `sub`); the service worker serves
+  downloaded files network-first with cache fallback, so online changes are
+  picked up automatically and offline answers are instant (app-shell
+  precache, per-user caches, 3 s network timeout with a short circuit breaker
+  for platforms where `navigator.onLine` stays true in airplane mode). Offline
+  navigation shows only libraries containing downloaded scores, a
+  « Mode hors ligne » badge in the top bar and login page, hides the ⋮ score menu
+  and write actions, and an empty offline cache shows « Aucune partition
+  disponible hors ligne ». The profile page gains a « delete all offline scores »
+  button. Logout does not purge offline data — it stays on the device, locked
+  to the account. UI strings added in the 12 locales.
+
+### Changed
+
+- The app version is embedded in the SPA bundle (`VITE_APP_VERSION`) from
+  `pyproject.toml` via a `LEMONCELLO_VERSION` Docker build arg, so the app can
+  detect at boot when the API is newer than the served frontend and trigger a
+  service-worker update.
+- Tags now create **pre-releases**; releases are published manually after
+  validation. Plain updates follow only published releases; a pre-release is
+  selected explicitly with `--version`.
+
 ## [1.5.0] - 2026-12-28
 
 ### Added
 
-- **Read-only offline downloads (M12)**: a per-score offline toggle icon on every
+- **Read-only offline downloads**: a per-score offline toggle icon on every
   score card downloads the score for offline reading (source/derived files, audio
   tracks, thumbnail, parent-library metadata, and the JSON API responses the
   players need). Data is isolated per user — IndexedDB and the Cache API are
