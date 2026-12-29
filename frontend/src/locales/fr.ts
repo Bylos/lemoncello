@@ -261,6 +261,8 @@ export const fr = {
     both: "Les deux",
     soundfont: "Soundfont",
     mixer: "Table de mixage",
+    audioSource: "Source audio",
+    originalFile: "Fichier original",
     removeFromSelection: "Retirer cet instrument de la sélection",
     addToSelection: "Ajouter cet instrument à la sélection",
     show: "Afficher",

@@ -252,6 +252,8 @@ export const ja = {
     both: "両方",
     soundfont: "Soundfont",
     mixer: "ミキサー",
+    audioSource: "音声ソース",
+    originalFile: "オリジナルファイル",
     removeFromSelection: "この楽器を選択から外す",
     addToSelection: "この楽器を選択に追加",
     show: "表示",

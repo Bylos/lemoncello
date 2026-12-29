@@ -256,6 +256,8 @@ export const it = {
     both: "Entrambi",
     soundfont: "Soundfont",
     mixer: "Mixer",
+    audioSource: "Fonte audio",
+    originalFile: "File originale",
     removeFromSelection: "Rimuovi questo strumento dalla selezione",
     addToSelection: "Aggiungi questo strumento alla selezione",
     show: "Mostra",

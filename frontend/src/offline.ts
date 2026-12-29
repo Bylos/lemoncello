@@ -361,6 +361,7 @@ export async function downloadScore(
     { path: `/scores/${scoreId}/pdf-player`, url: `/scores/${scoreId}/pdf-player` },
     { path: `/scores/${scoreId}/playback-settings`, url: `/scores/${scoreId}/playback-settings` },
     { path: `/scores/${scoreId}/page-syncs`, url: `/scores/${scoreId}/page-syncs` },
+    { path: `/scores/${scoreId}/audio-tracks`, url: `/scores/${scoreId}/audio-tracks` },
   ];
 
   const blobs: string[] = [];

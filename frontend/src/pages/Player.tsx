@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { AlphaTabApi, LayoutMode, model, PlayerMode, ScrollMode, Settings, synth } from "@coderline/alphatab";
 import { applyDisplayMode, pickMode, type DisplayMode, type StaveCaps } from "../alphatabDisplay";
 import { useSettingsPanel } from "../useSettingsPanel";
 
-import { drawPageSeparators, printScoreToPdf } from "../printScore";
+import { drawPageSeparators, printScoreToPdf, surfacePages, type SurfacePage } from "../printScore";
 
 type Track = model.Track;
 type PositionChangedEventArgs = synth.PositionChangedEventArgs;
@@ -14,11 +14,22 @@ const PlayerState = synth.PlayerState;
 import { api, apiBlob, ApiError } from "../api";
 import { useAuth } from "../auth";
 import type {
+  AudioTrack,
+  PageSync,
   PlaybackSettings,
   ScorePlayerOut,
   SoundfontInfo,
   TrackPlaybackSettings,
 } from "../types";
+
+/** Full A4 page aspect (297mm / 210mm) for the paged notation view. */
+const A4_ASPECT = 297 / 210;
+/** Padding of .player-scroll (0.75rem on each side) subtracted from the available size. */
+const PAGE_PADDING = 24;
+/** Extra top margin inside the displayed A4 page, in (unscaled) surface px. */
+const PAGE_TOP_MARGIN = 24;
+
+type FitMode = "width" | "height" | "page" | "custom";
 
 function fmtTime(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));
@@ -64,6 +75,28 @@ export default function Player() {
     queryKey: ["soundfonts"],
     queryFn: () => api<SoundfontInfo[]>("/soundfonts"),
   });
+  // Audio files attached to the score (any member can read them); the first entry
+  // of the source selector is always "Original file" (alphaTab synthesis).
+  const { data: audioTracks = [] } = useQuery({
+    queryKey: ["audio-tracks", id],
+    queryFn: () => api<AudioTrack[]>(`/scores/${id}/audio-tracks`),
+    enabled: !!id,
+    refetchOnWindowFocus: false,
+    staleTime: Infinity,
+    // Poll while a MIDI track is still being rendered to MP3 by the worker.
+    refetchInterval: (query) =>
+      query.state.data?.some((t) => t.format === "midi" && !t.ready && !t.error) ? 3000 : false,
+  });
+  // Page sync markers of this score (all audio tracks); the marker button and the
+  // automatic page turning use the ones of the active track.
+  const queryClient = useQueryClient();
+  const { data: syncs = [] } = useQuery({
+    queryKey: ["page-syncs", id],
+    queryFn: () => api<PageSync[]>(`/scores/${id}/page-syncs`),
+    enabled: !!id,
+    refetchOnWindowFocus: false,
+    staleTime: Infinity,
+  });
   // Preferred soundfont comes from the user's own preferences; fall back to the default.
   const preferred = useMemo(() => {
     const p = user?.preferences?.soundfont;
@@ -89,7 +122,7 @@ export default function Player() {
   const zoomTimer = useRef<number | undefined>(undefined);
   const scoreBytesRef = useRef<Uint8Array | null>(null);
   const soundfontBytesRef = useRef<Uint8Array | null>(null);
-  // Refs mirror state so debounced saves always read the latest values.
+  // Refs mirror state so debounced saves and event handlers always read the latest values.
   const tracksRef = useRef<MixerRow[]>([]);
   const tempoRef = useRef(1);
   const zoomRef = useRef(1);
@@ -118,13 +151,85 @@ export default function Player() {
   const staveCapsRef = useRef(new WeakMap<object, StaveCaps>());
   const [staveAvail, setStaveAvail] = useState<StaveCaps>({ tab: true, std: true });
   const [fullscreen, setFullscreen] = useState(false);
-  // Layout engine: "page" (default) justifies every system (row) to the full width —
-  // one very dense bar stretches the whole row; "parchment" keeps page-style rows but
-  // sizes each bar by the file's own layout (variable widths, ragged right edge).
+  // Layout engine: "page" renders real A4 pages (paged viewport, page turning);
+  // "parchment" keeps the continuous scroll with page-style rows sized by the file's
+  // own layout (variable widths, ragged right edge).
   const [layoutMode, setLayoutMode] = useState<"page" | "parchment">("page");
-  // Settings panel (layout / notation / mixer / soundfont): same open/close
-  // behavior as the former mixer panel — see useSettingsPanel.
+  // Fit mode of the A4 page in "page" layout (same options as the PDF viewer).
+  const [fitMode, setFitMode] = useState<FitMode>("width");
+  // Current A4 page (1-based) and the pages of the alphaTab surface (start offset +
+  // real content bottom, computed after every render, breaks only between systems).
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState<SurfacePage[]>([]);
+  const [containerSize, setContainerSize] = useState({ w: 0, h: 0 });
+  // Audio source: "" = "Original file" (alphaTab synthesis, cursor + mixer);
+  // a track id = plain audio playback with page markers (mixer hidden).
+  const [audioSource, setAudioSource] = useState("");
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  // Settings panel (audio source / layout / fit / notation / mixer / soundfont):
+  // same open/close behavior as the former mixer panel — see useSettingsPanel.
   const { open: settingsOpen, toggle: toggleSettings } = useSettingsPanel();
+
+  const pageMode = layoutMode === "page";
+  const activeTrack = useMemo(
+    () => (audioSource ? (audioTracks.find((tr) => tr.id === audioSource) ?? null) : null),
+    [audioSource, audioTracks],
+  );
+  const audioMode = !!activeTrack;
+  // Markers of the active audio track, ordered by audio position.
+  const trackSyncs = useMemo(
+    () =>
+      syncs
+        .filter((s) => s.audio_track_id === activeTrack?.id)
+        .sort((a, b) => a.time_seconds - b.time_seconds),
+    [syncs, activeTrack?.id],
+  );
+  const pageMarker = trackSyncs.find((s) => s.page_number === page) ?? null;
+  const pageStarts = useMemo(() => pages.map((p) => p.start), [pages]);
+  const pageCount = pages.length;
+  // Fixed layout width of the alphaTab canvas in page mode (alphaTab renders at scale
+  // 1): the number of bars per line never changes with the fit mode. The fit modes
+  // and the zoom only apply a CSS scale on the whole canvas (see pageScale).
+  const layoutWidth = useMemo(() => {
+    if (!pageMode || containerSize.w === 0) return 0;
+    return Math.max(containerSize.w - PAGE_PADDING, 100);
+  }, [pageMode, containerSize]);
+  // CSS scale applied to the whole canvas: the A4 page on screen is
+  // layoutWidth * pageScale wide. "width" = natural size (scale 1), "height" and
+  // "page" shrink the page to fit the container height, "custom" = zoom slider.
+  const pageScale = useMemo(() => {
+    if (!pageMode || layoutWidth === 0) return 1;
+    const availH = containerSize.h - PAGE_PADDING;
+    const heightScale = availH / (layoutWidth * A4_ASPECT);
+    if (fitMode === "height") return Math.max(heightScale, 0.1);
+    if (fitMode === "page") return Math.max(Math.min(1, heightScale), 0.1);
+    if (fitMode === "custom") return Math.min(Math.max(zoom, 0.2), 2.5);
+    return 1; // "width"
+  }, [pageMode, layoutWidth, containerSize.h, fitMode, zoom]);
+  // On-screen A4 page size in CSS px.
+  const pageWidth = layoutWidth * pageScale;
+  // Refs mirrored for the alphaTab event handlers (wired once at api creation).
+  const pageModeRef = useRef(pageMode);
+  const audioModeRef = useRef(audioMode);
+  const pageStartsRef = useRef<number[]>([]);
+  const pageScaleRef = useRef(1);
+  useEffect(() => {
+    pageModeRef.current = pageMode;
+    audioModeRef.current = audioMode;
+    pageStartsRef.current = pageStarts;
+    pageScaleRef.current = pageScale;
+  }, [pageMode, audioMode, pageStarts, pageScale]);
+  // Real content height of the current page in surface px (bottom of its last
+  // system minus the page start). The page window itself stays one A4 capacity
+  // (grown on the last page if needed), but the CONTENT is clipped at this height:
+  // the first system of the next page starts before start+C (that is what triggered
+  // the break), and must not peek at the bottom of the current page.
+  const pageContentHeight = useMemo(() => {
+    const cur = pages[page - 1];
+    return cur ? cur.end - cur.start : layoutWidth * A4_ASPECT;
+  }, [pages, page, layoutWidth]);
+  const pageWindowHeight = Math.max(layoutWidth * A4_ASPECT, pageContentHeight);
 
   useEffect(() => {
     const onFs = () => setFullscreen(!!document.fullscreenElement);
@@ -132,12 +237,28 @@ export default function Player() {
     return () => document.removeEventListener("fullscreenchange", onFs);
   }, []);
 
+  const playable = playableInNotationPlayer(player);
+
+  // Measure the scroll container when the player page mounts, on window resize and
+  // on fullscreen changes — NOT with a ResizeObserver on the element itself, so that
+  // opening/closing the settings panel (which narrows .player-scroll) does not change
+  // the layout width: the number of bars per line must stay constant. `playable` is
+  // in the deps because the scroll element only exists once the player page is actually
+  // mounted (the loading/error early-returns render no .player-scroll).
+  useEffect(() => {
+    if (!pageMode) return;
+    const el = scrollRef.current;
+    if (!el) return;
+    const measure = () => setContainerSize({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [pageMode, fullscreen, playable]);
+
   const toggleFullscreen = () => {
     if (document.fullscreenElement) document.exitFullscreen();
     else pageRef.current?.requestFullscreen();
   };
-
-  const playable = playableInNotationPlayer(player);
 
   const persist = () => {
     if (!id) return;
@@ -174,32 +295,48 @@ export default function Player() {
   }, [saved]);
 
   // Create the alphaTab instance once the routing info, the saved playback
-  // settings and the soundfont selection are all available. The zoom is part of
-  // the deps: changing it recreates the api with the new display.scale (the scale
-  // applied at construction is the reliable path; live updateSettings+render via
-  // the worker renderer proved flaky in the browser).
+  // settings and the soundfont selection are all available. The zoom (parchment)
+  // or the layout width (page layout) is part of the deps: changing it recreates
+  // the api (the scale applied at construction is the reliable path; live
+  // updateSettings+render via the worker renderer proved flaky in the browser).
+  // In page mode the canvas always renders at scale 1 into the fixed layoutWidth;
+  // the fit/zoom only scales the canvas via CSS (pageScale), without recreating
+  // the api — the number of bars per line stays constant.
   useEffect(() => {
     if (!playable || !player?.play_file_id || saved === undefined) return;
     if (!containerRef.current || !scrollRef.current) return;
+    if (pageMode && layoutWidth < 50) return;
     if (soundfonts !== undefined && !activeSoundfont) {
       setSoundfontMissing(true);
       // still create the api so the score renders silently
     }
 
     const settings = new Settings();
-    settings.core.enableLazyLoading = true;
+    if (pageMode) {
+      // Paged A4 view: render at scale 1 into a fixed-width container (the page
+      // width IS the zoom), without lazy loading so every system is in the DOM
+      // and the page breaks can be computed; scrolling is handled by the paged
+      // viewport, not by alphaTab.
+      settings.core.enableLazyLoading = false;
+      settings.display.scale = 1;
+      settings.player.scrollMode = ScrollMode.Off;
+    } else {
+      settings.core.enableLazyLoading = true;
+      settings.display.scale = zoomRef.current;
+      settings.player.scrollMode = ScrollMode.OffScreen;
+    }
     settings.player.enablePlayer = true;
     // playerMode defaults to Disabled: without it _hasCursor is false and no cursor
     // is ever created. We play through alphaSynth (no backing track / external media).
     settings.player.playerMode = PlayerMode.EnabledSynthesizer;
     settings.player.scrollElement = scrollRef.current;
-    settings.player.scrollMode = ScrollMode.OffScreen;
     settings.player.enableCursor = true;
     settings.player.enableAnimatedBeatCursor = true;
     settings.player.enableElementHighlighting = true;
-    // Click on the score seeks playback to the start of the clicked beat.
-    settings.player.enableSeekToClick = true;
-    settings.display.scale = zoomRef.current;
+    // Click on the score seeks playback to the start of the clicked beat. In page mode
+    // the canvas is CSS-scaled, which breaks alphaTab's built-in coordinate mapping, so
+    // the seek is handled by our own onCanvasClick (coordinates divided by pageScale).
+    settings.player.enableSeekToClick = !pageMode;
     settings.display.layoutMode =
       layoutMode === "parchment" ? LayoutMode.Parchment : LayoutMode.Page;
     // alphaTab paints secondary voices (voice.index !== 0) with secondaryGlyphColor,
@@ -216,10 +353,25 @@ export default function Player() {
     // null until the alphaSynth worker is up — wire it from playerReady.
     at.playerStateChanged.on((e) => setPlaying(e.state === PlayerState.Playing));
     at.error.on((e) => setLoadError(String((e as Error)?.message ?? e)));
-    // Show A4 page boundaries in the preview after every render (the print clone
-    // built by printScoreToPdf cuts between systems only, never inside one).
     at.renderFinished.on(() => {
-      if (containerRef.current) drawPageSeparators(containerRef.current);
+      if (!containerRef.current) return;
+      if (pageModeRef.current) {
+        // Real A4 pages (full 210x297 aspect): recompute the pages after every render,
+        // using the known fixed layout width for the page capacity (the SVG's own width
+        // may not match it under the CSS scale). Breaks only ever happen between
+        // systems, never inside one; each page also records its real content bottom so
+        // the viewport can grow past one A4 capacity on the last page instead of
+        // clipping its last system (the print clone never clips: its page divs are
+        // auto-height).
+        const pgs = surfacePages(containerRef.current, A4_ASPECT, layoutWidth);
+        pageStartsRef.current = pgs.map((p) => p.start);
+        setPages(pgs);
+        setPage((prev) => Math.min(Math.max(1, prev), Math.max(pgs.length, 1)));
+      } else {
+        // Show A4 page boundaries in the preview (the print clone built by
+        // printScoreToPdf cuts between systems only, never inside one).
+        drawPageSeparators(containerRef.current);
+      }
     });
     // In alphaTab 1.9 api.playerReady is actually readyForPlayback (fires only once
     // soundfont AND midi are loaded) — waiting for it to load the soundfont would
@@ -235,6 +387,26 @@ export default function Player() {
       p.positionChanged.on((e: PositionChangedEventArgs) => {
         setPos(e.currentTime);
         setEnd(e.endTime);
+        // Page layout + "Original file": advance the displayed A4 page with the
+        // playback cursor (beat Y -> page containing it).
+        if (pageModeRef.current && !audioModeRef.current) {
+          const lookup = at.tickCache;
+          const bounds = at.renderer.boundsLookup;
+          if (lookup && bounds && at.score) {
+            const trackSet = new Set(at.score.tracks.map((tr) => tr.index));
+            const r = lookup.findBeat(trackSet, e.currentTick);
+            const bb = r?.beat ? bounds.findBeat(r.beat) : null;
+            const y = bb?.realBounds.y;
+            if (y != null) {
+              const starts = pageStartsRef.current;
+              let target = 1;
+              for (let i = 0; i < starts.length; i++) {
+                if (starts[i] <= y + 1) target = i + 1;
+              }
+              setPage((prev) => (prev === target ? prev : target));
+            }
+          }
+        }
       });
       p.soundFontLoadFailed.on((e) =>
         setSoundfontError(
@@ -345,15 +517,140 @@ export default function Player() {
     };
     // activeSoundfont is read at creation time; later changes hot-swap via onSoundfont.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playable, player?.play_file_id, saved, id, zoom, layoutMode]);
+  }, [playable, player?.play_file_id, saved, id, zoom, layoutMode, layoutWidth]);
+
+  // Fetch the playable audio file of the selected track as a blob (the <audio> src
+  // cannot send the Bearer token) and hand the object URL to the hidden <audio>
+  // element. For a MIDI track this is the MP3 rendering; while it is pending the API
+  // answers 409 and audioUrl stays null until the polling above marks the track ready.
+  const trackKey = activeTrack ? `${activeTrack.id}:${activeTrack.ready}` : null;
+  useEffect(() => {
+    if (!activeTrack || !activeTrack.ready) {
+      setAudioUrl(null);
+      return;
+    }
+    let obj: string | null = null;
+    let active = true;
+    apiBlob(`/scores/${id}/audio-tracks/${activeTrack.id}/download`)
+      .then((b) => {
+        if (!active) return;
+        obj = URL.createObjectURL(b);
+        setAudioUrl(obj);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      if (obj) URL.revokeObjectURL(obj);
+    };
+  }, [id, trackKey]);
+
+  useEffect(() => {
+    if (audioRef.current && audioUrl) audioRef.current.src = audioUrl;
+  }, [audioUrl]);
+
+  // Reset the transport when the selected audio track changes.
+  useEffect(() => {
+    setPlaying(false);
+    setPos(0);
+    setEnd(0);
+    manualOverrideRef.current = false;
+    lastTargetRef.current = null;
+  }, [activeTrack?.id]);
+
+  const goTo = useCallback(
+    (p: number) => setPage((prev) => Math.min(Math.max(1, p), Math.max(pageCount, 1)) || prev),
+    [pageCount],
+  );
+
+  // Manual page turning overrides the automatic one until the audio reaches the next
+  // marker (entering a new "segment" resets the override).
+  const manualOverrideRef = useRef(false);
+  const lastTargetRef = useRef<number | null>(null);
+  const manualGoTo = useCallback(
+    (p: number) => {
+      manualOverrideRef.current = true;
+      goTo(p);
+    },
+    [goTo],
+  );
+
+  // Automatic page turning with an audio track selected: follow the markers of the
+  // active track — the current page becomes the latest marker whose time is <= the
+  // audio position. (With "Original file" the page follows the alphaTab cursor in the
+  // positionChanged handler instead.)
+  useEffect(() => {
+    if (!pageMode || !audioMode || !activeTrack) return;
+    const posSec = pos / 1000;
+    let target: number | null = null;
+    for (const sm of trackSyncs) {
+      if (sm.time_seconds <= posSec) target = sm.page_number;
+    }
+    if (target !== lastTargetRef.current) {
+      lastTargetRef.current = target;
+      manualOverrideRef.current = false;
+    }
+    if (target !== null && target !== page && !manualOverrideRef.current)
+      setPage(Math.min(target, Math.max(pageCount, 1)));
+  }, [pos, trackSyncs, audioMode, activeTrack, page, pageCount, pageMode]);
+
+  // Manual page turning: keyboard (arrows / Space / PgUp / PgDn / Home / End).
+  useEffect(() => {
+    if (!pageMode) return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "SELECT" || target.tagName === "TEXTAREA")
+      )
+        return;
+      switch (e.key) {
+        case "ArrowRight":
+        case "PageDown":
+        case " ":
+          manualGoTo(page + 1);
+          e.preventDefault();
+          break;
+        case "ArrowLeft":
+        case "PageUp":
+          manualGoTo(page - 1);
+          e.preventDefault();
+          break;
+        case "Home":
+          manualGoTo(1);
+          break;
+        case "End":
+          manualGoTo(pageCount);
+          break;
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pageMode, page, pageCount, manualGoTo]);
 
   const togglePlay = () => {
+    if (audioMode) {
+      const a = audioRef.current;
+      if (!activeTrack || !a) return;
+      if (a.paused) void a.play();
+      else a.pause();
+      return;
+    }
     const at = apiRef.current;
     if (!at?.player) return;
     at.player.playPause();
   };
 
   const stop = () => {
+    if (audioMode) {
+      if (!activeTrack) return;
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.currentTime = 0;
+      }
+      setPlaying(false);
+      setPos(0);
+      return;
+    }
     const at = apiRef.current;
     if (!at?.player) return;
     at.player.stop();
@@ -362,7 +659,26 @@ export default function Player() {
 
   const seek = (ms: number) => {
     setPos(ms);
-    if (apiRef.current) apiRef.current.timePosition = ms;
+    if (audioMode) {
+      if (audioRef.current) audioRef.current.currentTime = ms / 1000;
+    } else if (apiRef.current) apiRef.current.timePosition = ms;
+  };
+
+  // Click on the score (page mode only; the canvas is CSS-scaled there, so alphaTab's
+  // built-in seek-to-click is disabled): map the click back to unscaled surface
+  // coordinates and seek to the clicked beat.
+  const onCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!pageModeRef.current || audioModeRef.current) return;
+    const at = apiRef.current;
+    const surface = containerRef.current?.querySelector(".at-surface");
+    const lookup = at?.renderer.boundsLookup;
+    if (!at || !surface || !lookup) return;
+    const rect = surface.getBoundingClientRect();
+    const s = pageScaleRef.current || 1;
+    const x = (e.clientX - rect.left) / s;
+    const y = (e.clientY - rect.top) / s;
+    const beat = lookup.getBeatAtPos(x, y);
+    if (beat) at.tickPosition = beat.playbackStart;
   };
 
   const onTempo = (v: number) => {
@@ -374,13 +690,31 @@ export default function Player() {
 
   const onZoom = (v: number) => {
     // zoomInput tracks the slider immediately; the committed `zoom` (which recreates
-    // the alphaTab api with the new display.scale) is debounced to avoid rebuilding
-    // the score on every pixel of the drag.
+    // the alphaTab api with the new display.scale in parchment mode, or the new page
+    // width in page mode) is debounced to avoid rebuilding the score on every pixel
+    // of the drag. In page mode the slider switches the fit to "custom".
     setZoomInput(v);
     zoomRef.current = v;
+    if (pageModeRef.current) setFitMode("custom");
     persist();
     window.clearTimeout(zoomTimer.current);
     zoomTimer.current = window.setTimeout(() => setZoom(v), 250);
+  };
+
+  // Selecting an audio track forces the page layout (page markers only exist there)
+  // and hides the mixer; selecting "Original file" restores the alphaTab synthesis.
+  const onAudioSource = (value: string) => {
+    if (value && value !== audioSource) apiRef.current?.player?.pause();
+    if (audioRef.current) audioRef.current.pause();
+    setAudioSource(value);
+    if (value) setLayoutMode("page");
+  };
+
+  const onLayout = (value: "page" | "parchment") => {
+    // Parchment and an audio track are mutually exclusive: choosing parchment
+    // switches the source back to "Original file" (last action wins).
+    if (value === "parchment" && audioSource) setAudioSource("");
+    setLayoutMode(value);
   };
 
   const onSoundfont = async (name: string) => {
@@ -441,6 +775,47 @@ export default function Player() {
     persist();
   };
 
+  // "This page starts here": pause the audio, confirm, then upsert the marker of
+  // (active track, current A4 page) at the current audio position. An existing
+  // marker for the page is replaced, with a distinct confirmation message.
+  const markCurrentPage = async () => {
+    if (!activeTrack || !id) return;
+    audioRef.current?.pause();
+    const msg = pageMarker
+      ? t("pdf.markerReplaceConfirm", {
+          page,
+          time: fmtTime(pageMarker.time_seconds * 1000),
+          track: activeTrack.label,
+          newTime: fmtTime(pos),
+        })
+      : t("pdf.markerAddConfirm", {
+          page,
+          time: fmtTime(pos),
+          track: activeTrack.label,
+        });
+    if (!window.confirm(msg)) return;
+    try {
+      const savedSync = await api<PageSync>(`/scores/${id}/page-syncs`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          audio_track_id: activeTrack.id,
+          page_number: page,
+          time_seconds: pos / 1000,
+        }),
+      });
+      queryClient.setQueryData<PageSync[]>(["page-syncs", id], (old = []) => [
+        ...old.filter(
+          (s) =>
+            !(s.audio_track_id === savedSync.audio_track_id && s.page_number === savedSync.page_number),
+        ),
+        savedSync,
+      ]);
+    } catch (e) {
+      window.alert(e instanceof ApiError ? e.message : t("pdf.cannotSaveMarker"));
+    }
+  };
+
   // Back link: to the score's library when known, to the root otherwise.
   const backTo = player ? `/libraries/${player.library_id}` : "/";
   const backLabel = player ? `← ${player.library_name}` : t("common.backToLibraries");
@@ -491,6 +866,20 @@ export default function Player() {
     );
   }
 
+  const controlsEnabled = audioMode ? !!activeTrack : loaded;
+  const playEnabled = audioMode ? !!activeTrack && (activeTrack?.ready ?? false) : loaded && synthReady;
+  // Display offset of the current page's top in ABSOLUTE surface coordinates (page
+  // mode renders at scale 1): the page breaks are computed in absolute coords
+  // (pageBottom = start + capacity), so the displayed window must stay in the same
+  // space — normalizing it would make consecutive pages overlap and clip the
+  // boundary system. The inner top margin is a white padding on the page wrap, not
+  // a content shift.
+  const pageOffset = pageMode ? (pages[page - 1]?.start ?? 0) : 0;
+  // Effective display scale: in page mode with a fit mode (width/height/page) the
+  // slider cursor follows the applied scale, not the raw custom-zoom value; in custom
+  // mode (and in parchment) it follows the slider.
+  const displayScale = pageMode && fitMode !== "custom" ? pageScale : zoomInput;
+
   return (
     <main className="page player-page" ref={pageRef}>
       <div className="page-head">
@@ -500,15 +889,25 @@ export default function Player() {
         </div>
       </div>
       {loadError && <p className="error">{loadError}</p>}
-      {soundfontMissing && (
+      {soundfontMissing && !audioMode && (
         <p className="error small">{t("player.noSoundfont")}</p>
       )}
-      {soundfontError && <p className="error small">{soundfontError}</p>}
+      {soundfontError && !audioMode && <p className="error small">{soundfontError}</p>}
+      {/* Hidden audio element for an explicitly selected audio track (MP3/OGG, or
+          MIDI served as its MP3 rendering). "Original file" plays through alphaSynth. */}
+      <audio
+        ref={audioRef}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)}
+        onTimeUpdate={(e) => setPos(e.currentTarget.currentTime * 1000)}
+        onLoadedMetadata={(e) => setEnd((e.currentTarget.duration || 0) * 1000)}
+      />
       <div className="transport">
         <button
           className="icon-btn"
           onClick={togglePlay}
-          disabled={!loaded || !synthReady}
+          disabled={!playEnabled}
           title={playing ? t("common.pause") : t("common.play")}
         >
           {playing ? (
@@ -525,7 +924,7 @@ export default function Player() {
         <button
           className="icon-btn ghost"
           onClick={stop}
-          disabled={!loaded}
+          disabled={!controlsEnabled}
           title={t("common.stop")}
         >
           <svg viewBox="0 0 16 16" width="16" height="16" aria-label={t("common.stop")}>
@@ -540,36 +939,85 @@ export default function Player() {
           step={100}
           value={pos}
           onChange={(e) => seek(Number(e.target.value))}
-          disabled={!loaded}
+          disabled={!controlsEnabled}
         />
         <span className="time">{fmtTime(end)}</span>
-        <label className="small">
-          {t("player.tempo")}
-          <input
-            type="range"
-            min={0.5}
-            max={1.5}
-            step={0.05}
-            value={tempo}
-            onChange={(e) => onTempo(Number(e.target.value))}
-          />
-          <span>{tempo.toFixed(2)}×</span>
-        </label>
+        {!audioMode && (
+          <label className="small">
+            {t("player.tempo")}
+            <input
+              type="range"
+              min={0.5}
+              max={1.5}
+              step={0.05}
+              value={tempo}
+              onChange={(e) => onTempo(Number(e.target.value))}
+            />
+            <span>{tempo.toFixed(2)}×</span>
+          </label>
+        )}
         <label className="small">
           {t("common.zoom")}
           <input
             type="range"
-            min={0.5}
-            max={2}
+            min={0.2}
+            max={2.5}
             step={0.05}
-            value={zoomInput}
+            value={displayScale}
             onChange={(e) => onZoom(Number(e.target.value))}
           />
-          <span>{Math.round(zoomInput * 100)}%</span>
+          <span>{Math.round(displayScale * 100)}%</span>
         </label>
+        {pageMode && (
+          <>
+            {audioMode && (
+              <button
+                className={`icon-btn ghost${pageMarker ? " sync-active" : ""}`}
+                onClick={markCurrentPage}
+                disabled={!controlsEnabled}
+                title={
+                  pageMarker
+                    ? t("pdf.markerSyncedTitle", { time: fmtTime(pageMarker.time_seconds * 1000) })
+                    : t("pdf.markerTitle", { page, time: fmtTime(pos) })
+                }
+                aria-label={t("pdf.markerAria")}
+              >
+                <svg viewBox="0 0 16 16" width="16" height="16">
+                  <path
+                    d="M4 2h8v12l-4-3-4 3z"
+                    fill={pageMarker ? "currentColor" : "none"}
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            )}
+            <span>
+              {t("pdf.pageInfo", { page, pages: Math.max(pageCount, 1) })}
+              {pageMarker && (
+                <span
+                  className="sync-dot"
+                  title={t("pdf.syncedAt", { time: fmtTime(pageMarker.time_seconds * 1000) })}
+                />
+              )}
+            </span>
+            <button className="ghost" disabled={page <= 1} onClick={() => manualGoTo(page - 1)}>
+              {t("common.prev")}
+            </button>
+            <button
+              className="ghost"
+              disabled={page >= pageCount}
+              onClick={() => manualGoTo(page + 1)}
+            >
+              {t("common.next")}
+            </button>
+          </>
+        )}
         <span className="spacer" />
-        {/* Single settings button toggling the settings panel (layout, notation,
-            mixer, soundfont). Button order in the bar: settings, print, fullscreen. */}
+        {/* Single settings button toggling the settings panel (audio source, layout,
+            fit, notation, mixer, soundfont). Button order in the bar: settings, print,
+            fullscreen. */}
         <button
           className="icon-btn ghost settings-toggle"
           onClick={toggleSettings}
@@ -635,22 +1083,113 @@ export default function Player() {
             worldwide, including in RTL locales: the rendering surface stays LTR
             even when the UI language is RTL (Arabic), otherwise alphaTab's
             absolutely-positioned layout and the scroll origin get mirrored. */}
-        <div className="player-scroll" ref={scrollRef} dir="ltr">
-          <div ref={containerRef} className="at-container" dir="ltr" />
+        <div className={`player-scroll${pageMode ? " paged" : ""}`} ref={scrollRef} dir="ltr">
+          {pageMode ? (
+            <div
+              className="at-page-wrap"
+              style={{ paddingTop: Math.round(PAGE_TOP_MARGIN * pageScale) }}
+            >
+              {/* Tap zones turn the page only when an audio track drives the playback
+                  (markers); with "Original file" the click seeks the alphaTab cursor
+                  instead, so the zones must not intercept the click. */}
+              <div
+                className="at-zone left"
+                style={{ pointerEvents: audioMode ? "auto" : "none" }}
+                title={t("common.previousPage")}
+                onClick={() => manualGoTo(page - 1)}
+              />
+              <div
+                className="at-page-viewport"
+                style={{
+                  width: Math.round(pageWidth),
+                  // one A4 page, grown on the last page if its content exceeds one
+                  // capacity (never clipped — like the auto-height print pages)
+                  height: Math.round(pageWindowHeight * pageScale),
+                }}
+              >
+                {/* The content is clipped at the bottom of the page's own last
+                    system: the next page's first system starts before start+C and
+                    must not show at the bottom of this page. */}
+                <div
+                  className="at-page-clip"
+                  style={{ height: Math.round(pageContentHeight * pageScale) }}
+                >
+                  <div
+                    className="at-page-translate"
+                    style={{
+                      transform: `translateY(${-pageOffset * pageScale}px) scale(${pageScale})`,
+                      transformOrigin: "top left",
+                    }}
+                  >
+                    <div
+                      ref={containerRef}
+                      className="at-container"
+                      dir="ltr"
+                      style={{ width: layoutWidth }}
+                      onClick={onCanvasClick}
+                    />
+                  </div>
+                </div>
+              </div>
+              <div
+                className="at-zone right"
+                style={{ pointerEvents: audioMode ? "auto" : "none" }}
+                title={t("common.nextPage")}
+                onClick={() => manualGoTo(page + 1)}
+              />
+            </div>
+          ) : (
+            <div ref={containerRef} className="at-container" dir="ltr" />
+          )}
         </div>
         {settingsOpen && (
           <aside className="settings-panel">
             <h3>{t("common.settings")}</h3>
+            {audioTracks.length > 0 && (
+              <label className="small">
+                {t("player.audioSource")}
+                <select value={audioSource} onChange={(e) => onAudioSource(e.target.value)}>
+                  <option value="">{t("player.originalFile")}</option>
+                  {audioTracks.map((track) => (
+                    <option key={track.id} value={track.id}>
+                      {track.label}
+                      {track.is_default ? t("common.defaultSuffix") : ""}
+                      {track.format === "midi" && !track.ready && !track.error
+                        ? t("pdf.converting")
+                        : ""}
+                      {track.format === "midi" && track.error ? t("pdf.conversionFailed") : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="small">
               {t("player.layout")}
               <select
                 value={layoutMode}
-                onChange={(e) => setLayoutMode(e.target.value as "page" | "parchment")}
+                onChange={(e) => onLayout(e.target.value as "page" | "parchment")}
               >
                 <option value="page">{t("player.layoutPage")}</option>
-                <option value="parchment">{t("player.layoutParchment")}</option>
+                <option value="parchment" disabled={audioSource !== ""}>
+                  {t("player.layoutParchment")}
+                </option>
               </select>
             </label>
+            {pageMode && (
+              <label className="small">
+                {t("pdf.fit")}
+                <select
+                  value={fitMode}
+                  onChange={(e) => setFitMode(e.target.value as FitMode)}
+                  title={t("pdf.pageDisplaySize")}
+                >
+                  <option value="width">{t("pdf.fitWidth")}</option>
+                  <option value="height">{t("pdf.fitHeight")}</option>
+                  <option value="page">{t("pdf.fitPage")}</option>
+                  <option value="custom">{t("pdf.fitCustom")}</option>
+                </select>
+              </label>
+            )}
             <label className="small">
               {t("player.notation")}
               <select
@@ -668,79 +1207,83 @@ export default function Player() {
                 </option>
               </select>
             </label>
-            <h4>{t("player.mixer")}</h4>
-          {tracks.map((row) => (
-            <div key={row.index} className="mixer-row">
-              <span className="mixer-name" title={row.name}>
-                {row.name}
-              </span>
-              <span className="mixer-controls">
-                <button
-                  className={
-                    selectedTracks.has(row.index)
-                      ? "toggle toggle-hide active"
-                      : "toggle toggle-hide"
-                  }
-                  title={
-                    selectedTracks.has(row.index)
-                      ? t("player.removeFromSelection")
-                      : t("player.addToSelection")
-                  }
-                  onClick={() => toggleTrackVisible(row.index)}
-                >
-                  {selectedTracks.size > 0 && !selectedTracks.has(row.index) ? (
-                    <svg viewBox="0 0 16 16" width="14" height="14" aria-label={t("player.show")}>
-                      <path d="M2 3l12 10M14 8s-2.5-4.5-6-4.5c-1.4 0-2.7.5-3.7 1.3M2 8s2.5 4.5 6 4.5c1.4 0 2.7-.5 3.7-1.3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-                      <circle cx="8" cy="8" r="1.8" fill="none" stroke="currentColor" strokeWidth="1.4"/>
-                    </svg>
-                  ) : (
-                    <svg viewBox="0 0 16 16" width="14" height="14" aria-label={t("player.hide")}>
-                      <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/>
-                      <circle cx="8" cy="8" r="1.8" fill="none" stroke="currentColor" strokeWidth="1.4"/>
-                    </svg>
-                  )}
-                </button>
-                <button
-                  className={row.mute ? "toggle toggle-mute active" : "toggle toggle-mute"}
-                  title={t("player.mute")}
-                  onClick={() => updateTrack(row.index, { mute: !row.mute })}
-                >
-                  M
-                </button>
-                <button
-                  className={row.solo ? "toggle toggle-solo active" : "toggle toggle-solo"}
-                  title={t("player.solo")}
-                  onClick={() => updateTrack(row.index, { solo: !row.solo })}
-                >
-                  S
-                </button>
-                <input
-                  type="range"
-                  min={0}
-                  max={2}
-                  step={0.05}
-                  value={row.volume}
-                  onChange={(e) => updateTrack(row.index, { volume: Number(e.target.value) })}
-                />
-                <span className="small">{Math.round(row.volume * 100)}%</span>
-              </span>
-            </div>
-          ))}
-            {(soundfonts?.length ?? 0) > 0 && (
-              <label className="small">
-                {t("player.soundfont")}
-                <select
-                  value={activeSoundfont ?? ""}
-                  onChange={(e) => onSoundfont(e.target.value)}
-                >
-                  {soundfonts!.map((s) => (
-                    <option key={s.name} value={s.name}>
-                      {s.name}
-                      {s.is_default ? t("common.defaultSuffix") : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            {!audioMode && (
+              <>
+                <h4>{t("player.mixer")}</h4>
+                {tracks.map((row) => (
+                  <div key={row.index} className="mixer-row">
+                    <span className="mixer-name" title={row.name}>
+                      {row.name}
+                    </span>
+                    <span className="mixer-controls">
+                      <button
+                        className={
+                          selectedTracks.has(row.index)
+                            ? "toggle toggle-hide active"
+                            : "toggle toggle-hide"
+                        }
+                        title={
+                          selectedTracks.has(row.index)
+                            ? t("player.removeFromSelection")
+                            : t("player.addToSelection")
+                        }
+                        onClick={() => toggleTrackVisible(row.index)}
+                      >
+                        {selectedTracks.size > 0 && !selectedTracks.has(row.index) ? (
+                          <svg viewBox="0 0 16 16" width="14" height="14" aria-label={t("player.show")}>
+                            <path d="M2 3l12 10M14 8s-2.5-4.5-6-4.5c-1.4 0-2.7.5-3.7 1.3M2 8s2.5 4.5 6 4.5c1.4 0 2.7-.5 3.7-1.3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
+                            <circle cx="8" cy="8" r="1.8" fill="none" stroke="currentColor" strokeWidth="1.4"/>
+                          </svg>
+                        ) : (
+                          <svg viewBox="0 0 16 16" width="14" height="14" aria-label={t("player.hide")}>
+                            <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/>
+                            <circle cx="8" cy="8" r="1.8" fill="none" stroke="currentColor" strokeWidth="1.4"/>
+                          </svg>
+                        )}
+                      </button>
+                      <button
+                        className={row.mute ? "toggle toggle-mute active" : "toggle toggle-mute"}
+                        title={t("player.mute")}
+                        onClick={() => updateTrack(row.index, { mute: !row.mute })}
+                      >
+                        M
+                      </button>
+                      <button
+                        className={row.solo ? "toggle toggle-solo active" : "toggle toggle-solo"}
+                        title={t("player.solo")}
+                        onClick={() => updateTrack(row.index, { solo: !row.solo })}
+                      >
+                        S
+                      </button>
+                      <input
+                        type="range"
+                        min={0}
+                        max={2}
+                        step={0.05}
+                        value={row.volume}
+                        onChange={(e) => updateTrack(row.index, { volume: Number(e.target.value) })}
+                      />
+                      <span className="small">{Math.round(row.volume * 100)}%</span>
+                    </span>
+                  </div>
+                ))}
+                {(soundfonts?.length ?? 0) > 0 && (
+                  <label className="small">
+                    {t("player.soundfont")}
+                    <select
+                      value={activeSoundfont ?? ""}
+                      onChange={(e) => onSoundfont(e.target.value)}
+                    >
+                      {soundfonts!.map((s) => (
+                        <option key={s.name} value={s.name}>
+                          {s.name}
+                          {s.is_default ? t("common.defaultSuffix") : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </>
             )}
         </aside>
         )}

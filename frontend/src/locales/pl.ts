@@ -261,6 +261,8 @@ export const pl = {
     both: "Obie",
     soundfont: "Soundfont",
     mixer: "Mikser",
+    audioSource: "Źródło dźwięku",
+    originalFile: "Oryginalny plik",
     removeFromSelection: "Usuń ten instrument z zaznaczenia",
     addToSelection: "Dodaj ten instrument do zaznaczenia",
     show: "Pokaż",

@@ -18,7 +18,7 @@ export function StatusBadge({ status }: { status: string }) {
 /** Automatic source-type badge: brand color of the matching app — Adobe (Acrobat)
  * red for PDF, MuseScore blue, Guitar Pro orange, MusicXML green, alphaTex violet,
  * Capella teal. Always shown, never removable: it is derived from the source file,
- * not stored in the score's tags. A small music note is added next to the PDF badge
+ * not stored in the score's tags. A small music note is added next to the badge
  * while the score has audio tracks. */
 export const SOURCE_BADGES: Record<string, { label: string; color: string }> = {
   mscz: { label: "MuseScore", color: "#0065bf" },
@@ -45,7 +45,7 @@ export function SourceBadges({ score }: { score: Score }) {
       >
         {badge.label}
       </span>
-      {fmt === "pdf" && score.audio_tracks.length > 0 && (
+      {score.audio_tracks.length > 0 && (
         <span
           className="chip source-chip source-chip-audio"
           style={{ background: badge.color }}

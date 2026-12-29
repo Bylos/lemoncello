@@ -771,6 +771,59 @@ button.tab.active {
   color-scheme: light;
 }
 
+/* Paged A4 view of the notation player: one full A4 page (210x297 aspect) at a
+   time, centered like the PDF page, with tap zones on the edges for page turning. */
+.player-scroll.paged {
+  display: flex;
+  justify-content: center;
+}
+
+.at-page-wrap {
+  position: relative;
+  display: inline-block;
+  /* the inner top margin of the page is an inline padding-top (scaled with the
+     page) on this white wrap — shifting the content instead would make consecutive
+     pages overlap at the break and clip the boundary system */
+  margin: 0.5rem auto 0;
+  background: #fff;
+  color-scheme: light;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+}
+
+.at-page-viewport {
+  overflow: hidden;
+  position: relative;
+}
+
+/* Clips the notation at the bottom of the current page's own last system, so the
+   first system of the next page never peeks at the bottom of this page. */
+.at-page-clip {
+  overflow: hidden;
+}
+
+.at-page-translate {
+  will-change: transform;
+}
+
+/* Click / tap zones on the page edges for manual page turning (like .pdf-zone). */
+.at-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 22%;
+  z-index: 2;
+}
+
+.at-zone.left {
+  left: 0;
+  cursor: w-resize;
+}
+
+.at-zone.right {
+  right: 0;
+  cursor: e-resize;
+}
+
 /* alphaTab builds .alphaTab > .at-surface > svg inside .at-container, and none of
    those wrappers has an explicit background. With the app's dark color-scheme,
    Firefox (notably Android in dark theme) paints UA-default dark backgrounds on such

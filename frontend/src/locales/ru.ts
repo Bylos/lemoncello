@@ -258,6 +258,8 @@ export const ru = {
     both: "Обе",
     soundfont: "Soundfont",
     mixer: "Микшер",
+    audioSource: "Источник звука",
+    originalFile: "Оригинальный файл",
     removeFromSelection: "Убрать этот инструмент из выделения",
     addToSelection: "Добавить этот инструмент в выделение",
     show: "Показать",

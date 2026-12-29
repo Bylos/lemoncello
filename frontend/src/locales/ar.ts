@@ -262,6 +262,8 @@ export const ar = {
     both: "كلاهما",
     soundfont: "Soundfont",
     mixer: "المازج الصوتي",
+    audioSource: "مصدر الصوت",
+    originalFile: "الملف الأصلي",
     removeFromSelection: "إزالة هذه الآلة من التحديد",
     addToSelection: "إضافة هذه الآلة إلى التحديد",
     show: "إظهار",

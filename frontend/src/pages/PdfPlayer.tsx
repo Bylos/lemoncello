@@ -555,7 +555,7 @@ export default function PdfPlayer() {
                 <span className="settings-zoom-row">
                   <input
                     type="range"
-                    min={0.5}
+                    min={0.2}
                     max={2.5}
                     step={0.1}
                     value={customScale}

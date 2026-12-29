@@ -11,6 +11,45 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+### Added
+
+- **Paged A4 view in the notation player** (unification with the PDF viewer): the
+  "Page" layout now renders real A4 pages (full 210×297 aspect) — one page at a
+  time, with previous/next buttons, a page indicator, edge tap zones and keyboard
+  page turning (arrows / Space / PgUp / PgDn / Home / End), exactly like the PDF
+  player. Page breaks are computed from the rendered systems and only ever fall
+  between systems; each page shows exactly its own systems (the content is
+  clipped at the bottom of the page's last system, so the next page's first system
+  never peeks at the bottom of the previous one), and the page window grows past
+  one A4 capacity on the last page instead of clipping its last system — same
+  semantics as the print-to-PDF clone. The fit modes match the PDF viewer (full
+  width / full height / full page / custom zoom) and act as a zoom of the whole
+  canvas via CSS scale: the layout width is fixed, so the number of bars per line
+  never changes with the fit; the page has a white top margin, and the zoom slider
+  follows the effective scale. In "Original file" playback the current page follows
+  the alphaTab cursor automatically; clicking a beat seeks the cursor there (edge
+  taps do not turn the page in this mode, to avoid conflicting with the seek). The
+  "Parchment" layout is unchanged (continuous scroll) and is mutually exclusive
+  with an audio track: selecting one forces the page layout.
+- **Audio tracks on notation scores**: files (MP3/OGG/MIDI) can now be attached to
+  any score (previously PDF-only) from the score edition dialog, and the notation
+  player's settings panel opens with an "Audio source" selector: "Original file"
+  (default — alphaTab synthesis with synchronized cursor, mixer and tempo) or one of
+  the score's audio tracks. Selecting a track plays the file through a plain audio
+  element, hides the mixer/tempo/soundfont, and turns the A4 pages automatically on
+  the track's page-sync markers ("this page starts here" button in the transport
+  bar, per-track markers, manual override) — the same mechanism as the PDF player.
+  The ♪ badge on score cards now shows for any format with audio tracks. No
+  backend change: `audio_tracks` / `page_syncs` were already score-scoped. Offline
+  packages additionally cache `GET /scores/{id}/audio-tracks`.
+- **Offline download progress**: while a score package downloads, the offline
+  toggle on the score card stays disabled and shows the byte-accurate progress
+  percentage (HEAD pre-pass for sizes + streamed reads) instead of the grayed
+  arrow; it highlights once the score is available offline. New
+  `offline.downloading` i18n key in all 12 locales.
+- The zoom slider range is unified at 20%–250% in the notation player (page and
+  parchment) and the PDF viewer (was 50% minimum in parchment and PDF).
+
 ## [1.6.0] - 2026-12-29
 
 ### Added

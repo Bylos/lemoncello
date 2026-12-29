@@ -14,7 +14,6 @@ import type {
   Score,
 } from "../types";
 import {
-  ALPHATAB_NATIVE_FORMATS,
   playerRoute,
   SOURCE_BADGES,
   SourceBadges,
@@ -27,9 +26,9 @@ const SORTS = ["title", "composer", "created_at", "status"] as const;
 type Sort = (typeof SORTS)[number];
 
 /** Notation formats (.mscz + everything alphaTab imports natively): the file itself
- * is rendered with audio in the notation player, so attaching audio tracks (a
- * PDF-player feature) makes no sense. */
-const NOTATION_FORMATS = new Set(["mscz", ...ALPHATAB_NATIVE_FORMATS]);
+ * is rendered with audio in the notation player, but audio tracks can still be
+ * attached as alternative audio sources (played with page markers in the page
+ * layout, mixer hidden) — see the audio-source selector of the notation player. */
 
 /** Fetch a file with the Bearer token and trigger the browser download. */
 async function downloadFile(scoreId: string, fileId: string, filename: string) {
@@ -433,9 +432,7 @@ function EditScoreDialog({
         {thumbFile && (
           <p className="small muted">{t("scores.newThumbnail", { name: thumbFile.name })}</p>
         )}
-        {canManage && !NOTATION_FORMATS.has(score.source_files[0]?.format ?? "") && (
-          <AudioTracksEditor score={score} libraryId={libraryId} />
-        )}
+        {canManage && <AudioTracksEditor score={score} libraryId={libraryId} />}
         <div className="modal-actions">
           <button onClick={save} disabled={saving}>
             {saving ? t("common.saving") : t("common.save")}
@@ -772,9 +769,9 @@ export default function LibraryDetail() {
   );
 }
 
-/** Manager+ editor for the audio tracks attached to a PDF score (M4 PDF player):
- * upload MP3/OGG/MIDI, set the default track, delete. Hidden for notation formats
- * (.mscz / Guitar Pro), whose file is rendered with audio directly by alphaTab. */
+/** Standard+ editor for the audio tracks attached to a score (M4 PDF player, and the
+ * notation player's audio-source selector): upload MP3/OGG/MIDI, set the default
+ * track, delete. */
 function AudioTracksEditor({ score, libraryId }: { score: Score; libraryId: string }) {
   const queryClient = useQueryClient();
   const { t } = useTranslation();

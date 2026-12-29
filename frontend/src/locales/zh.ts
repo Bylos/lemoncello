@@ -253,6 +253,8 @@ export const zh = {
     both: "两者",
     soundfont: "Soundfont",
     mixer: "混音器",
+    audioSource: "音频来源",
+    originalFile: "原始文件",
     removeFromSelection: "从选区中移除此乐器",
     addToSelection: "将此乐器添加到选区",
     show: "显示",

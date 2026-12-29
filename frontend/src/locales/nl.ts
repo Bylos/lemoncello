@@ -254,6 +254,8 @@ export const nl = {
     both: "Beide",
     soundfont: "Soundfont",
     mixer: "Mixer",
+    audioSource: "Audiobron",
+    originalFile: "Origineel bestand",
     removeFromSelection: "Dit instrument uit de selectie verwijderen",
     addToSelection: "Dit instrument aan de selectie toevoegen",
     show: "Tonen",

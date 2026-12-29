@@ -27,32 +27,69 @@ function a4Partials(container: HTMLElement): A4Partial[] {
     .sort((a, b) => a.top - b.top);
 }
 
-/** A4 page capacity in surface pixels: at print time each svg is scaled to the
- * printable width, so one A4 page holds `width * (printable H / printable W)`. */
-function a4Capacity(container: HTMLElement): number {
+/** Page capacity in surface pixels for a given page aspect (H / W): one page holds
+ * `width * aspect` vertical pixels. */
+function pageCapacity(container: HTMLElement, aspect: number): number {
   const svg = container.querySelector("svg.at-surface-svg");
   const w = svg
     ? parseFloat(svg.getAttribute("width") || "") || svg.getBoundingClientRect().width
     : 0;
-  return w * A4_PRINTABLE_ASPECT;
+  return w * aspect;
 }
 
-/** Y offsets at which a new A4 page starts. Breaks only ever happen BETWEEN two
- * partials (systems), so a staff is never split across two printed pages. */
-function a4PageStarts(container: HTMLElement): number[] {
+/** One rendered page of the surface: its start offset and the bottom of its content. */
+export interface SurfacePage {
+  start: number;
+  end: number;
+}
+
+/** Split the rendered surface into pages for the given aspect (H / W), with the
+ * start offset AND the real content bottom of each page. Breaks only ever happen
+ * BETWEEN two partials (systems), so a staff is never split across two pages.
+ * Exported for the paged notation view (full A4 aspect); printing uses the
+ * printable aspect. `widthPx` overrides the surface width used for the page
+ * capacity (the paged view knows its fixed layout width; the SVG's own width
+ * attribute / bounding rect may not match it under a CSS scale). Unlike the print
+ * clone (auto-height page divs, never clipped), the paged view clips at the page
+ * height — so it needs each page's real content bottom to size the viewport and
+ * never cut the last system of a page. */
+export function surfacePages(
+  container: HTMLElement,
+  aspect: number,
+  widthPx?: number,
+): SurfacePage[] {
   const partials = a4Partials(container);
   if (partials.length === 0) return [];
-  const capacity = a4Capacity(container);
+  const capacity = widthPx ? widthPx * aspect : pageCapacity(container, aspect);
   if (!capacity) return [];
-  const starts: number[] = [partials[0].top];
-  let pageBottom = starts[0] + capacity;
+  const pages: SurfacePage[] = [{ start: partials[0].top, end: partials[0].top + partials[0].h }];
+  let pageBottom = pages[0].start + capacity;
   for (const p of partials) {
-    if (p.top + p.h > pageBottom && p.top > starts[starts.length - 1]) {
-      starts.push(p.top);
+    const last = pages[pages.length - 1];
+    if (p.top + p.h > pageBottom && p.top > last.start) {
+      pages.push({ start: p.top, end: p.top + p.h });
       pageBottom = p.top + capacity;
+    } else {
+      last.end = Math.max(last.end, p.top + p.h);
     }
   }
-  return starts;
+  return pages;
+}
+
+/** Y offsets at which a new page starts, for the given page aspect (H / W). */
+export function surfacePageStarts(container: HTMLElement, aspect: number, widthPx?: number): number[] {
+  return surfacePages(container, aspect, widthPx).map((p) => p.start);
+}
+
+/** A4 page capacity in surface pixels: at print time each svg is scaled to the
+ * printable width, so one A4 page holds `width * (printable H / printable W)`. */
+function a4Capacity(container: HTMLElement): number {
+  return pageCapacity(container, A4_PRINTABLE_ASPECT);
+}
+
+/** Y offsets at which a new A4 page starts. */
+function a4PageStarts(container: HTMLElement): number[] {
+  return surfacePageStarts(container, A4_PRINTABLE_ASPECT);
 }
 
 /** Visual A4 page boundary separators in a preview container (non-destructive:
