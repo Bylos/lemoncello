@@ -17,7 +17,8 @@ for the deployment model.
   VM or LXC) for the manual install; the automated channels (2 Proxmox, 3 Docker)
   use **Debian 13 (trixie)** as the reference distribution.
 - **Decided items**:
-  - no embedded reverse proxy or TLS — plain local HTTP on a local port + `BASE_URL`;
+  - plain HTTP API on loopback + bundled nginx web tier on the LAN (`:8080` by default);
+    no public TLS or external reverse proxy — the user manages that edge and `BASE_URL`;
   - no embedded IdP — OIDC client only;
 
 ## 2. Release model (from M4 on)
@@ -90,8 +91,7 @@ The alpha channel; the foundation itself.
 - [x] `docs/install-manual.md`: prerequisites (a clean Debian 12+/Ubuntu 24.04+),
   one command, OIDC/`BASE_URL` configuration, edge requirements (100 MB upload
   limit, HTTPS for OIDC).
-- [ ] Procedure tested on a throwaway LXC (Debian 12 and Ubuntu 24.04), recorded in
-  the report (§3.6) — see `docs/dev/m6-verification.md` step 4.
+- [x] Procedure tested manually on Debian 12 and 13, Ubuntu 24.04 and 26.04 — see `docs/dev/m6-verification.md` step 4.
 
 ## 5. Channel 2 — Proxmox community script — milestone M9
 
@@ -123,11 +123,12 @@ Start only once the foundation and channels 1-2 are stable.
   the Dockerfile).
 - MuseScore 4 headless, xvfb and fonts **inside the image**: size (~1-2 GB) and
   validity verified in CI on every build; no downloads at container startup.
-- `compose.yaml`: services `api`, `worker`, `postgres`, `redis`; healthchecks via
+- `compose.yaml`: services `api`, `worker`, `web`, `postgres`, `redis`; healthchecks via
   `/health`; volumes mirroring the LXC layout (`/data`, env-file) — users find
   exactly the same paths and config as on LXC.
-- No reverse proxy or TLS in the compose (consistent with the §1 decision): a
-  Caddy/Nginx example is documented separately.
+- Bundled nginx in `web` serves the SPA and proxies the internal API on the LAN port;
+  no public TLS or external reverse proxy is added (consistent with §1). A Caddy/Nginx
+  example for the user-managed public edge is documented separately.
 - Automated publishing: GitHub Actions → GHCR on every tag; tags `latest`, `X.Y`,
   `X.Y.Z`.
 - Docker README: recommended resources, where data lives, how to run a `rescan`

@@ -118,10 +118,11 @@ Static verification done from the code and docs (real installs tested separately
   24.04 LTS+, apt package fallbacks included). Ubuntu templates are therefore
   *supported but not the default* — deliberate, the reference must be the distro with
   the longest support window.
-- **Docker image bases (channel 3)**: `python:3.12-slim-trixie` (runtime + wheel),
+- **Docker image bases (channel 3)**: `python:3.14-slim-trixie` (runtime + wheel),
   `node:22-trixie-slim` (SPA build only), `postgres:16-trixie` + `postgresql-contrib-16`
-  (citext). All Debian 13 trixie = reference distro, LTS to ~2030. Watchpoints for
-  durability: Python 3.12 EOL Oct 2028 (bump `requires-python` later) and PostgreSQL
+  (citext). Application environments use Python 3.14, auto-managed and isolated by `uv`
+  or included in the Docker image; no host Python 3.14 is required. All Debian 13
+  trixie = reference distro, LTS to ~2030. Watchpoint for durability: PostgreSQL
   16 EOL Nov 2028 (move to 17 when convenient).
 - **Disk sizes**: coherent at **8 GB** for the app rootfs everywhere
   (`proxmox-ct.sh --disk 8` default, `install-manual.md`, `install-lxc.md`,

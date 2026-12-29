@@ -11,18 +11,19 @@ nothing is downloaded at container startup); MuseScore still runs as a **subproc
 inside the container — the GPL containment rule is unchanged.
 
 - **Requirements**: Docker Engine 24+ with the compose plugin (`docker compose`).
-- **Base image**: **Debian 13 (trixie**) — the reference distribution of this channel
-  (`python:3.12-slim-trixie`, `node:22-trixie-slim` for the build, `postgres:16-trixie`
-  + contrib for the database).
+- **Base image**: **Debian 13 (trixie)** — the reference distribution of this channel
+  (`python:3.14-slim-trixie`, `node:22-trixie-slim` for the build, `postgres:16-trixie`
+  + contrib for the database). Python 3.14 is already included in the image; no host
+  Python installation is required.
 - **Recommended resources**: 2 vCPU, 2 GB RAM, 8 GB disk for the app + the image
   (~1–2 GB), plus disk space for your score library in `./data` and the PostgreSQL
   volume.
 - **Network**: only the **web port** (`8080` by default) is published, in plain HTTP on
-  the LAN — the API container is internal and proxied by nginx on the same origin. No
-  TLS and no embedded reverse proxy: for public access, point your own reverse proxy
-  (Caddy, Nginx, Traefik…) at `http://<host>:8080` and set `BASE_URL` to the public
-  `https://` URL (HTTPS is effectively required for OIDC). Edge requirements: upload
-  limit ≥ 100 MB.
+  the LAN — the API container is internal and proxied by the bundled nginx `web`
+  container on the same origin. No public TLS or external reverse proxy is included:
+  for public access, point your own reverse proxy (Caddy, Nginx, Traefik…) at
+  `http://<host>:8080` and set `BASE_URL` to the public `https://` URL (HTTPS is
+  effectively required for OIDC). Edge requirements: upload limit ≥ 100 MB.
 
 ## Install
 

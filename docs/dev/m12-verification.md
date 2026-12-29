@@ -158,6 +158,16 @@ cd frontend && pnpm build && pnpm preview --host 127.0.0.1 --port 4173
 
 ## Notes and limits
 
+- **PWA auto-update (fix)**: vite-plugin-pwa v2's inline register script only calls
+  `register()` — there is no `controllerchange` reload in the page. The service
+  worker itself therefore reloads every open window on `activate` (after
+  `skipWaiting` + `clients.claim`, `clients.matchAll({type:"window"})` +
+  `client.navigate(...)`), which makes the autoUpdate browser-independent (observed
+  broken on Murena /e/OS: the old bundle kept being served until the cache was
+  cleared). Additionally, the bundle embeds the app version (`VITE_APP_VERSION` from
+  `pyproject.toml`) and, at boot, compares it with `GET /health`: on mismatch it
+  calls `registration.update()`, so the next SW activation reloads the app onto the
+  fresh bundle.
 - Background Sync is Chromium-only; on Firefox the inline download still works, a
   tab closed mid-download is simply not resumed automatically.
 - `navigator.onLine` can lie; data-level offline handling keys on actual fetch

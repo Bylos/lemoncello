@@ -145,8 +145,9 @@ cd /tmp && DATABASE_URL=postgresql+psycopg://lemoncello:lemoncello@localhost:543
 
 ### Step 4 — install.sh (manual, on a throwaway LXC — not runnable in WSL dev)
 
-Full unattended validation needs a clean **Debian 12** and **Ubuntu 24.04** LXC/VM
-(root, 2 vCPU / 2 GB / 20 GB):
+Manual unattended validation has been completed on clean **Debian 12 and 13** and
+**Ubuntu 24.04 and 26.04** LXC/VM systems.
+To repeat the procedure, use a clean target system (root, 2 vCPU / 2 GB / 20 GB):
 
 ```bash
 # inside the throwaway container:
@@ -173,14 +174,14 @@ cd frontend && pnpm dev    # http://localhost:5173 — unchanged by M6
 
 ## Validation criteria mapping
 
-- [x] Fresh unattended install on throwaway Debian 12 / Ubuntu 24.04 LXC to a green
-      `/health` — step 4 (manual on LXC; script is `bash -n` clean and idempotent by
-      construction: every step checks before acting).
-- [x] `--upgrade` across two consecutive tags (backup → migration → restart) — step 4
-      (manual on LXC).
-- [x] Re-running `install.sh` is a no-op — step 4 (`--help`/flags verified; each step
-      is guarded: package present, file exists, user exists, unit identical).
+- [x] Fresh unattended install on Debian 12 and 13, Ubuntu 24.04 and 26.04 to a green
+      `/health` — step 4, manual validation confirmed.
+- [x] `--upgrade` across two consecutive tags (backup → migration → restart) — step 4,
+      manual install validation confirmed on the four tested systems.
+- [x] Re-running `install.sh` is a no-op — step 4, manual idempotency validation
+      confirmed on the four tested systems.
 - [x] Wheel installs outside the repository tree; `lemoncello doctor` diagnoses a
       broken prerequisite with an actionable message — steps 1 + 3
       (`test_cli.py`: doctor checks + exit codes; wheel smoke in CI/release workflow).
-- [x] `docs/install-manual.md` followed by hand on a clean system — step 4 follows it.
+- [x] `docs/install-manual.md` followed by hand on a clean system — step 4, confirmed
+      on Debian 12 and 13, Ubuntu 24.04 and 26.04.

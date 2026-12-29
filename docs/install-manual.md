@@ -8,7 +8,8 @@ For public access, set up your own reverse proxy in front of the LAN port (TLS, 
 and upload limit are your responsibility).
 
 - **Support matrix**: clean **Debian 12+** or **Ubuntu 24.04 LTS+** (bare metal, VM or
-  LXC). Recommended: 2 vCPU, 2 GB RAM, 8 GB disk space (for the app itself), plus a 
+  LXC). The manual procedure has been tested on **Debian 12 and 13** and **Ubuntu 24.04
+  and 26.04**. Recommended: 2 vCPU, 2 GB RAM, 8 GB disk space (for the app itself), plus an optional,
   dedicated mount for `/data` (for your score library, metadata, etc.).
 - **What you get**: PostgreSQL + Redis as system services, MuseScore 4 headless
   (subprocess), the `lemoncello` operations CLI installed from the release wheel into a 
@@ -17,8 +18,10 @@ and upload limit are your responsibility).
   default, REST API proxied to loopback on the same origin), the Leland engraving font and 
   a GeneralUser GS soundfont, a single configuration file `/etc/lemoncello.env`, and the 
   score storage in `/data`.
-- **Python**: `install.sh` installs default Python and `uv`, and creates the venv with a 
-  standalone Python 3.12 build, whatever your Linux system ships.
+- **Python**: the bootstrap only needs an available Python interpreter, regardless of
+  version. `install.sh` installs `uv`, which automatically manages a standalone
+  **Python 3.14** build and isolates it in the application venv, whatever your Linux
+  system ships. You do not need to install Python 3.14 yourself.
 
 ## One command install
 

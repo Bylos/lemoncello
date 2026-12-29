@@ -1,6 +1,26 @@
 # Lemoncello — Development Roadmap
 
-> Milestone-based implementation plan, derived from the technical report (§5, development phases). Each milestone is a **vertical slice**: it delivers a feature testable end to end (upload → storage → API → UI), never an isolated brick. The validation criteria are authoritative for considering a milestone complete.
+> Milestone-based implementation plan, derived from the technical report (§5, development phases). Each milestone is a **vertical slice**: it delivers a feature testable end to end (upload → storage → API → UI), never an isolated brick.
+
+> **Current status (2026-12-29)**: M0 through M12 are delivered; M13 and M14 are planned. The checkboxes below preserve the original acceptance criteria and are not, by themselves, the delivery status. Delivered deviations and current scopes are stated in the milestone notes and in each `mX-verification.md` guide.
+
+| Milestone | Current status | Reference |
+|---|---|---|
+| M0 | Delivered | `m0-verification.md` |
+| M1 | Delivered; later permission decisions superseded by M5/M7 | `m1-verification.md`, `m7-verification.md` |
+| M2 | Delivered with the current native-format pipeline | `m2-verification.md` |
+| M3 | Delivered | `m3-verification.md` |
+| M4 | Delivered | `m4-verification.md` |
+| M5 | Delivered with bootstrap-only local registration | `m5-verification.md` |
+| M6 | Delivered; manual installs tested on Debian 12/13 and Ubuntu 24.04/26.04 | `m6-verification.md` |
+| M7 | Delivered | `m7-verification.md` |
+| M8 | Delivered | `m8-verification.md` |
+| M9 | Delivered; static, manual and real-Proxmox evidence remain distinct in the guide | `m9-verification.md` |
+| M10 | Delivered with the documented user-approved deviations | `m10-verification.md` |
+| M11 | Delivered | `m11-verification.md` |
+| M12 | Delivered with persistent per-user offline packages | `m12-verification.md` |
+| M13 | Planned | Scope below |
+| M14 | Planned | Scope below |
 
 ## Cross-cutting principles
 
@@ -60,6 +80,8 @@ flowchart LR
 - Paginated listing endpoints (`GET /scores?view=&sort=&filters=`).
 - Frontend: login, list/grid views of libraries and scores, upload, filters/sorting.
 
+> **Current delivered scope**: M5 and M7 supersede the initial registration and per-library role rules. Local registration is bootstrap-only, global user levels are `guest`/`standard`/`admin`, and restricted-library visibility uses explicit user grants. See `m5-verification.md` and `m7-verification.md`.
+
 **Validation criteria**
 - [ ] Create an account, log in, log out; a user sees only the libraries they are authorized for (automated + manual test).
 - [ ] Upload a PDF and a `.mscz`: rows in the database, files on disk at the expected tree (`/data/libraries/...`), status `pending`.
@@ -76,6 +98,8 @@ flowchart LR
 - Thumbnail: the generated first-page thumbnail (`scores.thumbnail_file_id`) can be replaced by the user with a custom one — online image URL or PNG/JPEG file upload (manager+).
 - `generator_version` recorded on every derived file; library-wide regeneration command/script ("rescan").
 
+> **Current delivered scope**: only `.mscz` files are converted to derived MusicXML (`.mxl`). Guitar Pro, MusicXML and alphaTex files are read directly by alphaTab; Capella files are read directly by alphaTab. MIDI audio is rendered to MP3 where required. No PDF or first-page thumbnail is generated automatically; custom covers come from user upload or the confirmed M10 enrichment flow. The original criteria that require Guitar Pro conversion, automatic PDF exports or automatic thumbnails are obsolete.
+
 **Validation criteria**
 - [ ] Upload a `.mscz`: it moves to `ready` on its own, the derived files (`.mxl`, thumbnail, PDF) exist in the score folder, duration stored in the database.
 - [ ] Upload a `.gp`/`.gpx`: same result.
@@ -91,6 +115,8 @@ flowchart LR
 - Transport bar (play/pause, position, tempo), playback cursor, automatic scrolling.
 - Mixer: per-track mute/solo/volume.
 - Per-user and per-score `playback_settings`.
+
+> **Current delivered scope**: alphaTab reads derived `.mxl` files and supported native notation formats directly. The player is not limited to files converted during M2.
 
 **Validation criteria**
 - [ ] Open a converted score: faithful rendering, audio playback synced with the cursor (no perceptible drift over a full piece).
@@ -113,6 +139,8 @@ flowchart LR
   - declared support matrix: **Debian 12+ and Ubuntu 24.04 LTS+** (align the README, which currently says Ubuntu 22.04+);
   - open decisions from `publication_channels.md` §7 settled here: wheel distributed via GitHub Releases only (public PyPI optional later), default local port 8000, dedicated venv (uv/pipx) for installs.
 
+> **Current delivered scope**: MIDI audio associated with a PDF is rendered to MP3 by the worker, then played through the native audio element; it is not read by alphaTab for mute/solo. The release mechanics in this milestone are delivered. The application venv uses Python 3.14, auto-managed and isolated by `uv`. Users do not need to install Python 3.14; the manual bootstrap only needs an available Python interpreter, regardless of version.
+
 **Validation criteria**
 - [ ] Open a PDF score without audio: silent reading, manual page turning via keyboard and click.
 - [ ] With an associated MP3: audio playback, pause/resume, audio track switching.
@@ -128,6 +156,8 @@ flowchart LR
 - Server settings: `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI`; OIDC disabled when unset; conditional SSO button; local account creation mandatory when OIDC is off. OIDC configuration is **env-only** — no runtime toggle in the admin UI (single configuration source, see M6 `/etc/lemoncello.env`).
 - Registration gate: `ALLOW_LOCAL_REGISTRATION` setting (default `true`); when `false`, `POST /auth/register` returns 403 and the login page hides the create-account button. Local registration stays available whenever OIDC is off.
 - Bootstrap rule: the first **local** account becomes the server admin; OIDC auto-provisioned accounts are always created as normal users (promotion to admin happens from the admin page, M7).
+
+> **Current delivered scope**: local self-registration is bootstrap-only. After the first local administrator exists, accounts are created by an admin; `HIDE_LOCAL_LOGIN=true` can hide the local form when OIDC is configured. The earlier `ALLOW_LOCAL_REGISTRATION` gate and always-available registration criteria are obsolete.
 
 **Validation criteria**
 - [ ] With a test IdP (Pocket-ID or Keycloak locally, disposable): SSO button visible, full flow, user auto-created on first login.
@@ -148,6 +178,8 @@ Detailed directives in `publication_channels.md` (reference doc). The Python pac
 - `lemoncello doctor`: checks DB, Redis, MuseScore, fonts, `/data` permissions and config, with actionable error messages.
 - Single configuration via `/etc/lemoncello.env`; symmetric layout (`/data` + env file) shared unchanged with the future channels.
 - `docs/install-manual.md`; `publication_channels.md` promoted from working draft to reference doc.
+
+> **Current delivered scope**: the manual installation tests have been completed on **Debian 12 and 13** and **Ubuntu 24.04 and 26.04**. Application environments use **Python 3.14**, auto-managed and isolated by `uv` or included in the Docker image; no host Python 3.14 is required.
 
 **Validation criteria**
 - [ ] Fresh unattended install on a throwaway **Debian 12** LXC and **Ubuntu 24.04** LXC: `install.sh` runs to a green `/health` (version + DB + Redis status).
@@ -189,6 +221,8 @@ Depends only on M5 (not on M6) — can run in parallel with M6. **Supersedes the
 - `page_syncs` table (composite PK `score_id` + `audio_track_id` + `page_number`, `time_seconds`, `set_by`) + Alembic migration.
 - API to read/write the syncs of a score; UI in the PDF player: a "this page starts here" button during audio playback, list/edit of the syncs.
 - Automatic page turning follows the audio position during playback; manual page turning still possible (override). Syncs are set by pausing the audio at the right moment and clicking "this page starts here" — no waveform display (deliberately dropped: overkill for that workflow).
+
+> **Current delivered scope**: authenticated downloads and automatic PDF page turning are delivered. The exact available download options are documented in `m8-verification.md`; the original scope list is not evidence that every listed option exists.
 
 **Validation criteria**
 - [ ] PDF-only score: one click downloads the PDF.
@@ -267,6 +301,8 @@ Depends only on M5 (not on M6) — can run in parallel with M6. **Supersedes the
 - No score package and no business IndexedDB schema at this stage.
 - If worker behavior with a service worker is uncertain, build a disposable prototype before M12 rather than merging a production abstraction that is not yet needed.
 
+> **Current delivered scope**: the installers bundle nginx to serve the SPA and proxy the loopback API on the LAN port. This does not provide public TLS: the user still supplies the public reverse proxy, HTTPS, domain name and upload policy. M12 adds the offline package layer on top of this shell.
+
 **Validation criteria**
 - [ ] The app can be installed behind a user-provided HTTPS reverse proxy with the expected manifest and icons.
 - [ ] The static service worker serves the shell and assets, and an application update is managed correctly.
@@ -284,6 +320,8 @@ Depends only on M5 (not on M6) — can run in parallel with M6. **Supersedes the
 - Manual package deletion.
 - Automatic updates of online modifications.
 - Background downloads.
+
+> **Current delivered scope (user decision)**: offline packages are isolated per user but are **not purged at logout**. They remain on the device and locked to the account; manual deletion is available per package and through "delete all offline scores". An expired JWT preserves offline reading and triggers reconnection when the app returns online. The original purged-at-logout criterion is therefore superseded.
 
 **Validation criteria**
 - [ ] A user can explicitly download one score and read its files and visible annotations offline.
@@ -336,14 +374,14 @@ Three publication channels, developed in the mandatory order **foundation → ch
 
 Rules:
 - One tag = all artifacts of the active channels (source release + wheel from M4; + Docker image from M9). A release never updates one channel without the others.
-- The alpha (0.x) may break the config format; freeze it before the channel 2 catalog submission and the channel 3 `latest` image.
-- Support matrix: Debian 12+ and Ubuntu 24.04 LTS+ (bare metal, VM or LXC).
-- Concrete gaps vs. the current code, closed in M4 (release mechanics) and M6 (channel 1): `/health` lacks version and DB/Redis status; the version is duplicated in `pyproject.toml` and `api.py`; there is no `[project.scripts]` ops CLI; the wheel is buildable (hatchling) but no release workflow exists.
+- The `lemoncello.env` format may still evolve. Its freeze remains planned for a **future version**, before any Proxmox catalog submission and before `latest` is treated as a stable channel. Catalog submission is not current work while the project is too young.
+- Support matrix: Debian 12+ and Ubuntu 24.04 LTS+ (bare metal, VM or LXC). Manual installs have been tested on Debian 12/13 and Ubuntu 24.04/26.04. Application environments use Python 3.14, auto-managed and isolated by `uv` or included in the Docker image. No host Python 3.14 is required; the manual bootstrap only needs an available Python interpreter, regardless of version.
+- The release-mechanics and channel-1 gaps originally listed here were closed in M4 and M6. See the current status table above and the M4/M6 verification guides rather than treating those historical gaps as current.
 
 ## Global validation criteria (every milestone)
 
 1. `uv run pytest` green; lint green.
 2. `alembic upgrade head` applies on the previous milestone's database (migration, not recreation).
-3. The milestone's manual scenario executed successfully on the WSL environment.
+3. The milestone's manual scenario executed successfully in the appropriate environment: WSL for development milestones, or the clean target OS/deployment channel for installation milestones.
 4. Documentation: each milestone adds its section to `docs/` (install, API, procedures).
 5. From M4 on: a `git tag` produces all artifacts of the active publication channels (source release + wheel; + Docker image from M9) and CI stays green.
