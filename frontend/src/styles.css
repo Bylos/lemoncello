@@ -465,6 +465,20 @@ button.tab.active {
   color: var(--accent);
 }
 
+/* While the offline package downloads, the button stays disabled and shows the
+   progress percentage instead of the arrow; min-width avoids layout jitter
+   as the number grows. */
+.offline-toggle.is-busy {
+  min-width: 2.6rem;
+  text-align: center;
+}
+
+.offline-toggle .offline-pct {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
 .card-actions {
   display: flex;
   justify-content: space-between;

@@ -69,6 +69,7 @@ export const de = {
     downloadTitle: "Für Offline-Lesen herunterladen",
     removeTitle: "Aus dem Offline-Cache entfernen",
     downloadFailed: "Offline-Download fehlgeschlagen",
+    downloading: "Wird heruntergeladen… {{pct}} %",
     section: "Offline",
     stored: "{{count}} für Offline-Lesen heruntergeladen",
     clearAll: "Alle Offline-Partituren löschen",

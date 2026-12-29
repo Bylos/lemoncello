@@ -92,11 +92,14 @@ export function playerRoute(s: Score): string | null {
 /** M12 offline toggle: a small icon on each score card showing whether the score
  * is available offline. Click toggles the state — downloads the package when
  * online, removes it from the local cache when downloaded (also while offline:
- * the card then disappears from the offline library view). */
+ * the card then disappears from the offline library view). While a download is
+ * running the button stays disabled and shows the progress percentage instead
+ * of the arrow. */
 export function OfflineToggle({ score }: { score: Score }) {
   const { t } = useTranslation();
   const { packages, refresh } = useOfflinePackages();
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
   const isDownloaded = packages.has(score.id);
   // M12: the offline toggle only exists in the installed PWA, never in a plain
   // browser tab (same rule as the « Install » menu entry, which is browser-only).
@@ -108,36 +111,48 @@ export function OfflineToggle({ score }: { score: Score }) {
     e.preventDefault();
     if (busy) return;
     setBusy(true);
+    setProgress(null);
     try {
       if (isDownloaded) await removeScore(score.id);
-      else await downloadScore(score.id);
+      else await downloadScore(score.id, (pct) => setProgress(pct));
       refresh();
     } catch {
       window.alert(t("offline.downloadFailed"));
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   };
 
-  const label = isDownloaded ? t("offline.removeTitle") : t("offline.downloadTitle");
+  const downloading = busy && !isDownloaded;
+  const pct = progress !== null ? Math.floor(progress) : null;
+  const label = isDownloaded
+    ? t("offline.removeTitle")
+    : downloading && pct !== null
+      ? t("offline.downloading", { pct })
+      : t("offline.downloadTitle");
   return (
     <button
-      className={`ghost menu-btn offline-toggle${isDownloaded ? " is-offline" : ""}`}
+      className={`ghost menu-btn offline-toggle${isDownloaded ? " is-offline" : ""}${downloading ? " is-busy" : ""}`}
       title={label}
       aria-label={label}
       onClick={toggle}
       disabled={busy}
     >
-      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-        <path
-          d="M8 2v8m0 0l-3-3m3 3l3-3M3 13h10"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      {downloading && pct !== null ? (
+        <span className="offline-pct">{pct}%</span>
+      ) : (
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <path
+            d="M8 2v8m0 0l-3-3m3 3l3-3M3 13h10"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )}
     </button>
   );
 }

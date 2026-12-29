@@ -69,6 +69,7 @@ export const it = {
     downloadTitle: "Scarica per la lettura offline",
     removeTitle: "Rimuovi dalla cache offline",
     downloadFailed: "Download offline non riuscito",
+    downloading: "Download in corso… {{pct}}%",
     section: "Offline",
     stored: "{{count}} scaricate per la lettura offline",
     clearAll: "Elimina tutte le partiture offline",

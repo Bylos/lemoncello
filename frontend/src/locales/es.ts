@@ -69,6 +69,7 @@ export const es = {
     downloadTitle: "Descargar para lectura sin conexión",
     removeTitle: "Quitar de la caché sin conexión",
     downloadFailed: "Error en la descarga sin conexión",
+    downloading: "Descargando… {{pct}} %",
     section: "Sin conexión",
     stored: "{{count}} descargadas para lectura sin conexión",
     clearAll: "Eliminar todas las partituras sin conexión",

@@ -67,6 +67,7 @@ export const nl = {
     downloadTitle: "Downloaden voor offline lezen",
     removeTitle: "Verwijderen uit offline cache",
     downloadFailed: "Offline download mislukt",
+    downloading: "Downloaden… {{pct}}%",
     section: "Offline",
     stored: "{{count}} gedownload voor offline lezen",
     clearAll: "Alle offline partituren verwijderen",

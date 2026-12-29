@@ -218,20 +218,103 @@ async function cancelPending(id: string): Promise<void> {
   }
 }
 
+/** Content-Length of a URL via a HEAD request, or null when unknown. */
+async function headContentLength(
+  url: string,
+  headers: Record<string, string>,
+): Promise<number | null> {
+  try {
+    const res = await fetch(url, { method: "HEAD", headers });
+    if (!res.ok) return null;
+    const len = Number(res.headers.get("content-length"));
+    return Number.isFinite(len) && len > 0 ? len : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Fetch a URL while counting the body bytes as they stream through. The returned
+ * Response keeps a fully readable body (for res.json() / cache.put()). */
+async function fetchCounting(
+  url: string,
+  headers: Record<string, string>,
+  onChunk: (received: number) => void,
+): Promise<Response> {
+  const res = await fetch(url, { headers });
+  if (!res.body) return res;
+  let received = 0;
+  const stream = res.body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        received += chunk.byteLength;
+        onChunk(received);
+        controller.enqueue(chunk);
+      },
+    }),
+  );
+  return new Response(stream, {
+    status: res.status,
+    statusText: res.statusText,
+    headers: res.headers,
+  });
+}
+
 /** The steps a download performs — executed inline by the page when online, or
  * by the service worker on a background `sync` event if the tab was closed
- * mid-download. Idempotent: same keys are written. */
-export async function performDownload(record: PendingRecord): Promise<void> {
+ * mid-download. Idempotent: same keys are written.
+ *
+ * `onProgress` (page-side only; the SW passes none) receives a percentage 0-100:
+ * a HEAD pre-pass gives the exact byte total up front, so the percentage is
+ * byte-accurate and monotonic. Items without a known size are estimated at the
+ * average known size; if no size is known at all, progress falls back to the
+ * item count. */
+export async function performDownload(
+  record: PendingRecord,
+  onProgress?: (pct: number) => void,
+): Promise<void> {
   const db = await openDb(record.dbName);
   try {
+    const headers = { Authorization: `Bearer ${record.token}` };
+    const totalItems = record.json.length + record.blobs.length;
+    let totalBytes = 0;
+    let unknownItems = 0;
+    if (onProgress) {
+      for (const u of [...record.json.map((j) => j.url), ...record.blobs]) {
+        const len = await headContentLength(u, headers);
+        if (len === null) unknownItems++;
+        else totalBytes += len;
+      }
+    }
+    // Estimate for the items whose size the HEAD pass could not determine.
+    const estimate =
+      unknownItems > 0 && totalBytes > 0 ? (totalBytes / (totalItems - unknownItems)) * unknownItems : 0;
+    const grandTotal = totalBytes + estimate;
+    let doneBytes = 0;
+    let doneItems = 0;
+    const report = (received: number) => {
+      if (!onProgress) return;
+      const pct =
+        grandTotal > 0
+          ? ((doneBytes + received) / grandTotal) * 100
+          : totalItems > 0
+            ? (doneItems / totalItems) * 100
+            : 100;
+      onProgress(Math.min(99, pct));
+    };
     for (const j of record.json) {
-      const res = await fetch(j.url, { headers: { Authorization: `Bearer ${record.token}` } });
+      const res = await fetchCounting(j.url, headers, report);
       if (res.ok) await idbPut(db, "json", { path: j.path, body: await res.json(), storedAt: Date.now() });
+      doneBytes += Number(res.headers.get("content-length")) || 0;
+      doneItems++;
+      report(0);
     }
     const cache = await caches.open(record.cacheName);
     for (const u of record.blobs) {
-      const res = await fetch(u, { headers: { Authorization: `Bearer ${record.token}` } });
+      const res = await fetchCounting(u, headers, report);
       if (res.ok) await cache.put(u, res);
+      doneBytes += Number(res.headers.get("content-length")) || 0;
+      doneItems++;
+      report(0);
     }
     await idbPut(db, "packages", {
       scoreId: record.scoreId,
@@ -240,6 +323,7 @@ export async function performDownload(record: PendingRecord): Promise<void> {
       jsonPaths: record.json.map((j) => j.path),
       blobUrls: record.blobs,
     });
+    onProgress?.(100);
   } finally {
     db.close();
   }
@@ -254,7 +338,10 @@ function notifyPackagesChanged(): void {
 /** Download one score for offline reading: metadata JSON + every downloadable
  * file + audio tracks + thumbnail + the parent library (name/cover), so the
  * score and its library remain navigable offline. */
-export async function downloadScore(scoreId: string): Promise<void> {
+export async function downloadScore(
+  scoreId: string,
+  onProgress?: (pct: number) => void,
+): Promise<void> {
   const token = getToken();
   const storeName = offlineStoreName();
   if (!token || !storeName) throw new Error("not authenticated");
@@ -324,7 +411,7 @@ export async function downloadScore(scoreId: string): Promise<void> {
   } catch {
     // Background Sync unsupported (e.g. Firefox): the inline download still runs.
   }
-  await performDownload(record);
+  await performDownload(record, onProgress);
   await cancelPending(scoreId);
   notifyPackagesChanged();
 }

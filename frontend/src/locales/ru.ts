@@ -69,6 +69,7 @@ export const ru = {
     downloadTitle: "Скачать для чтения офлайн",
     removeTitle: "Удалить из офлайн-кэша",
     downloadFailed: "Ошибка офлайн-загрузки",
+    downloading: "Загрузка… {{pct}} %",
     section: "Офлайн",
     stored: "Скачано для чтения офлайн: {{count}}",
     clearAll: "Удалить все офлайн-партитуры",

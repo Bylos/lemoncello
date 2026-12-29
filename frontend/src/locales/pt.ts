@@ -68,6 +68,7 @@ export const pt = {
     downloadTitle: "Transferir para leitura offline",
     removeTitle: "Remover da cache offline",
     downloadFailed: "Falha na transferência offline",
+    downloading: "A transferir… {{pct}} %",
     section: "Offline",
     stored: "{{count}} transferidas para leitura offline",
     clearAll: "Eliminar todas as partituras offline",

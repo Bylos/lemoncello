@@ -69,6 +69,7 @@ export const fr = {
     downloadTitle: "Télécharger pour une lecture hors ligne",
     removeTitle: "Retirer du cache hors ligne",
     downloadFailed: "Échec du téléchargement hors ligne",
+    downloading: "Téléchargement… {{pct}} %",
     section: "Hors ligne",
     stored: "{{count}} téléchargée(s) pour la lecture hors ligne",
     clearAll: "Supprimer toutes les partitions hors ligne",

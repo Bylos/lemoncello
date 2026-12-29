@@ -70,6 +70,7 @@ export const en = {
     downloadTitle: "Download for offline reading",
     removeTitle: "Remove from offline cache",
     downloadFailed: "Offline download failed",
+    downloading: "Downloading… {{pct}}%",
     section: "Offline",
     stored: "{{count}} downloaded for offline reading",
     clearAll: "Delete all offline scores",

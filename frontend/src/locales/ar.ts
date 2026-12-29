@@ -71,6 +71,7 @@ export const ar = {
     downloadTitle: "تنزيل للقراءة دون اتصال",
     removeTitle: "إزالة من ذاكرة التخزين دون اتصال",
     downloadFailed: "فشل التنزيل دون اتصال",
+    downloading: "جارٍ التنزيل… {{pct}}%",
     section: "دون اتصال",
     stored: "تم تنزيل {{count}} للقراءة دون اتصال",
     clearAll: "حذف جميع النشرات دون اتصال",

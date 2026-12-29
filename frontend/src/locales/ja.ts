@@ -66,6 +66,7 @@ export const ja = {
     downloadTitle: "オフライン閲覧用にダウンロード",
     removeTitle: "オフラインキャッシュから削除",
     downloadFailed: "オフラインダウンロードに失敗しました",
+    downloading: "ダウンロード中…{{pct}}%",
     section: "オフライン",
     stored: "オフライン閲覧用に {{count}} 件ダウンロード済み",
     clearAll: "すべてのオフライン楽譜を削除",

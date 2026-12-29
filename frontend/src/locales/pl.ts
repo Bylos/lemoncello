@@ -71,6 +71,7 @@ export const pl = {
     downloadTitle: "Pobierz do czytania offline",
     removeTitle: "Usuń z pamięci offline",
     downloadFailed: "Pobieranie offline nie powiodło się",
+    downloading: "Pobieranie… {{pct}}%",
     section: "Offline",
     stored: "Pobrano do odczytu offline: {{count}}",
     clearAll: "Usuń wszystkie partytury offline",

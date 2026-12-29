@@ -67,6 +67,7 @@ export const zh = {
     downloadTitle: "下载以供离线阅读",
     removeTitle: "从离线缓存中移除",
     downloadFailed: "离线下载失败",
+    downloading: "下载中…{{pct}}%",
     section: "离线",
     stored: "已下载 {{count}} 份供离线阅读",
     clearAll: "删除所有离线乐谱",
