@@ -27,6 +27,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # App version for the SPA bundle (VITE_APP_VERSION), from the single source
+      # of truth pyproject.toml — the Docker spa build context has no pyproject.
+      - name: App version from pyproject.toml (single source of truth)
+        id: version
+        run: |
+          echo "version=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)" >> "$GITHUB_OUTPUT"
+
       - uses: docker/setup-buildx-action@v3
 
       - name: Login to GHCR (tags only)
@@ -78,7 +85,7 @@ jobs:
         run: docker buildx build --target wheel --load --cache-from type=gha --cache-to type=gha,mode=max -t lemoncello-wheel:ci .
 
       - name: Build the SPA stage
-        run: docker buildx build --target spa --load --cache-from type=gha --cache-to type=gha,mode=max -t lemoncello-spa:ci .
+        run: docker buildx build --target spa --load --cache-from type=gha --cache-to type=gha,mode=max --build-arg LEMONCELLO_VERSION=${{ steps.version.outputs.version }} -t lemoncello-spa:ci .
 
       # The companion postgres image (stock postgres:16 + contrib for the citext
       # extension the M1 migration needs) — loaded for the e2e, pushed on tags.
@@ -93,6 +100,8 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
+          build-args: |
+            LEMONCELLO_VERSION=${{ steps.version.outputs.version }}
           load: ${{ !startsWith(github.ref, 'refs/tags/v') }}
           push: ${{ startsWith(github.ref, 'refs/tags/v') }}
           tags: ${{ steps.tags.outputs.tags }}

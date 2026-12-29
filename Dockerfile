@@ -24,6 +24,11 @@ RUN pip wheel --no-deps --no-cache-dir -w /wheels .
 # ------------------------------------------------------------------ stage: SPA
 FROM node:22-trixie-slim AS spa
 WORKDIR /build
+# The SPA build context contains only frontend/ (no pyproject.toml): the app
+# version is passed as a build arg (workflows read it from pyproject.toml, the
+# single source of truth) and read by vite.config.ts as VITE_APP_VERSION.
+ARG LEMONCELLO_VERSION=0.0.0
+ENV LEMONCELLO_VERSION=${LEMONCELLO_VERSION}
 COPY frontend/ ./
 RUN npm install --global pnpm@10 \
  && pnpm install --frozen-lockfile \
