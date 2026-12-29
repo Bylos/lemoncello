@@ -51,12 +51,21 @@ dependencies or the reference distribution, follow
    - builds the wheel + sdist with `uv build`;
    - smoke-tests the wheel in a throwaway venv outside the repository tree
      (import + `app.version`);
-   - creates the GitHub Release `vX.Y.Z` and attaches `dist/*.whl` and `dist/*.tar.gz`
-     (+ `frontend-dist.tgz`); the **release notes are the version's `CHANGELOG.md` section**,
-     extracted automatically by the workflow (no manual copy).
+   - creates the GitHub **pre-release** `vX.Y.Z` (always `--prerelease`) and attaches
+     `dist/*.whl` and `dist/*.tar.gz` (+ `frontend-dist.tgz`); the **release notes are
+     the version's `CHANGELOG.md` section**, extracted automatically by the workflow
+     (no manual copy). Re-pushing the tag updates the existing pre-release
+     (idempotent `gh release edit --prerelease` + `upload --clobber`).
 6. Check the run on
-   <https://github.com/Bylos/lemoncello/actions/workflows/release.yml> and the release on
-   <https://github.com/Bylos/lemoncello/releases>.
+   <https://github.com/Bylos/lemoncello/actions/workflows/release.yml> and the
+   pre-release on <https://github.com/Bylos/lemoncello/releases>.
+7. **Validate, then publish**: smoke-test the pre-release (e.g. `install.sh --upgrade
+   --version vX.Y.Z` on a test LXC, or the compose e2e against the tagged image),
+   then publish it manually — GitHub UI (« Publish release », uncheck pre-release),
+   or `gh api -X PATCH repos/Bylos/lemoncello/releases/<id> -f prerelease=false`.
+   Until published, the pre-release is invisible to `releases/latest`: a plain
+   `install.sh --upgrade` / `update` only follows published releases, while
+   `--version vX.Y.Z` explicitly selects the pre-release.
 
 ## Installing a release
 

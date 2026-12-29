@@ -1,8 +1,12 @@
 name: Release
 
-# SemVer tag -> GitHub Release with the wheel + sdist (from M4 on, every tag produces
-# all artifacts of the active publication channels; the Docker image is pushed to GHCR
-# by docker.yml on the same tag). See docs/dev/release.md for the procedure.
+# SemVer tag -> GitHub PRE-release with the wheel + sdist (from M4 on, every tag
+# produces all artifacts of the active publication channels; the Docker image is
+# pushed to GHCR by docker.yml on the same tag). Tags always create a PRE-release:
+# the maintainer validates it (LXC/Docker smoke tests) and publishes it manually
+# afterwards — a plain `install.sh --upgrade` only follows published releases
+# (releases/latest ignores pre-releases), `--version vX.Y.Z` selects a pre-release.
+# See docs/dev/release.md for the procedure.
 
 on:
   push:
@@ -44,7 +48,7 @@ jobs:
           npm install --global pnpm@10
           cd frontend
           pnpm install --frozen-lockfile
-          pnpm build
+          LEMONCELLO_VERSION="${GITHUB_REF_NAME#v}" pnpm build
       - name: Pack frontend/dist
         run: tar -czf frontend-dist.tgz -C frontend/dist .
       - name: Smoke-test the wheel outside the repository tree
@@ -88,14 +92,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # Idempotent: a re-pushed tag (e.g. after a fix commit) must update the
-          # existing release, not fail on "already exists".
+          # existing pre-release, not fail on "already exists". Tags always
+          # create PRE-releases; publishing is a manual step after validation.
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release edit "$GITHUB_REF_NAME" \
-              --title "$GITHUB_REF_NAME" --notes-file release-notes.md
+              --title "$GITHUB_REF_NAME" --notes-file release-notes.md --prerelease
             gh release upload "$GITHUB_REF_NAME" --clobber \
               dist/*.whl dist/*.tar.gz frontend-dist.tgz
           else
             gh release create "$GITHUB_REF_NAME" dist/*.whl dist/*.tar.gz frontend-dist.tgz \
               --title "$GITHUB_REF_NAME" \
-              --notes-file release-notes.md
+              --notes-file release-notes.md \
+              --prerelease
           fi
