@@ -50,6 +50,13 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 - The zoom slider range is unified at 20%–250% in the notation player (page and
   parchment) and the PDF viewer (was 50% minimum in parchment and PDF).
 
+### Fixed
+
+- **Click-to-seek in the paged notation view**: clicking a measure sent the cursor to
+  an unrelated position because the seek used `beat.playbackStart`, which is
+  relative to the current bar in alphaTab's model; it now uses
+  `beat.absolutePlaybackStart`.
+
 ## [1.6.0] - 2026-12-29
 
 ### Added

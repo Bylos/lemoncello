@@ -678,7 +678,9 @@ export default function Player() {
     const x = (e.clientX - rect.left) / s;
     const y = (e.clientY - rect.top) / s;
     const beat = lookup.getBeatAtPos(x, y);
-    if (beat) at.tickPosition = beat.playbackStart;
+    // absolutePlaybackStart, not playbackStart: the latter is relative to the bar
+    // and would send the cursor back to the start of the piece.
+    if (beat) at.tickPosition = beat.absolutePlaybackStart;
   };
 
   const onTempo = (v: number) => {
