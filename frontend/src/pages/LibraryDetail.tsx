@@ -783,8 +783,10 @@ function AudioTracksEditor({ score, libraryId }: { score: Score; libraryId: stri
     queryClient.invalidateQueries({ queryKey: ["scores", libraryId] });
     queryClient.invalidateQueries({ queryKey: ["library", libraryId] });
     // The PDF player reads its own query key: refresh it too so a newly attached
-    // audio track appears without a manual page reload.
+    // audio track appears without a manual page reload. Same for the notation
+    // player's audio-source selector, which reads ["audio-tracks", score.id].
     queryClient.invalidateQueries({ queryKey: ["pdf-player", score.id] });
+    queryClient.invalidateQueries({ queryKey: ["audio-tracks", score.id] });
   };
 
   const upload = async () => {

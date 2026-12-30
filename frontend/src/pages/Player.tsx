@@ -76,13 +76,14 @@ export default function Player() {
     queryFn: () => api<SoundfontInfo[]>("/soundfonts"),
   });
   // Audio files attached to the score (any member can read them); the first entry
-  // of the source selector is always "Original file" (alphaTab synthesis).
+  // of the source selector is always "Original file" (alphaTab synthesis). Unlike
+  // the "player"/"playback-settings" queries (which feed the api-creation effect
+  // and must stay stable), this one may refetch on window focus: a track attached
+  // from the score edition dialog then appears in the selector without a reload.
   const { data: audioTracks = [] } = useQuery({
     queryKey: ["audio-tracks", id],
     queryFn: () => api<AudioTrack[]>(`/scores/${id}/audio-tracks`),
     enabled: !!id,
-    refetchOnWindowFocus: false,
-    staleTime: Infinity,
     // Poll while a MIDI track is still being rendered to MP3 by the worker.
     refetchInterval: (query) =>
       query.state.data?.some((t) => t.format === "midi" && !t.ready && !t.error) ? 3000 : false,
@@ -883,7 +884,10 @@ export default function Player() {
   const displayScale = pageMode && fitMode !== "custom" ? pageScale : zoomInput;
 
   return (
-    <main className="page player-page" ref={pageRef}>
+    <main
+      className={`page player-page${audioMode ? " audio-mode" : ""}`}
+      ref={pageRef}
+    >
       <div className="page-head">
         <div className="page-title">
           <h2>{player.title}</h2>
@@ -944,59 +948,45 @@ export default function Player() {
           disabled={!controlsEnabled}
         />
         <span className="time">{fmtTime(end)}</span>
-        {!audioMode && (
-          <label className="small">
-            {t("player.tempo")}
-            <input
-              type="range"
-              min={0.5}
-              max={1.5}
-              step={0.05}
-              value={tempo}
-              onChange={(e) => onTempo(Number(e.target.value))}
-            />
-            <span>{tempo.toFixed(2)}×</span>
-          </label>
+        <span className="spacer" />
+        {/* Right-hand button block, same layout as the PDF viewer: marker, page
+            navigation, settings, then the player-specific print, fullscreen. */}
+        {audioMode && (
+          <button
+            className={`icon-btn ghost${pageMarker ? " sync-active" : ""}`}
+            onClick={markCurrentPage}
+            disabled={!controlsEnabled}
+            title={
+              pageMarker
+                ? t("pdf.markerSyncedTitle", { time: fmtTime(pageMarker.time_seconds * 1000) })
+                : t("pdf.markerTitle", { page, time: fmtTime(pos) })
+            }
+            aria-label={t("pdf.markerAria")}
+          >
+            <svg viewBox="0 0 16 16" width="16" height="16">
+              <path
+                d="M4 2h8v12l-4-3-4 3z"
+                fill={pageMarker ? "currentColor" : "none"}
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
         )}
-        <label className="small">
-          {t("common.zoom")}
-          <input
-            type="range"
-            min={0.2}
-            max={2.5}
-            step={0.05}
-            value={displayScale}
-            onChange={(e) => onZoom(Number(e.target.value))}
-          />
-          <span>{Math.round(displayScale * 100)}%</span>
-        </label>
         {pageMode && (
           <>
-            {audioMode && (
-              <button
-                className={`icon-btn ghost${pageMarker ? " sync-active" : ""}`}
-                onClick={markCurrentPage}
-                disabled={!controlsEnabled}
-                title={
-                  pageMarker
-                    ? t("pdf.markerSyncedTitle", { time: fmtTime(pageMarker.time_seconds * 1000) })
-                    : t("pdf.markerTitle", { page, time: fmtTime(pos) })
-                }
-                aria-label={t("pdf.markerAria")}
-              >
-                <svg viewBox="0 0 16 16" width="16" height="16">
-                  <path
-                    d="M4 2h8v12l-4-3-4 3z"
-                    fill={pageMarker ? "currentColor" : "none"}
-                    stroke="currentColor"
-                    strokeWidth="1.4"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </button>
-            )}
-            <span>
-              {t("pdf.pageInfo", { page, pages: Math.max(pageCount, 1) })}
+            {/* Editable current page number: type a page to jump to it directly. */}
+            <span className="page-nav">
+              <input
+                type="number"
+                min={1}
+                max={Math.max(pageCount, 1)}
+                value={page}
+                aria-label={t("pdf.pageInfo", { page, pages: Math.max(pageCount, 1) })}
+                onChange={(e) => manualGoTo(Number(e.target.value) || 1)}
+              />
+              <span className="muted small">/ {Math.max(pageCount, 1)}</span>
               {pageMarker && (
                 <span
                   className="sync-dot"
@@ -1016,10 +1006,9 @@ export default function Player() {
             </button>
           </>
         )}
-        <span className="spacer" />
         {/* Single settings button toggling the settings panel (audio source, layout,
-            fit, notation, mixer, soundfont). Button order in the bar: settings, print,
-            fullscreen. */}
+            fit, notation, mixer, soundfont). Button order in the bar: marker,
+            settings, print, fullscreen. */}
         <button
           className="icon-btn ghost settings-toggle"
           onClick={toggleSettings}
@@ -1192,6 +1181,45 @@ export default function Player() {
                 </select>
               </label>
             )}
+            {/* Zoom slider, exactly like the PDF viewer: only in "custom" fit mode
+                (in parchment there is no fit mode, so the slider is always shown);
+                otherwise just the effective scale as text. */}
+            {pageMode && fitMode !== "custom" ? (
+              <p className="small muted settings-scale">{Math.round(displayScale * 100)}%</p>
+            ) : (
+              <label className="small">
+                {t("common.zoom")}
+                <span className="settings-zoom-row">
+                  <input
+                    type="range"
+                    min={0.2}
+                    max={2.5}
+                    step={0.05}
+                    value={displayScale}
+                    onChange={(e) => onZoom(Number(e.target.value))}
+                  />
+                  <span>{Math.round(displayScale * 100)}%</span>
+                </span>
+              </label>
+            )}
+            {/* Tempo slider in the panel, only for "Original file" (alphaSynth
+                playback): hidden when an audio track drives the transport. */}
+            {!audioMode && (
+              <label className="small">
+                {t("player.tempo")}
+                <span className="settings-zoom-row">
+                  <input
+                    type="range"
+                    min={0.5}
+                    max={1.5}
+                    step={0.05}
+                    value={tempo}
+                    onChange={(e) => onTempo(Number(e.target.value))}
+                  />
+                  <span>{tempo.toFixed(2)}×</span>
+                </span>
+              </label>
+            )}
             <label className="small">
               {t("player.notation")}
               <select
@@ -1209,8 +1237,10 @@ export default function Player() {
                 </option>
               </select>
             </label>
-            {!audioMode && (
-              <>
+            {/* The mixer stays visible whatever the audio source: in audio-track
+                mode the synth is paused, so the sliders are inert but the panel
+                keeps a stable layout. Only the soundfont stays synth-only. */}
+            <>
                 <h4>{t("player.mixer")}</h4>
                 {tracks.map((row) => (
                   <div key={row.index} className="mixer-row">
@@ -1269,7 +1299,7 @@ export default function Player() {
                     </span>
                   </div>
                 ))}
-                {(soundfonts?.length ?? 0) > 0 && (
+                {!audioMode && (soundfonts?.length ?? 0) > 0 && (
                   <label className="small">
                     {t("player.soundfont")}
                     <select
@@ -1285,8 +1315,7 @@ export default function Player() {
                     </select>
                   </label>
                 )}
-              </>
-            )}
+            </>
         </aside>
         )}
       </div>

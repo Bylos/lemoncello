@@ -36,9 +36,10 @@ and date, and a fresh empty `[Unreleased]` section is opened.
   player's settings panel opens with an "Audio source" selector: "Original file"
   (default — alphaTab synthesis with synchronized cursor, mixer and tempo) or one of
   the score's audio tracks. Selecting a track plays the file through a plain audio
-  element, hides the mixer/tempo/soundfont, and turns the A4 pages automatically on
-  the track's page-sync markers ("this page starts here" button in the transport
-  bar, per-track markers, manual override) — the same mechanism as the PDF player.
+  element (tempo/soundfont hidden, the mixer stays visible, the alphaTab cursor and
+  beat highlight are hidden) and turns the A4 pages automatically on the track's
+  page-sync markers ("this page starts here" button in the transport bar, per-track
+  markers, manual override) — the same mechanism as the PDF player.
   The ♪ badge on score cards now shows for any format with audio tracks. No
   backend change: `audio_tracks` / `page_syncs` were already score-scoped. Offline
   packages additionally cache `GET /scores/{id}/audio-tracks`.

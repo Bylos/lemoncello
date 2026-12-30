@@ -725,6 +725,19 @@ button.tab.active {
   min-width: 120px;
 }
 
+/* Editable current-page input in the transport (page navigation). */
+.transport .page-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.transport .page-nav input {
+  width: 3.2rem;
+  padding: 0.1rem 0.3rem;
+  font-size: 0.85rem;
+}
+
 .transport .time {
   font-variant-numeric: tabular-nums;
   color: var(--muted);
@@ -803,6 +816,16 @@ button.tab.active {
 
 .at-page-translate {
   will-change: transform;
+}
+
+/* While an external audio track (not "Original file") drives the playback, the
+   alphaTab cursor and the beat highlight are hidden — the cursor is meaningless
+   without the synthesizer playing. */
+.player-page.audio-mode .at-cursors,
+.player-page.audio-mode .at-cursor-bar,
+.player-page.audio-mode .at-cursor-beat,
+.player-page.audio-mode .at-highlight {
+  display: none !important;
 }
 
 /* Click / tap zones on the page edges for manual page turning (like .pdf-zone). */
