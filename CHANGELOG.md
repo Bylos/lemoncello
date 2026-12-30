@@ -11,6 +11,8 @@ and date, and a fresh empty `[Unreleased]` section is opened.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-30
+
 ### Added
 
 - **Paged A4 view in the notation player** (unification with the PDF viewer): the
